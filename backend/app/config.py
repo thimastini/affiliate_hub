@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     telegram_bot_token: str | None = None
     telegram_channel_id: str | None = None
     publish_enabled: bool = False
+    # Test only: let sample-data posts reach Telegram (point TELEGRAM_CHANNEL_ID at a private chat).
+    allow_fixture_publish: bool = False
     scheduler_enabled: bool = True
     static_dir: str = "../frontend/dist"
 

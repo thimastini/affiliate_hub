@@ -93,6 +93,15 @@ def test_fixture_mode_never_publishes_for_real():
     assert make_context(settings).publishers["telegram"].enabled is False
 
 
+def test_fixture_publish_allowed_only_with_explicit_test_flag():
+    base = dict(shopee_app_id=None, shopee_app_secret=None, telegram_bot_token="t",
+                telegram_channel_id="123", publish_enabled=True)
+    assert make_context(Settings(**base, allow_fixture_publish=True)).publishers["telegram"].enabled is True
+    # The test flag alone never turns publishing on.
+    off = {**base, "publish_enabled": False}
+    assert make_context(Settings(**off, allow_fixture_publish=True)).publishers["telegram"].enabled is False
+
+
 def test_build_drafts_only_for_active_program(session):
     ingest_offers(session, FixtureConnector())
     score_products(session)

@@ -75,7 +75,7 @@ JOBS: dict[str, JobSpec] = {
 def make_context(settings: Settings) -> JobContext:
     connector = get_connector(settings)
     # Sample data must never reach a real channel, whatever PUBLISH_ENABLED says.
-    enabled = settings.publish_enabled and connector.program != "fixture"
+    enabled = settings.publish_enabled and (connector.program != "fixture" or settings.allow_fixture_publish)
     return JobContext(
         connector=connector,
         publishers={
