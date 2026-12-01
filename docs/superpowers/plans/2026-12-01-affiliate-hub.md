@@ -20,7 +20,7 @@
 - Store all datetimes as **UTC-aware**. Convert to America/Sao_Paulo only for slots, stamps and display.
 - Shopee endpoint: `https://open-api.affiliate.shopee.com.br/graphql`. Auth header: `SHA256 Credential={app_id}, Timestamp={ts}, Signature={sha256_hex(app_id + ts + payload + secret)}` (**unverified**, isolated in one function).
 - With no Shopee keys, use the `fixture` connector. The Telegram publisher only sends when `PUBLISH_ENABLED=true`, and is a dry run otherwise. Earnings exclude the `fixture` program by default.
-- Production: container listens on loopback **`127.0.0.1:15177`**, health at `GET /api/health`, domain **`affiliate.fiders.com.br`** (Tailnet-only), `TZ=America/Sao_Paulo`. Compose project and service are both named `affiliate_hub`, so the container is `affiliate_hub-affiliate_hub-1` (matches the Homepage card).
+- Production: container listens on loopback **`127.0.0.1:15177`**, health at `GET /api/health`, domain **`hub.fiders.com.br`** (Tailnet-only), `TZ=America/Sao_Paulo`. Compose project and service are both named `affiliate_hub`, so the container is `affiliate_hub-affiliate_hub-1` (matches the Homepage card).
 - CI: `workflow_dispatch` only (GitHub free tier).
 - No scraping and no unofficial WhatsApp libraries.
 - **Everything runs in Docker, development included** (owner's decision). The only host requirement is Docker. Production is one container (Task 11). Development uses `docker-compose.dev.yml` (Task 1). CI uses GitHub's runners directly with uv/Node, which is faster and needs no Docker-in-Docker.
@@ -370,7 +370,7 @@ Runs over Tailnet SSH, following `C:\source\repos\droplets\DROPLET_SETUP.md` ("A
     APP_COMPOSE_FILE=docker-compose.yml
     APP_HEALTH_URL=http://127.0.0.1:15177/api/health
     ```
-  - Add `control-center/sites/affiliate.caddy`, copying my-bank's Tailnet-only snippet with host `affiliate.fiders.com.br` → `127.0.0.1:15177`.
+  - Add `control-center/sites/affiliate.caddy`, copying my-bank's Tailnet-only snippet with host `hub.fiders.com.br` → `127.0.0.1:15177`.
   - Add the app to the runbook's "What runs here" table and the loopback port list.
   - The Homepage card already exists (`0e6b5e4`).
   - Commit and push **only after asking the owner** (the droplets repo isn't covered by AGENTS.md).
@@ -384,7 +384,7 @@ Runs over Tailnet SSH, following `C:\source\repos\droplets\DROPLET_SETUP.md` ("A
   7. Redeploy Caddy and Homepage per the runbook.
 - [ ] **Step 3: Verify.**
   - On the host, `curl -s http://127.0.0.1:15177/api/health` → ok.
-  - From a Tailnet device, `https://affiliate.fiders.com.br` loads the dashboard.
+  - From a Tailnet device, `https://hub.fiders.com.br` loads the dashboard.
   - The Homepage card shows container stats.
 - [ ] **Step 4: CI secrets.** Create the GitHub `production` environment on `thimastini/affiliate_hub`, limited to `main`, with `TS_AUTHKEY`, `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`. A new deploy key pair gets its forced-command line appended to `/home/deploy/.ssh/authorized_keys`, set with `gh secret set ... --env production` piped from the host, never echoed. Run the Deploy workflow once. Expected: green.
 - [ ] **Step 5:** Tell the owner what's left for them: fill in the Shopee App ID/Secret and the Telegram bot token/channel ID in `/opt/apps/affiliate_hub/.env`, then set `PUBLISH_ENABLED=true` when they're ready to go live.

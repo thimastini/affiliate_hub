@@ -150,7 +150,7 @@ The hub runs on the owner's VPS (Hostinger, São Paulo; see `C:\source\repos\dro
 
 - **Packaging:** a multi-stage `Dockerfile`. A Node stage builds `frontend/dist`, and a Python stage runs uvicorn serving the API and the SPA with APScheduler in-process. A `docker-compose.yml` in this repo has one service on its own network, **bound to loopback `127.0.0.1:15177`** (next free port after 15173–15176), with `TZ=America/Sao_Paulo`. A **persistent volume** holds the SQLite DB, which survives release worktrees. Secrets come from `/opt/apps/affiliate_hub/.env` (never committed).
 - **Health:** `GET /api/health` returns DB reachable + scheduler running. Registered as `APP_HEALTH_URL=http://127.0.0.1:15177/api/health`.
-- **Access:** `affiliate.fiders.com.br`, **Tailnet-only** through a Caddy snippet in `droplets/control-center/sites/`. The Tailnet gate is the access control, so **no login screen in version 1**.
+- **Access:** `hub.fiders.com.br`, **Tailnet-only** through a Caddy snippet in `droplets/control-center/sites/`. The Tailnet gate is the access control, so **no login screen in version 1**.
 - **Droplets side** (changes in the `droplets` repo): `ops/apps/affiliate_hub.env` manifest, Caddy site snippet, Homepage entry, a clone at `/opt/apps/affiliate_hub` with a read-only deploy key, then `docker-update.sh --init-app affiliate_hub /opt/apps/affiliate_hub`. The updater then builds a release worktree per new commit, health-checks it, and rolls back on failure.
 - **CI (GitHub free tier):** `.github/workflows/deploy.yml`, **`workflow_dispatch` only**, copied from `my-bank`'s pattern:
   1. Run the backend tests (pytest) and the frontend build. Stop if either fails.
