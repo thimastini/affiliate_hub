@@ -1,0 +1,35 @@
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from fastapi import FastAPI
+
+from app.api import health
+from app.config import get_settings
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+
+def run_migrations() -> None:
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    command.upgrade(cfg, "head")
+
+
+def create_app(*, start_scheduler: bool = True, migrate: bool = True) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if migrate:
+            from app.db import SessionLocal
+            from app.models import seed_defaults
+
+            run_migrations()
+            with SessionLocal() as s:
+                seed_defaults(s)
+        yield
+
+    app = FastAPI(title="Affiliate Hub", lifespan=lifespan)
+    app.state.scheduler = None
+    app.include_router(health.router, prefix="/api")
+    return app

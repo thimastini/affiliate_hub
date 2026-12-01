@@ -1,0 +1,26 @@
+name: affiliate_hub_dev
+
+services:
+  backend:
+    image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+      - backend_venv:/venv
+      - uv_cache:/root/.cache/uv
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      UV_PROJECT_ENVIRONMENT: /venv
+      UV_LINK_MODE: copy
+      WATCHFILES_FORCE_POLLING: "true"
+      TZ: America/Sao_Paulo
+      DATABASE_URL: sqlite:////app/data/hub.db
+    ports:
+      - "127.0.0.1:8000:8000"
+    command: uv run uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload
+
+volumes:
+  backend_venv:
+  uv_cache:

@@ -1,0 +1,21 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = "sqlite:///./data/hub.db"
+    shopee_app_id: str | None = None
+    shopee_app_secret: str | None = None
+    telegram_bot_token: str | None = None
+    telegram_channel_id: str | None = None
+    publish_enabled: bool = False
+    scheduler_enabled: bool = True
+    static_dir: str = "../frontend/dist"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

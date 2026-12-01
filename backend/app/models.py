@@ -1,0 +1,129 @@
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import JSON, ForeignKey, Numeric, String, UniqueConstraint, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+
+from app.timeutil import now_utc
+
+Money = Numeric(12, 2)
+Rate = Numeric(6, 4)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Program(Base):
+    __tablename__ = "programs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(50), unique=True)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    connector: Mapped[str] = mapped_column(String(50))
+
+
+class Niche(Base):
+    __tablename__ = "niches"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), unique=True)
+    keywords: Mapped[list[str]] = mapped_column(JSON, default=list)
+    enabled: Mapped[bool] = mapped_column(default=True)
+
+
+class Product(Base):
+    __tablename__ = "products"
+    __table_args__ = (UniqueConstraint("program_id", "external_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    program_id: Mapped[int] = mapped_column(ForeignKey("programs.id"))
+    external_id: Mapped[str] = mapped_column(String(100))
+    title: Mapped[str] = mapped_column(String(500))
+    url: Mapped[str] = mapped_column(String(1000))
+    image_url: Mapped[str | None] = mapped_column(String(1000))
+    price: Mapped[Decimal | None] = mapped_column(Money)
+    rating: Mapped[float | None]
+    sales: Mapped[int | None]
+    shop_name: Mapped[str | None] = mapped_column(String(200))
+    niche_id: Mapped[int | None] = mapped_column(ForeignKey("niches.id"))
+    pinned: Mapped[bool] = mapped_column(default=False)
+    excluded: Mapped[bool] = mapped_column(default=False)
+    score: Mapped[float | None]
+    updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)
+
+
+class Offer(Base):
+    __tablename__ = "offers"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
+    commission_rate: Mapped[Decimal] = mapped_column(Rate)
+    extra_commission_rate: Mapped[Decimal] = mapped_column(Rate, default=Decimal(0))
+    seen_at: Mapped[datetime] = mapped_column(default=now_utc)
+
+
+class Draft(Base):
+    __tablename__ = "drafts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
+    channel: Mapped[str] = mapped_column(String(50))
+    text: Mapped[str]
+    image_url: Mapped[str | None] = mapped_column(String(1000))
+    # pending | approved | rejected | published | expired
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    scheduled_for: Mapped[datetime | None]
+    approved_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(default=now_utc)
+
+
+class Post(Base):
+    __tablename__ = "posts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    draft_id: Mapped[int] = mapped_column(ForeignKey("drafts.id"))
+    channel: Mapped[str] = mapped_column(String(50))
+    external_post_id: Mapped[str | None] = mapped_column(String(200))
+    sub_id: Mapped[str | None] = mapped_column(String(100), index=True)
+    link: Mapped[str | None] = mapped_column(String(1000))
+    published_at: Mapped[datetime] = mapped_column(default=now_utc)
+
+
+class Conversion(Base):
+    __tablename__ = "conversions"
+    __table_args__ = (UniqueConstraint("program_id", "external_order_id", "sub_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    program_id: Mapped[int] = mapped_column(ForeignKey("programs.id"))
+    external_order_id: Mapped[str] = mapped_column(String(100))
+    sub_id: Mapped[str | None] = mapped_column(String(100), index=True)
+    order_value: Mapped[Decimal] = mapped_column(Money)
+    commission: Mapped[Decimal] = mapped_column(Money)
+    status: Mapped[str] = mapped_column(String(50))
+    ordered_at: Mapped[datetime]
+
+
+class JobRun(Base):
+    __tablename__ = "job_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_name: Mapped[str] = mapped_column(String(100), index=True)
+    started_at: Mapped[datetime] = mapped_column(default=now_utc)
+    finished_at: Mapped[datetime | None]
+    status: Mapped[str] = mapped_column(String(20), default="running")
+    message: Mapped[str | None]
+
+
+class Setting(Base):
+    __tablename__ = "settings"
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON)
+
+
+DEFAULT_NICHE = (
+    "Casa e cozinha",
+    ["organizador cozinha", "organizador gaveta", "utensílios cozinha"],
+)
+
+
+def seed_defaults(session: Session) -> None:
+    existing = set(session.scalars(select(Program.name)))
+    for name in ("shopee", "fixture"):
+        if name not in existing:
+            session.add(Program(name=name, connector=name))
+    if session.scalar(select(Niche.id).limit(1)) is None:
+        session.add(Niche(name=DEFAULT_NICHE[0], keywords=DEFAULT_NICHE[1]))
+    session.commit()
