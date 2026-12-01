@@ -3,7 +3,8 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 
 from app.api import drafts, health, jobs, overview, posts, products
 from app.api import settings as settings_api
@@ -18,7 +19,25 @@ def run_migrations() -> None:
     command.upgrade(cfg, "head")
 
 
-def create_app(*, start_scheduler: bool = True, migrate: bool = True) -> FastAPI:
+def mount_spa(app: FastAPI, static_dir: Path) -> None:
+    """Serve the built dashboard; unknown non-API paths get index.html (client-side routes)."""
+    if not (static_dir / "index.html").is_file():
+        return
+    root = static_dir.resolve()
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "Not Found")
+        file = (root / path).resolve()
+        if path and file.is_file() and file.is_relative_to(root):
+            return FileResponse(file)
+        return FileResponse(root / "index.html")
+
+
+def create_app(
+    *, start_scheduler: bool = True, migrate: bool = True, static_dir: str | None = None
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if migrate:
@@ -43,4 +62,5 @@ def create_app(*, start_scheduler: bool = True, migrate: bool = True) -> FastAPI
     app.state.scheduler = None
     for router in (health, overview, products, drafts, posts, jobs, settings_api):
         app.include_router(router.router, prefix="/api")
+    mount_spa(app, Path(static_dir or get_settings().static_dir))
     return app

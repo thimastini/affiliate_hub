@@ -1,0 +1,23 @@
+# Production (VPS, deployed by droplets' docker-update.sh as project "affiliate_hub").
+# Development uses docker-compose.dev.yml instead.
+services:
+  affiliate_hub:
+    build: .
+    image: affiliate_hub:latest
+    ports:
+      - "127.0.0.1:15177:8000"
+    # Secrets (Shopee keys, Telegram bot token) live only in .env on the server.
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - affiliate_hub_data:/data
+    networks:
+      - affiliate_hub
+    restart: unless-stopped
+
+volumes:
+  affiliate_hub_data:
+
+networks:
+  affiliate_hub:

@@ -1,0 +1,76 @@
+name: Deploy
+
+# Manual only: Actions minutes are limited on the free plan.
+on:
+  workflow_dispatch:
+
+# One deploy at a time: a new run cancels the one in progress. The VPS never stops the updater mid-deploy; it lets a
+# run in progress finish and then starts a fresh one, so the newest commit wins (droplets: ops/ci-deploy.sh).
+concurrency:
+  group: deploy-production
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  test:
+    name: Tests and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Backend tests
+        working-directory: backend
+        run: uv run --frozen pytest -q
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Frontend tests and build
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm test -- --run
+          npm run build
+
+  deploy:
+    name: Deploy to production
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Holds the secrets, and only main may deploy (environment branch policy).
+    environment: production
+    steps:
+      # SSH is Tailnet-only. The key is ephemeral and tagged tag:ci, which may reach only TCP 22 on the VPS.
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          # authkey is deprecated in favour of an OAuth client, but Headscale only gets OAuth clients in 0.30.
+          authkey: ${{ secrets.TS_AUTHKEY }}
+          args: --login-server=https://headscale.fiders.com.br
+          hostname: affiliate-hub-deploy-${{ github.run_id }}
+          ping: 100.64.0.1
+
+      # The key's forced command runs the VPS updater (fetch main, build, health check, roll back on failure) and
+      # streams its log here; this step fails when the deploy fails. SSH rides out up to 5 minutes of silence.
+      - name: Run the VPS updater
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -T -i ~/.ssh/deploy_key \
+            -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+            deploy@100.64.0.1
