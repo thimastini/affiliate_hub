@@ -2,7 +2,7 @@
 title: Affiliate Hub - design
 description: Design for the first version of the affiliate hub. Scheduled jobs automate the Shopee-first pipeline, and a Vite + React dashboard shows jobs, content and earnings from every program that has an API.
 tags: [design, spec, architecture, fastapi, react, vite, tailwind, sqlite, shopee, telegram]
-status: draft
+status: approved
 last_verified: 2026-12-01
 ---
 
