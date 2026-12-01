@@ -4,7 +4,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db import get_session
+from app.db import get_session, get_session_factory
 from app.main import create_app
 from app.models import Base, seed_defaults
 
@@ -39,5 +39,8 @@ def client(session_factory, session):
             yield s
 
     app.dependency_overrides[get_session] = _session
+    app.dependency_overrides[get_session_factory] = lambda: session_factory
+    # Run "run now" jobs inline so tests are deterministic.
+    app.state.run_in_background = lambda fn, *args: fn(*args)
     with TestClient(app) as c:
         yield c

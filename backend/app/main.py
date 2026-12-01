@@ -5,7 +5,8 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 
-from app.api import health
+from app.api import drafts, health, jobs, overview, posts, products
+from app.api import settings as settings_api
 from app.config import get_settings
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -40,5 +41,6 @@ def create_app(*, start_scheduler: bool = True, migrate: bool = True) -> FastAPI
 
     app = FastAPI(title="Affiliate Hub", lifespan=lifespan)
     app.state.scheduler = None
-    app.include_router(health.router, prefix="/api")
+    for router in (health, overview, products, drafts, posts, jobs, settings_api):
+        app.include_router(router.router, prefix="/api")
     return app

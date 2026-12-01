@@ -18,6 +18,10 @@ engine = _make_engine()
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 
+def get_session_factory() -> sessionmaker:
+    return SessionLocal
+
+
 def get_session() -> Iterator[Session]:
     with SessionLocal() as session:
         yield session
