@@ -3,14 +3,14 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Draft, Niche, Product
+from app.models import Draft, Niche, Product, Program
 from app.timeutil import now_utc
 
 CHANNEL = "telegram"
 REPOST_AFTER = timedelta(days=14)
 
 
-def build_drafts(session: Session, per_niche: int = 5) -> int:
+def build_drafts(session: Session, per_niche: int = 5, program: str | None = None) -> int:
     recent = (
         select(Draft.product_id)
         .where(
@@ -18,6 +18,9 @@ def build_drafts(session: Session, per_niche: int = 5) -> int:
             Draft.created_at >= now_utc() - REPOST_AFTER,
         )
         .scalar_subquery()
+    )
+    program_id = (
+        session.scalar(select(Program.id).where(Program.name == program)) if program else None
     )
     created = 0
     for niche in session.scalars(select(Niche).where(Niche.enabled)).all():
@@ -28,6 +31,7 @@ def build_drafts(session: Session, per_niche: int = 5) -> int:
                 Product.score.is_not(None),
                 Product.excluded.is_(False),
                 Product.id.not_in(recent),
+                *([Product.program_id == program_id] if program else []),
             )
             .order_by(Product.score.desc())
             .limit(per_niche)

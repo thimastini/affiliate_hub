@@ -8,6 +8,7 @@ const tabs: { status: DraftStatus; label: string }[] = [
   { status: "pending", label: "Para revisar" },
   { status: "approved", label: "Agendados" },
   { status: "published", label: "Publicados" },
+  { status: "failed", label: "Falharam" },
   { status: "rejected", label: "Rejeitados" },
   { status: "expired", label: "Expirados" },
 ];
@@ -17,6 +18,10 @@ const emptyText: Record<DraftStatus, { title: string; body: string }> = {
   approved: { title: "Nenhum post agendado", body: "Aprove um rascunho para ele entrar na fila de publicação." },
   published: { title: "Nada publicado ainda", body: "Rascunhos aprovados são publicados no horário agendado." },
   rejected: { title: "Nenhum rascunho rejeitado", body: "" },
+  failed: {
+    title: "Nenhuma publicação falhou",
+    body: "Se o canal recusar um post, ele aparece aqui para você corrigir e aprovar de novo.",
+  },
   expired: {
     title: "Nenhum rascunho expirado",
     body: "Rascunhos aprovados expiram após 48 horas para não publicar preço desatualizado.",
@@ -45,7 +50,7 @@ function DraftRow({ draft }: { draft: Draft }) {
   const save = useSaveDraftText();
   const approve = useApproveDraft();
   const reject = useRejectDraft();
-  const editable = draft.status === "pending" || draft.status === "approved";
+  const editable = draft.status === "pending" || draft.status === "approved" || draft.status === "failed";
   const dirty = text !== draft.text;
 
   return (
@@ -65,6 +70,7 @@ function DraftRow({ draft }: { draft: Draft }) {
             <label className="block">
               <span className="mb-1 block text-sm font-semibold">Texto do post</span>
               <textarea
+                maxLength={600}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 rows={3}
@@ -97,7 +103,7 @@ function DraftRow({ draft }: { draft: Draft }) {
                   approve.mutate({ id: draft.id, scheduledFor: when ? new Date(when).toISOString() : undefined })
                 }
               >
-                {draft.status === "approved" ? "Reagendar" : "Aprovar"}
+                {draft.status === "approved" ? "Reagendar" : draft.status === "failed" ? "Aprovar de novo" : "Aprovar"}
               </Button>
               <Button variant="danger" onClick={() => reject.mutate(draft.id)} disabled={reject.isPending}>
                 Rejeitar

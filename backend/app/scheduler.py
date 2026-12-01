@@ -1,4 +1,5 @@
 import logging
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -36,7 +37,12 @@ class JobSpec:
 
 
 def _ingest(session: Session, ctx: JobContext):
-    count = ingest_offers(session, ctx.connector)
+    try:
+        count = ingest_offers(session, ctx.connector)
+    except Exception:
+        session.rollback()
+        score_products(session)  # rows stored before the failure still get scored
+        raise
     score_products(session)
     return f"{count} offers ingested"
 
@@ -45,7 +51,11 @@ JOBS: dict[str, JobSpec] = {
     spec.name: spec
     for spec in (
         JobSpec("ingest_offers", _ingest, "0 6 * * *"),
-        JobSpec("build_drafts", lambda s, ctx: f"{build_drafts(s)} drafts created", "0 7 * * *"),
+        JobSpec(
+            "build_drafts",
+            lambda s, ctx: f"{build_drafts(s, program=ctx.connector.program)} drafts created",
+            "0 7 * * *",
+        ),
         JobSpec(
             "publish_due",
             lambda s, ctx: f"{publish_due(s, ctx.connector, ctx.publishers, now_utc())} posts published",
@@ -61,18 +71,37 @@ JOBS: dict[str, JobSpec] = {
 
 
 def make_context(settings: Settings) -> JobContext:
+    connector = get_connector(settings)
+    # Sample data must never reach a real channel, whatever PUBLISH_ENABLED says.
+    enabled = settings.publish_enabled and connector.program != "fixture"
     return JobContext(
-        connector=get_connector(settings),
+        connector=connector,
         publishers={
-            "telegram": TelegramPublisher(
-                settings.telegram_bot_token, settings.telegram_channel_id, settings.publish_enabled
-            )
+            "telegram": TelegramPublisher(settings.telegram_bot_token, settings.telegram_channel_id, enabled)
         },
     )
 
 
+# One run per job at a time: the scheduler and "run now" threads share these.
+_job_locks: dict[str, threading.Lock] = {name: threading.Lock() for name in JOBS}
+
+
 def run_job(name: str, session_factory: sessionmaker, settings: Settings) -> JobRun:
     """Run a job, recording it in job_runs. Never raises: failures are recorded instead."""
+    lock = _job_locks.setdefault(name, threading.Lock())
+    if not lock.acquire(blocking=False):
+        with session_factory() as session:
+            run = JobRun(job_name=name, status="skipped", message="already running", finished_at=now_utc())
+            session.add(run)
+            session.commit()
+            return run
+    try:
+        return _run_locked(name, session_factory, settings)
+    finally:
+        lock.release()
+
+
+def _run_locked(name: str, session_factory: sessionmaker, settings: Settings) -> JobRun:
     with session_factory() as session:
         run = JobRun(job_name=name)
         session.add(run)

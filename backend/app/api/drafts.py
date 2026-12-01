@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -12,7 +12,7 @@ from app.services.drafts import approve_draft, render_message
 from app.timeutil import now_utc
 
 router = APIRouter()
-EDITABLE = ("pending", "approved")
+EDITABLE = ("pending", "approved", "failed")
 PREVIEW_LINK = "https://s.shopee.com.br/…"
 
 
@@ -49,7 +49,7 @@ def list_drafts(status: str | None = None, session: Session = Depends(get_sessio
 
 
 class DraftPatch(BaseModel):
-    text: str | None = None
+    text: str | None = Field(default=None, max_length=600)  # Telegram captions max out at 1024
     scheduled_for: datetime | None = None
 
 

@@ -70,7 +70,7 @@ export interface Product {
   extra_commission_rate: number | null;
 }
 
-export type DraftStatus = "pending" | "approved" | "published" | "rejected" | "expired";
+export type DraftStatus = "pending" | "approved" | "published" | "rejected" | "expired" | "failed";
 
 export interface Draft {
   id: number;
@@ -99,7 +99,7 @@ export interface Post {
 export interface JobRun {
   id: number;
   job_name: string;
-  status: "running" | "success" | "failed";
+  status: "running" | "success" | "failed" | "skipped";
   message: string | null;
   started_at: string;
   finished_at: string | null;

@@ -56,12 +56,14 @@ const statusStyles: Record<string, string> = {
   running: "text-ink",
   pending: "text-muted",
   failed: "text-fail",
+  skipped: "text-muted",
   rejected: "text-muted line-through",
   expired: "text-muted",
 };
 const statusLabels: Record<string, string> = {
   success: "Concluído",
   failed: "Falhou",
+  skipped: "Ignorado (já rodando)",
   running: "Rodando",
   pending: "Aguardando",
   approved: "Aprovado",

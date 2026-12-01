@@ -65,7 +65,7 @@ def approve_draft(
     draft = session.get(Draft, draft_id)
     if draft is None:
         raise LookupError(f"draft {draft_id} not found")
-    if draft.status not in ("pending", "approved"):
+    if draft.status not in ("pending", "approved", "failed"):
         raise ValueError(f"draft {draft_id} is {draft.status}")
     now = now or now_utc()
     draft.status = "approved"

@@ -79,7 +79,7 @@ class Draft(Base):
     channel: Mapped[str] = mapped_column(String(50))
     text: Mapped[str]
     image_url: Mapped[str | None] = mapped_column(String(1000))
-    # pending | approved | rejected | published | expired
+    # pending | approved | rejected | published | expired | failed
     status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
     scheduled_for: Mapped[datetime | None]
     approved_at: Mapped[datetime | None]

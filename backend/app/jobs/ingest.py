@@ -51,7 +51,7 @@ def latest_offer(session: Session, product_id: int) -> Offer | None:
 def score_products(session: Session) -> None:
     for product in session.scalars(select(Product)).all():
         offer = latest_offer(session, product.id)
-        if product.excluded or offer is None or product.price is None:
+        if product.excluded or offer is None or not product.price or product.price <= 0:
             product.score = None
             continue
         s = score(

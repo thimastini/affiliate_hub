@@ -13,7 +13,11 @@ from app.services.drafts import expire_stale_drafts, render_message
 def publish_due(
     session: Session, connector: Connector, publishers: dict[str, Publisher], now: datetime
 ) -> int:
-    """Publish at most one due, approved draft per channel."""
+    """Publish at most one due, approved draft per channel.
+
+    A draft whose publish fails becomes "failed" so it can't block the rest of the queue;
+    the owner can approve it again from the dashboard.
+    """
     expire_stale_drafts(session, now)
     program_id = session.scalar(select(Program.id).where(Program.name == connector.program))
     published = 0
@@ -34,20 +38,23 @@ def publish_due(
             continue
         product = session.get(Product, draft.product_id)
         offer = latest_offer(session, product.id)
+        post = Post(draft_id=draft.id, channel=channel)
+        session.add(post)
+        session.commit()  # get the post id, and release SQLite's write lock before network calls
         try:
-            post = Post(draft_id=draft.id, channel=channel)
-            session.add(post)
-            session.flush()
             sub_ids = [publisher.channel_code, str(post.id)]
-            post.sub_id = "-".join(sub_ids)
-            post.link = connector.make_link(product.url, sub_ids)
-            text = render_message(draft.text, product.price, offer.seen_at, post.link)
-            post.external_post_id = publisher.publish(text, draft.image_url)
-            post.published_at = now
-            draft.status = "published"
-            session.commit()
-            published += 1
+            link = connector.make_link(product.url, sub_ids)
+            text = render_message(draft.text, product.price, offer.seen_at, link)
+            external_id = publisher.publish(text, draft.image_url)
         except Exception:
             session.rollback()
+            session.delete(post)
+            draft.status = "failed"
+            session.commit()
             raise
+        post.sub_id, post.link = "-".join(sub_ids), link
+        post.external_post_id, post.published_at = external_id, now
+        draft.status = "published"
+        session.commit()
+        published += 1
     return published

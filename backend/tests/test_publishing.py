@@ -113,13 +113,12 @@ def test_publish_skips_future_and_unapproved(session, drafts):
     assert publish_due(session, FixtureConnector(), {"telegram": RecordingPublisher()}, NOW) == 0
 
 
-def test_publish_failure_leaves_draft_approved(session, drafts):
+def test_publish_failure_marks_only_that_draft_failed(session, drafts):
     approve_all_due(session, drafts)
     with pytest.raises(RuntimeError):
         publish_due(session, FixtureConnector(), {"telegram": RecordingPublisher(fail=True)}, NOW)
-    session.rollback()
     assert session.scalar(select(func.count(Post.id))) == 0
-    assert all(d.status == "approved" for d in session.scalars(select(Draft)))
+    assert sorted(d.status for d in session.scalars(select(Draft))) == ["approved", "approved", "failed"]
 
 
 def test_publish_expires_stale_drafts_first(session, drafts):
