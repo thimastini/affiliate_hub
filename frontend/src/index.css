@@ -1,0 +1,87 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/figtree";
+
+@theme {
+  --color-paper: #eef1f5;
+  --color-surface: #ffffff;
+  --color-ink: #14213d;
+  --color-ink-soft: #24365e;
+  --color-muted: #5b6478;
+  --color-line: #d7dde6;
+  --color-tag: #ffd23f;
+  --color-tag-deep: #e8b800;
+  --color-earned: #1b7f55;
+  --color-fail: #b83227;
+  --color-telegram: #e7f0f8;
+
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Numbers line up in tables and totals. */
+.nums {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-tag-deep);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* The price tag: the one loud element in the interface. */
+.price-tag {
+  --hole: 0.55em;
+  position: relative;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.04em;
+  padding: 0.12em 0.45em 0.12em 0.95em;
+  background: var(--color-tag);
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  clip-path: polygon(0.5em 0, 100% 0, 100% 100%, 0.5em 100%, 0 50%);
+}
+.price-tag::before {
+  content: "";
+  position: absolute;
+  left: 0.42em;
+  top: 50%;
+  width: calc(var(--hole) * 0.5);
+  height: calc(var(--hole) * 0.5);
+  border-radius: 50%;
+  background: var(--color-paper);
+  transform: translateY(-50%);
+}
+.price-tag .currency {
+  font-size: 0.32em;
+  font-weight: 700;
+  margin-top: 0.35em;
+  margin-right: 0.12em;
+}
+.price-tag .cents {
+  font-size: 0.42em;
+  margin-top: 0.12em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

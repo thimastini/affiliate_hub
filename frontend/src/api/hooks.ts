@@ -1,0 +1,102 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  api,
+  type Draft,
+  type DraftStatus,
+  type Job,
+  type JobRun,
+  type Niche,
+  type Overview,
+  type Post,
+  type PostingWindow,
+  type Product,
+  type SettingsData,
+} from "./client";
+
+export const useOverview = (days: number, includeFixture: boolean) => {
+  const end = new Date();
+  const start = new Date(end.getTime() - (days - 1) * 86_400_000);
+  const iso = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  return useQuery({
+    queryKey: ["overview", days, includeFixture],
+    queryFn: () =>
+      api.get<Overview>(`/overview?start=${iso(start)}&end=${iso(end)}&include_fixture=${includeFixture}`),
+  });
+};
+
+export const useProducts = (params: { q: string; nicheId: number | null; sort: string }) =>
+  useQuery({
+    queryKey: ["products", params],
+    queryFn: () => {
+      const qs = new URLSearchParams({ sort: params.sort, limit: "100" });
+      if (params.q) qs.set("q", params.q);
+      if (params.nicheId !== null) qs.set("niche_id", String(params.nicheId));
+      return api.get<{ total: number; items: Product[] }>(`/products?${qs}`);
+    },
+  });
+
+export const useDrafts = (status: DraftStatus) =>
+  useQuery({ queryKey: ["drafts", status], queryFn: () => api.get<Draft[]>(`/drafts?status=${status}`) });
+
+export const useDraftPreview = (id: number, text: string) =>
+  useQuery({
+    queryKey: ["preview", id, text],
+    queryFn: () => api.get<{ html: string }>(`/drafts/${id}/preview`),
+  });
+
+export const usePosts = () => useQuery({ queryKey: ["posts"], queryFn: () => api.get<Post[]>("/posts?limit=100") });
+
+export const useJobs = () =>
+  useQuery({ queryKey: ["jobs"], queryFn: () => api.get<Job[]>("/jobs"), refetchInterval: 10_000 });
+
+export const useJobRuns = (name: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ["jobRuns", name],
+    queryFn: () => api.get<JobRun[]>(`/jobs/${name}/runs`),
+    enabled,
+    refetchInterval: 10_000,
+  });
+
+export const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => api.get<SettingsData>("/settings") });
+
+function useInvalidating<TVars>(fn: (vars: TVars) => Promise<unknown>, keys: string[][]) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => keys.forEach((queryKey) => qc.invalidateQueries({ queryKey })),
+  });
+}
+
+export const usePatchProduct = () =>
+  useInvalidating((v: { id: number; pinned?: boolean; excluded?: boolean }) => {
+    const { id, ...body } = v;
+    return api.patch<Product>(`/products/${id}`, body);
+  }, [["products"]]);
+
+export const useSaveDraftText = () =>
+  useInvalidating((v: { id: number; text: string }) => api.patch<Draft>(`/drafts/${v.id}`, { text: v.text }), [
+    ["drafts"],
+    ["preview"],
+  ]);
+
+export const useApproveDraft = () =>
+  useInvalidating(
+    (v: { id: number; scheduledFor?: string }) =>
+      api.post<Draft>(`/drafts/${v.id}/approve`, v.scheduledFor ? { scheduled_for: v.scheduledFor } : {}),
+    [["drafts"]],
+  );
+
+export const useRejectDraft = () =>
+  useInvalidating((id: number) => api.post<Draft>(`/drafts/${id}/reject`), [["drafts"]]);
+
+export const useRunJob = () =>
+  useInvalidating((name: string) => api.post(`/jobs/${name}/run`), [["jobs"], ["jobRuns"]]);
+
+export const useSaveNiches = () =>
+  useInvalidating((niches: Niche[]) => api.put("/settings/niches", niches), [["settings"]]);
+
+export const useSaveSchedules = () =>
+  useInvalidating((s: Record<string, string>) => api.put("/settings/schedules", s), [["settings"], ["jobs"]]);
+
+export const useSaveWindow = () =>
+  useInvalidating((w: PostingWindow) => api.put("/settings/posting-window", w), [["settings"]]);
