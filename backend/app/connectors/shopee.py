@@ -1,0 +1,143 @@
+"""Shopee Affiliate Open API (Brazil) client.
+
+Query shapes, field names and the signature format come from community SDKs and are
+unverified against Shopee's official doc; check them on the first live call.
+"""
+
+import hashlib
+import json
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime
+from decimal import Decimal
+
+import httpx
+
+from app.connectors.base import Conversion, Offer
+
+ENDPOINT = "https://open-api.affiliate.shopee.com.br/graphql"
+RATE_LIMIT_CODE = 10030
+BACKOFF = (1, 2, 4)
+
+
+class ShopeeError(Exception):
+    def __init__(self, message: str, code: int | None = None):
+        super().__init__(f"{message} (code {code})" if code else message)
+        self.code = code
+
+
+def sign(app_id: str, secret: str, payload: str, ts: int) -> str:
+    signature = hashlib.sha256(f"{app_id}{ts}{payload}{secret}".encode()).hexdigest()
+    return f"SHA256 Credential={app_id}, Timestamp={ts}, Signature={signature}"
+
+
+def _lit(value) -> str:
+    """GraphQL literal: JSON string/number/list syntax is valid GraphQL for these args."""
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def _dec(value) -> Decimal:
+    return Decimal(str(value)) if value not in (None, "") else Decimal(0)
+
+
+class ShopeeConnector:
+    program = "shopee"
+
+    def __init__(
+        self,
+        app_id: str,
+        secret: str,
+        client: httpx.Client | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+    ):
+        self.app_id = app_id
+        self.secret = secret
+        self.client = client or httpx.Client(timeout=20)
+        self.sleep = sleep
+
+    def _query(self, query: str) -> dict:
+        payload = json.dumps({"query": query}, ensure_ascii=False, separators=(",", ":"))
+        for attempt in range(len(BACKOFF) + 1):
+            headers = {
+                "Authorization": sign(self.app_id, self.secret, payload, int(time.time())),
+                "Content-Type": "application/json",
+            }
+            resp = self.client.post(ENDPOINT, content=payload.encode(), headers=headers)
+            error = None
+            if resp.status_code == 429:
+                error = ShopeeError("rate limited", RATE_LIMIT_CODE)
+            else:
+                resp.raise_for_status()
+                body = resp.json()
+                if body.get("errors"):
+                    err = body["errors"][0]
+                    error = ShopeeError(err.get("message", "error"), (err.get("extensions") or {}).get("code"))
+                else:
+                    return body["data"]
+            if error.code != RATE_LIMIT_CODE or attempt == len(BACKOFF):
+                raise error
+            self.sleep(BACKOFF[attempt])
+        raise AssertionError("unreachable")
+
+    def fetch_offers(self, keyword: str, page: int) -> tuple[list[Offer], bool]:
+        data = self._query(
+            f"{{productOfferV2(keyword:{_lit(keyword)},page:{page},limit:50){{"
+            "nodes{itemId productName productLink offerLink imageUrl priceMin sales "
+            "ratingStar shopName commissionRate sellerCommissionRate} "
+            "pageInfo{hasNextPage}}}"
+        )["productOfferV2"]
+        offers = [
+            Offer(
+                external_id=str(n["itemId"]),
+                title=n["productName"],
+                url=n["productLink"],
+                image_url=n.get("imageUrl") or "",
+                price=_dec(n.get("priceMin")),
+                rating=float(n.get("ratingStar") or 0),
+                sales=int(n.get("sales") or 0),
+                shop_name=n.get("shopName") or "",
+                commission_rate=_dec(n.get("commissionRate")),
+                extra_commission_rate=_dec(n.get("sellerCommissionRate")),
+            )
+            for n in data["nodes"]
+        ]
+        return offers, bool(data["pageInfo"]["hasNextPage"])
+
+    def make_link(self, product_url: str, sub_ids: list[str]) -> str:
+        data = self._query(
+            f"mutation{{generateShortLink(input:{{originUrl:{_lit(product_url)},"
+            f"subIds:{_lit(sub_ids)}}}){{shortLink}}}}"
+        )
+        return data["generateShortLink"]["shortLink"]
+
+    def fetch_conversions(self, since: datetime, until: datetime) -> list[Conversion]:
+        out: list[Conversion] = []
+        scroll = ""
+        while True:
+            scroll_arg = f",scrollId:{_lit(scroll)}" if scroll else ""
+            data = self._query(
+                f"{{conversionReport(purchaseTimeStart:{int(since.timestamp())},"
+                f"purchaseTimeEnd:{int(until.timestamp())},limit:500{scroll_arg}){{"
+                "nodes{purchaseTime utmContent orders{orderId orderStatus "
+                "items{itemTotalCommission actualAmount}}} pageInfo{hasNextPage scrollId}}}"
+            )["conversionReport"]
+            for node in data["nodes"]:
+                ordered_at = datetime.fromtimestamp(int(node["purchaseTime"]), tz=UTC)
+                sub_id = node.get("utmContent") or None
+                for order in node.get("orders") or []:
+                    items = order.get("items") or []
+                    out.append(
+                        Conversion(
+                            external_order_id=str(order["orderId"]),
+                            sub_id=sub_id,
+                            order_value=sum((_dec(i.get("actualAmount")) for i in items), Decimal(0)),
+                            commission=sum(
+                                (_dec(i.get("itemTotalCommission")) for i in items), Decimal(0)
+                            ),
+                            status=str(order.get("orderStatus") or "").lower(),
+                            ordered_at=ordered_at,
+                        )
+                    )
+            if not data["pageInfo"].get("hasNextPage"):
+                return out
+            scroll = data["pageInfo"]["scrollId"]

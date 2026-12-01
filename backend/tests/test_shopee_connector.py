@@ -1,0 +1,142 @@
+import hashlib
+import json
+from datetime import UTC, datetime
+from decimal import Decimal
+
+import httpx
+import pytest
+
+from app.connectors.shopee import ShopeeConnector, ShopeeError, sign
+
+
+def make(handler, sleeps=None):
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    sleeps = [] if sleeps is None else sleeps
+    return ShopeeConnector("app", "secret", client=client, sleep=sleeps.append)
+
+
+def gql(data):
+    return httpx.Response(200, json={"data": data})
+
+
+def test_sign_format():
+    expected = hashlib.sha256(b'a1700000000{"q":1}s').hexdigest()
+    assert sign("a", "s", '{"q":1}', 1700000000) == (
+        f"SHA256 Credential=a, Timestamp=1700000000, Signature={expected}"
+    )
+
+
+NODE = {
+    "itemId": 123,
+    "productName": "Organizador",
+    "productLink": "https://shopee.com.br/p/123",
+    "offerLink": "https://s.shopee.com.br/abc",
+    "imageUrl": "https://img/1.jpg",
+    "priceMin": "29.9",
+    "sales": 1500,
+    "ratingStar": "4.8",
+    "shopName": "Loja",
+    "commissionRate": "0.05",
+    "sellerCommissionRate": "0.02",
+}
+
+
+def test_fetch_offers_parses_nodes():
+    def handler(req):
+        return gql({"productOfferV2": {"nodes": [NODE], "pageInfo": {"hasNextPage": True}}})
+
+    offers, has_next = make(handler).fetch_offers("organizador", 1)
+    assert has_next is True
+    (o,) = offers
+    assert o.external_id == "123"
+    assert o.price == Decimal("29.9")
+    assert o.rating == 4.8
+    assert o.commission_rate == Decimal("0.05")
+    assert o.extra_commission_rate == Decimal("0.02")
+
+
+def test_request_is_signed():
+    seen = {}
+
+    def handler(req):
+        seen["auth"] = req.headers["Authorization"]
+        seen["body"] = req.content.decode()
+        return gql({"productOfferV2": {"nodes": [], "pageInfo": {"hasNextPage": False}}})
+
+    make(handler).fetch_offers("x", 1)
+    assert seen["auth"].startswith("SHA256 Credential=app, Timestamp=")
+    ts = seen["auth"].split("Timestamp=")[1].split(",")[0]
+    assert seen["auth"] == sign("app", "secret", seen["body"], int(ts))
+    assert json.loads(seen["body"])["query"]
+
+
+def test_graphql_error_raises():
+    sleeps = []
+
+    def handler(req):
+        return httpx.Response(
+            200, json={"errors": [{"message": "rate limit", "extensions": {"code": 10030}}]}
+        )
+
+    with pytest.raises(ShopeeError) as e:
+        make(handler, sleeps).fetch_offers("x", 1)
+    assert e.value.code == 10030
+    assert sleeps == [1, 2, 4]
+
+
+def test_non_retryable_error_raises_immediately():
+    sleeps = []
+
+    def handler(req):
+        return httpx.Response(200, json={"errors": [{"message": "bad", "extensions": {"code": 10020}}]})
+
+    with pytest.raises(ShopeeError):
+        make(handler, sleeps).fetch_offers("x", 1)
+    assert sleeps == []
+
+
+def test_make_link():
+    def handler(req):
+        query = json.loads(req.content)["query"]
+        assert 'subIds:["tg","142"]' in query
+        assert 'originUrl:"https://shopee.com.br/p/1"' in query
+        return gql({"generateShortLink": {"shortLink": "https://s.shopee.com.br/xyz"}})
+
+    assert make(handler).make_link("https://shopee.com.br/p/1", ["tg", "142"]) == (
+        "https://s.shopee.com.br/xyz"
+    )
+
+
+def test_conversions_sub_id_from_utm_content():
+    def node(order, utm):
+        return {
+            "purchaseTime": 1764590400,
+            "utmContent": utm,
+            "orders": [
+                {
+                    "orderId": order,
+                    "orderStatus": "COMPLETED",
+                    "items": [{"itemTotalCommission": "1.5", "actualAmount": "30"}],
+                }
+            ],
+        }
+
+    def handler(req):
+        return gql(
+            {
+                "conversionReport": {
+                    "nodes": [node("A", "tg-142"), node("B", ""), node("C", None)],
+                    "pageInfo": {"hasNextPage": False, "scrollId": None},
+                }
+            }
+        )
+
+    convs = make(handler).fetch_conversions(
+        datetime(2026, 11, 1, tzinfo=UTC), datetime(2026, 12, 1, tzinfo=UTC)
+    )
+    by_id = {c.external_order_id: c for c in convs}
+    assert by_id["A"].sub_id == "tg-142"
+    assert by_id["A"].commission == Decimal("1.5")
+    assert by_id["A"].order_value == Decimal("30")
+    assert by_id["B"].sub_id is None
+    assert by_id["C"].sub_id is None
