@@ -1,0 +1,39 @@
+from datetime import timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Draft, Niche, Product
+from app.timeutil import now_utc
+
+CHANNEL = "telegram"
+REPOST_AFTER = timedelta(days=14)
+
+
+def build_drafts(session: Session, per_niche: int = 5) -> int:
+    recent = (
+        select(Draft.product_id)
+        .where(
+            Draft.status.in_(["pending", "approved", "published"]),
+            Draft.created_at >= now_utc() - REPOST_AFTER,
+        )
+        .scalar_subquery()
+    )
+    created = 0
+    for niche in session.scalars(select(Niche).where(Niche.enabled)).all():
+        products = session.scalars(
+            select(Product)
+            .where(
+                Product.niche_id == niche.id,
+                Product.score.is_not(None),
+                Product.excluded.is_(False),
+                Product.id.not_in(recent),
+            )
+            .order_by(Product.score.desc())
+            .limit(per_niche)
+        ).all()
+        for p in products:
+            session.add(Draft(product_id=p.id, channel=CHANNEL, text=p.title, image_url=p.image_url))
+            created += 1
+    session.commit()
+    return created
