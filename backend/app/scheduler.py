@@ -16,6 +16,7 @@ from app.jobs.conversions import import_conversions
 from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers, score_products
 from app.jobs.publishing import publish_due
+from app.llm.openrouter import OpenRouterClient
 from app.models import JobRun, Setting
 from app.publishers.base import Publisher
 from app.publishers.telegram import TelegramPublisher
@@ -29,6 +30,7 @@ TZ = "America/Sao_Paulo"
 class JobContext:
     connector: Connector
     publishers: dict[str, Publisher]
+    llm: OpenRouterClient | None = None
 
 
 @dataclass(frozen=True)
@@ -55,7 +57,7 @@ JOBS: dict[str, JobSpec] = {
         JobSpec("ingest_offers", _ingest, "0 6 * * *"),
         JobSpec(
             "build_drafts",
-            lambda s, ctx: f"{build_drafts(s, program=ctx.connector.program)} drafts created",
+            lambda s, ctx: f"{build_drafts(s, program=ctx.connector.program, llm=ctx.llm)} drafts created",
             "0 7 * * *",
         ),
         JobSpec(
@@ -77,6 +79,7 @@ def make_context(settings: Settings) -> JobContext:
     # Sample data must never reach a real channel, whatever PUBLISH_ENABLED says.
     enabled = settings.publish_enabled and (connector.program != "fixture" or settings.allow_fixture_publish)
     return JobContext(
+        llm=OpenRouterClient(settings.openrouter_api_key) if settings.openrouter_api_key else None,
         connector=connector,
         publishers={
             "telegram": TelegramPublisher(settings.telegram_bot_token, settings.telegram_channel_id, enabled)

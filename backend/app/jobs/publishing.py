@@ -53,7 +53,8 @@ def publish_due(
         session.commit()  # get the post id, and release SQLite's write lock before network calls
         try:
             sub_ids = [publisher.channel_code, str(post.id)]
-            link = connector.make_link(product.url, sub_ids)
+            # A link the owner typed wins; it isn't tracked by our sub-ID.
+            link = draft.link_override or connector.make_link(product.url, sub_ids)
             text = compose.telegram_html(draft, product, offer, link, compose.store_name(connector.program))
             external_id = publisher.publish(text, draft.image_url)
         except Exception:

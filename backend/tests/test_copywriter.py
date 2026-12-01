@@ -41,7 +41,9 @@ def set_pools(session, **cfg):
 def draft(session):
     ingest_offers(session, FixtureConnector())
     score_products(session)
-    build_drafts(session, per_niche=1)
+    build_drafts(session, per_niche=1)  # writes template copy (no client) and logs it
+    session.query(LlmCall).delete()
+    session.commit()
     return session.scalar(select(Draft))
 
 
