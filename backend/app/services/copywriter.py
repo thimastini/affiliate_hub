@@ -1,0 +1,131 @@
+"""Writes a draft's copy with the model pools: free (in order) -> paid (only if every free one failed) -> template."""
+
+import re
+from datetime import datetime, time
+from typing import Literal, Protocol
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.llm.brief import DEFAULT_POOLS, PROMPT_VERSION, Facts, build_messages
+from app.llm.openrouter import LLMError, LLMResult
+from app.llm.validate import check, normalize_hashtags
+from app.models import Draft, LlmCall, Niche, Product, Setting
+from app.timeutil import SP, now_utc, to_sp
+
+Mode = Literal["auto", "free", "paid"]
+DEFAULTS = {"paid_enabled": True, "paid_daily_cap": 100}
+
+
+class Client(Protocol):
+    def complete(self, model: str, messages: list[dict], strict_schema: bool = True) -> LLMResult: ...
+
+
+def llm_config(session: Session) -> dict:
+    row = session.get(Setting, "llm")
+    return {**DEFAULT_POOLS, **DEFAULTS, **(row.value if row else {})}
+
+
+def _short_name(title: str) -> str:
+    name = re.split(r"\s[|–-]\s", title)[0].strip()
+    if name.isupper():
+        name = name.capitalize()
+    return name[:80].rstrip()
+
+
+def template_content(product: Product) -> dict:
+    """Plain copy that never needs a model; same shape as the model's answer."""
+    name = _short_name(product.title)
+    hook = "Achadinho com ótima avaliação na Shopee."
+    if product.rating and product.sales:
+        sales = f"{product.sales:,}".replace(",", ".")
+        hook = f"Nota {str(product.rating).replace('.', ',')} e mais de {sales} vendidos."
+    tags = ["#achadinhos", "#achadinhosdashopee", "#shopee"]
+    return {
+        "message": {"headline": name, "hook": hook},
+        "pinterest": {"title": name[:100], "description": f"{name}. {hook}", "hashtags": tags},
+        "social": {"caption": f"{name} 🛍️ {hook}", "hashtags": tags},
+        "video": {"on_screen_hook": name[:60], "caption": f"{name}. {hook}"[:300], "shorts_title": name[:90], "hashtags": tags},
+    }
+
+
+def facts_for(session: Session, product: Product) -> Facts:
+    niche = session.get(Niche, product.niche_id) if product.niche_id else None
+    return Facts(
+        title=product.title,
+        price=product.price or 0,
+        rating=product.rating,
+        sales=product.sales,
+        shop=product.shop_name or "",
+        niche=niche.name if niche else "Casa",
+        keywords=niche.keywords if niche else [],
+    )
+
+
+def _log(session: Session, draft: Draft, pool: str, model: str | None, ok: bool, error: str | None = None,
+         result: LLMResult | None = None) -> None:
+    session.add(LlmCall(
+        draft_id=draft.id, model=model, pool=pool, ok=ok, error=error,
+        latency_ms=result.latency_ms if result else None,
+        prompt_tokens=result.prompt_tokens if result else None,
+        completion_tokens=result.completion_tokens if result else None,
+        cost=result.cost if result else None,
+    ))
+    session.commit()  # commit each attempt: no write lock is held while the next model call runs
+
+
+def _apply(draft: Draft, data: dict, model: str | None, pool: str, now: datetime) -> None:
+    for section in ("pinterest", "social", "video"):
+        data[section]["hashtags"] = normalize_hashtags(data[section]["hashtags"])
+    draft.content = {**data, "meta": {"model": model, "pool": pool, "prompt_version": PROMPT_VERSION,
+                                      "generated_at": now.isoformat()}}
+    draft.headline = data["message"]["headline"]
+    draft.text = data["message"]["hook"]
+
+
+def _paid_today(session: Session, now: datetime) -> int:
+    start = datetime.combine(to_sp(now).date(), time(0), tzinfo=SP)
+    return session.scalar(
+        select(func.count(LlmCall.id)).where(LlmCall.pool == "paid", LlmCall.created_at >= start)
+    ) or 0
+
+
+def write_copy(session: Session, draft: Draft, client: Client | None, mode: Mode = "auto",
+               now: datetime | None = None) -> str:
+    """Fill draft.content/headline/text. Returns the pool that wrote it: free | paid | template."""
+    now = now or now_utc()
+    product = session.get(Product, draft.product_id)
+    cfg = llm_config(session)
+    reason = "no api key"
+    if client is not None:
+        pools: list[tuple[str, list[str]]] = []
+        if mode in ("auto", "free"):
+            pools.append(("free", cfg["free"]))
+        if mode == "paid" or (mode == "auto" and cfg["paid_enabled"]):
+            pools.append(("paid", cfg["paid"]))
+        reason = "no models configured"
+        messages = build_messages(facts_for(session, product))
+        for pool, models in pools:
+            for model in models:
+                if pool == "paid" and _paid_today(session, now) >= cfg["paid_daily_cap"]:
+                    reason = "paid daily cap reached"
+                    break
+                try:
+                    result = client.complete(model, messages)
+                except LLMError as exc:
+                    reason = str(exc)
+                    _log(session, draft, pool, model, False, reason)
+                    continue
+                problems = check(result.data)
+                if problems:
+                    reason = "invalid: " + "; ".join(problems[:3])
+                    _log(session, draft, pool, model, False, reason, result)
+                    continue
+                _apply(draft, result.data, result.model, pool, now)
+                _log(session, draft, pool, result.model, True, None, result)
+                return pool
+        if mode == "auto" and not cfg["paid_enabled"] and reason != "paid daily cap reached":
+            reason = f"{reason} (paid fallback disabled)"
+    _apply(draft, template_content(product), None, "template", now)
+    _log(session, draft, "template", None, False, reason)
+    return "template"

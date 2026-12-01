@@ -1,6 +1,5 @@
 from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
-from html import escape
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -8,10 +7,6 @@ from sqlalchemy.orm import Session
 from app.models import Draft, Setting
 from app.timeutil import SP, as_utc, now_utc, to_sp
 
-DISCLOSURE = (
-    "📢 Publi · link de afiliado: posso ganhar comissão se você comprar. "
-    "O preço é o mesmo pra você."
-)
 PRICE_MAX_AGE = timedelta(hours=48)  # an approved draft never goes out with an older price
 PENDING_MAX_AGE = timedelta(days=7)
 
@@ -19,13 +14,6 @@ PENDING_MAX_AGE = timedelta(days=7)
 def format_brl(value: Decimal) -> str:
     whole, cents = f"{value:,.2f}".split(".")
     return f"R$ {whole.replace(',', '.')},{cents}"
-
-
-def render_message(title: str, price: Decimal, seen_at: datetime, link: str) -> str:
-    stamp = f"{format_brl(price)} (preço visto em {to_sp(seen_at):%d/%m})"
-    return "\n".join(
-        [DISCLOSURE, "", f"<b>{escape(title, quote=True)}</b>", stamp, escape(link, quote=True)]
-    )
 
 
 DEFAULT_WINDOW = {"start_hour": 8, "end_hour": 22, "interval_minutes": 60}

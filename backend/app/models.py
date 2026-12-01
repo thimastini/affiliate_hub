@@ -81,6 +81,13 @@ class Draft(Base):
     image_url: Mapped[str | None] = mapped_column(String(1000))
     # pending | approved | rejected | published | expired | failed
     status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    # AI copy: headline + text (= hook) are the editable Telegram fields; content holds all styles + meta.
+    headline: Mapped[str | None] = mapped_column(String(200))
+    content: Mapped[dict | None] = mapped_column(JSON)
+    # Owner overrides, independent of the copy.
+    price_override: Mapped[Decimal | None] = mapped_column(Money)
+    price_set_at: Mapped[datetime | None]
+    link_override: Mapped[str | None] = mapped_column(String(1000))
     scheduled_for: Mapped[datetime | None]
     approved_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
@@ -118,6 +125,21 @@ class JobRun(Base):
     finished_at: Mapped[datetime | None]
     status: Mapped[str] = mapped_column(String(20), default="running")
     message: Mapped[str | None]
+
+
+class LlmCall(Base):
+    __tablename__ = "llm_calls"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    draft_id: Mapped[int | None] = mapped_column(ForeignKey("drafts.id"), index=True)
+    model: Mapped[str | None] = mapped_column(String(200))
+    pool: Mapped[str] = mapped_column(String(20))  # free | paid | template
+    ok: Mapped[bool] = mapped_column(default=False)
+    error: Mapped[str | None]
+    latency_ms: Mapped[int | None]
+    prompt_tokens: Mapped[int | None]
+    completion_tokens: Mapped[int | None]
+    cost: Mapped[float | None]
+    created_at: Mapped[datetime] = mapped_column(default=now_utc, index=True)
 
 
 class Setting(Base):

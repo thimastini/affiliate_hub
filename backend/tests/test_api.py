@@ -58,7 +58,7 @@ def test_cannot_edit_published_draft(client, seeded):
 def test_reject_and_preview(client, seeded):
     did = client.get("/api/drafts?status=pending").json()[0]["id"]
     html = client.get(f"/api/drafts/{did}/preview").json()["html"]
-    assert html.startswith("📢 Publi")
+    assert html.startswith("#publi | link de afiliado Shopee")
     assert client.post(f"/api/drafts/{did}/reject").json()["status"] == "rejected"
 
 

@@ -7,9 +7,9 @@ from sqlalchemy.orm import Session
 
 from app.db import get_session
 from app.jobs.ingest import latest_offer
-from app.models import Draft, Product
-from app.services.drafts import approve_draft, render_message
-from app.timeutil import now_utc
+from app.models import Draft, Product, Program
+from app.services import compose
+from app.services.drafts import approve_draft
 
 router = APIRouter()
 EDITABLE = ("pending", "approved", "failed")
@@ -94,6 +94,6 @@ def reject(draft_id: int, session: Session = Depends(get_session)):
 def preview(draft_id: int, session: Session = Depends(get_session)):
     d = get_draft(session, draft_id)
     p = session.get(Product, d.product_id)
-    offer = latest_offer(session, p.id)
-    seen = offer.seen_at if offer else now_utc()
-    return {"html": render_message(d.text, p.price or 0, seen, PREVIEW_LINK)}
+    store = compose.store_name(session.get(Program, p.program_id).name)
+    link = d.link_override or PREVIEW_LINK
+    return {"html": compose.telegram_html(d, p, latest_offer(session, p.id), link, store)}

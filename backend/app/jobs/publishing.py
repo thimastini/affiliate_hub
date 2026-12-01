@@ -7,7 +7,8 @@ from app.connectors.base import Connector
 from app.jobs.ingest import latest_offer
 from app.models import Draft, Post, Product, Program
 from app.publishers.base import Publisher
-from app.services.drafts import expire_stale_drafts, posting_window, render_message
+from app.services import compose
+from app.services.drafts import expire_stale_drafts, posting_window
 from app.timeutil import as_utc, to_sp
 
 
@@ -53,7 +54,7 @@ def publish_due(
         try:
             sub_ids = [publisher.channel_code, str(post.id)]
             link = connector.make_link(product.url, sub_ids)
-            text = render_message(draft.text, product.price, offer.seen_at, link)
+            text = compose.telegram_html(draft, product, offer, link, compose.store_name(connector.program))
             external_id = publisher.publish(text, draft.image_url)
         except Exception:
             session.rollback()

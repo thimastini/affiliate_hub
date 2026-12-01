@@ -9,6 +9,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+import app.models  # noqa: F401  (custom column types used by autogenerate)
 ${imports if imports else ""}
 
 # revision identifiers, used by Alembic.

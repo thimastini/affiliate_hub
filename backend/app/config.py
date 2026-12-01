@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     shopee_app_secret: str | None = None
     telegram_bot_token: str | None = None
     telegram_channel_id: str | None = None
+    openrouter_api_key: str | None = None
     publish_enabled: bool = False
     # Test only: let sample-data posts reach Telegram (point TELEGRAM_CHANNEL_ID at a private chat).
     allow_fixture_publish: bool = False

@@ -7,37 +7,13 @@ from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers, score_products
 from app.models import Draft, Product
 from app.connectors.fixture import FixtureConnector
-from app.services.drafts import DISCLOSURE, expire_stale_drafts, format_brl, render_message
+from app.services.drafts import expire_stale_drafts, format_brl
 
 SEEN = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)
 
 
-def test_disclosure_exact_text():
-    assert DISCLOSURE == (
-        "📢 Publi · link de afiliado: posso ganhar comissão se você comprar. "
-        "O preço é o mesmo pra você."
-    )
-
-
-def test_render_starts_with_disclosure():
-    msg = render_message("Kit", Decimal("29.9"), SEEN, "https://l")
-    assert msg.splitlines()[0] == DISCLOSURE
-
-
-def test_render_price_stamp():
-    msg = render_message("Kit", Decimal("29.9"), SEEN, "https://l")
-    assert "R$ 29,90 (preço visto em 01/12)" in msg
-
-
 def test_format_brl_thousands():
     assert format_brl(Decimal("1234.5")) == "R$ 1.234,50"
-
-
-def test_render_escapes_html():
-    msg = render_message('Kit <3 & "Top"', Decimal("10"), SEEN, "https://l?a=1&b=2")
-    assert "Kit &lt;3 &amp; &quot;Top&quot;" in msg
-    assert "<3" not in msg
-    assert "a=1&amp;b=2" in msg
 
 
 def ingest(session):
