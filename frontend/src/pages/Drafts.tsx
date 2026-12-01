@@ -23,7 +23,6 @@ import {
   type LinkChannel,
   useApproveDraft,
   useCopyLink,
-  useDraftPreview,
   useDraftTexts,
   useDrafts,
   useLlmStatus,
@@ -206,25 +205,6 @@ function TagsField({ draft, section, initial, max }: { draft: Draft; section: st
   );
 }
 
-/** The Telegram message exactly as it will go out (HTML is built and escaped by the server). */
-function TelegramPreview({ draft, plain }: { draft: Draft; plain?: string }) {
-  const version = [draft.headline, draft.text, draft.price_override, draft.link_override, draft.content.message.kicker].join("|");
-  const { data } = useDraftPreview(draft.id, version);
-  const resolver = useLinkedCopy(draft, "telegram");
-  return (
-    <div className="max-w-md">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-muted">Telegram</p>
-        {plain && <CopyButton text={plain} resolve={resolver(plain)} />}
-      </div>
-      <div
-        className="whitespace-pre-wrap break-words rounded-2xl rounded-bl-sm bg-bubble px-3.5 py-3 text-[0.93rem] leading-snug [&_b]:font-bold"
-        dangerouslySetInnerHTML={{ __html: data?.html ?? "" }}
-      />
-    </div>
-  );
-}
-
 /** Copy that swaps "[cole o link]" for the real link: the draft's own, or this platform's tracked one. */
 function useLinkedCopy(draft: Draft, channel?: LinkChannel) {
   const copyLink = useCopyLink();
@@ -364,7 +344,7 @@ function CopyPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
         )}
         <PreviewHeading>Como fica</PreviewHeading>
         <div className="grid gap-4 lg:grid-cols-2">
-          <TelegramPreview draft={draft} plain={t.telegram_text} />
+          <Final draft={draft} channel="telegram" name="Telegram" text={t.telegram_text} />
           <Final draft={draft} channel="whatsapp" name="WhatsApp" text={t.whatsapp} />
         </div>
       </TabsContent>

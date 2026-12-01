@@ -42,12 +42,6 @@ export const useProducts = (params: { q: string; nicheId: number | null; sort: s
 export const useDrafts = (status: DraftStatus) =>
   useQuery({ queryKey: ["drafts", status], queryFn: () => api.get<Draft[]>(`/drafts?status=${status}`) });
 
-export const useDraftPreview = (id: number, version: string) =>
-  useQuery({
-    queryKey: ["preview", id, version],
-    queryFn: () => api.get<{ html: string }>(`/drafts/${id}/preview`),
-  });
-
 export const usePosts = (includeFixture: boolean) =>
   useQuery({
     queryKey: ["posts", includeFixture],
@@ -92,14 +86,13 @@ export type DraftPatch = Partial<{
 export const usePatchDraft = () =>
   useInvalidating((v: { id: number; patch: DraftPatch }) => api.patch<Draft>(`/drafts/${v.id}`, v.patch), [
     ["drafts"],
-    ["preview"],
     ["texts"],
   ]);
 
 export const useRegenerate = () =>
   useInvalidating(
     (v: { id: number; pool: "free" | "paid" }) => api.post<Draft>(`/drafts/${v.id}/regenerate`, { pool: v.pool }),
-    [["drafts"], ["preview"], ["texts"], ["llmStatus"]], // a 429 may have just put free models on cooldown
+    [["drafts"], ["texts"], ["llmStatus"]], // a 429 may have just put free models on cooldown
   );
 
 export type LinkChannel = "telegram" | "whatsapp" | "pinterest" | "instagram" | "facebook" | "video";
