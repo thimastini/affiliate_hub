@@ -9,7 +9,7 @@ from app.llm.openrouter import LLMError, OpenRouterClient
 from app.llm.validate import check, extract_json
 
 VALID = {
-    "message": {"headline": "Organizador 5 em 1 pra cozinha", "hook": "Tampa, panela e talher no lugar certo. Acabou a avalanche no armário."},
+    "message": {"kicker": "Achado pra cozinha!", "headline": "Organizador 5 em 1 pra cozinha", "hook": "Tampa, panela e talher no lugar certo. Acabou a avalanche no armário."},
     "pinterest": {
         "title": "Cozinha organizada com um suporte só",
         "description": "Panela, tampa e talher cada um no seu canto. Quem tem armário pequeno vai entender.",
@@ -55,6 +55,9 @@ def test_check_accepts_valid_sample():
         (("video", "caption"), "Descubra o organizador que vai transformar sua rotina"),
         (("message", "hook"), "Frete grátis hoje"),
         (("social", "caption"), "#publi organizador"),
+        (("social", "caption"), "Comprei e virou meu xodó."),
+        (("message", "hook"), "Tenho aqui em casa e recomendo."),
+        (("video", "caption"), "Testei e aprovei esse organizador."),
     ],
 )
 def test_check_rejects_price_percent_link_and_banned_phrase(path, text):
@@ -118,6 +121,35 @@ def test_client_retries_with_low_reasoning_when_model_requires_it():
 
     assert make_client(handler).complete("m", build_messages(FACTS)).data == VALID
     assert bodies[1]["reasoning"] == {"effort": "low", "exclude": True}
+
+
+def test_banned_phrases_match_whole_words_only():
+    data = json.loads(json.dumps(VALID))
+    data["social"]["caption"] = "Sua pia vive molhada? Onde você ia guardar isso hoje?"
+    assert check(data) == []
+    data["social"]["caption"] = "Sua pia vive molhada? Só hoje esse achado."
+    assert any("so hoje" in e for e in check(data))
+
+
+def test_first_sentence_must_fit_the_feed_preview():
+    data = json.loads(json.dumps(VALID))
+    data["social"]["caption"] = "Esse organizador " + "muito " * 20 + "bom resolve o armário. Qual o seu?"
+    assert any("first sentence" in e for e in check(data))
+    data["social"]["caption"] = "Seu armário também é assim? " + "Tudo no lugar. " * 10
+    assert check(data) == []
+
+
+def test_check_can_validate_one_platform_only():
+    assert check({"social": VALID["social"]}, sections=("social",)) == []
+    assert check({"social": VALID["social"]}) != []  # the full check wants all four
+
+
+def test_build_messages_for_one_platform_only_carries_its_guide():
+    msgs = build_messages(FACTS, section="pinterest")
+    system, example = msgs[0]["content"], json.loads(msgs[2]["content"])
+    assert "PINTEREST" in system and "INSTAGRAM" not in system and "TELEGRAM" not in system
+    assert list(example) == ["pinterest"]
+    assert '{"pinterest": {...}}' in system
 
 
 def test_schema_lists_all_four_styles():

@@ -4,12 +4,17 @@ import json
 import re
 import unicodedata
 
-from app.llm.brief import SCHEMA
+from app.llm.brief import SECTION_SCHEMAS
 
 BANNED = (
     "descubra", "transforme", "transformar", "revolucion", "imperdivel", "eleve ", "game changer",
-    "nao perca", "garanta ja", "so hoje", "ultimas unidades", "comprei e amei",
+    "nao perca", "garanta ja", "so hoje", "ultimas unidades", "acaba rapido",
+    # Usage claims: the page curates, it doesn't own or test the products (CDC art. 37, CONAR Anexo Q).
+    "comprei", "uso todo dia", "tenho aqui em casa", "testei", "aprovei",
 )
+# Text whose first sentence must fit the feed preview, so the #publi code adds after it stays visible.
+LEAD_SENTENCE = {"social.caption": 110, "video.caption": 110, "pinterest.description": 110}
+_SENTENCE_END = re.compile(r"[.!?…](?=\s|$)")
 FORBIDDEN = (
     (re.compile(r"R\$"), "price (R$)"),
     (re.compile(r"\d\s?%"), "percentage"),
@@ -57,12 +62,18 @@ def _strings(data: dict) -> list[tuple[str, str]]:
     return out
 
 
-def check(data: dict) -> list[str]:
-    """Problems with a model answer; an empty list means it can be used."""
+def lead_sentence(text: str) -> str:
+    m = _SENTENCE_END.search(text)
+    return text[: m.end()] if m else text.split("\n", 1)[0]
+
+
+def check(data: dict, sections: tuple[str, ...] | None = None) -> list[str]:
+    """Problems with a model answer (all platforms, or just `sections`); an empty list means it can be used."""
     errors = []
     if not isinstance(data, dict):
         return ["answer is not an object"]
-    for section, spec in SCHEMA["properties"].items():
+    for section in sections or tuple(SECTION_SCHEMAS):
+        spec = SECTION_SCHEMAS[section]
         block = data.get(section)
         if not isinstance(block, dict):
             errors.append(f"{section}: missing")
@@ -75,18 +86,21 @@ def check(data: dict) -> list[str]:
                     errors.append(f"{path}: missing")
                 elif len(value) > rule["maxLength"]:
                     errors.append(f"{path}: {len(value)} chars > {rule['maxLength']}")
+                elif path in LEAD_SENTENCE and len(lead_sentence(value)) > LEAD_SENTENCE[path]:
+                    errors.append(f"{path}: first sentence {len(lead_sentence(value))} chars > {LEAD_SENTENCE[path]}")
             else:
                 if not isinstance(value, list) or not all(isinstance(t, str) and t.strip() for t in value):
                     errors.append(f"{path}: not a list of strings")
                 elif not rule["minItems"] <= len(value) <= rule["maxItems"]:
                     errors.append(f"{path}: {len(value)} hashtags, want {rule['minItems']}-{rule['maxItems']}")
-    for path, text in _strings(data):
+    for path, text in _strings({k: v for k, v in data.items() if k in (sections or SECTION_SCHEMAS)}):
         for pattern, label in FORBIDDEN:
             if pattern.search(text):
                 errors.append(f"{path}: contains {label}")
         folded = _fold(text)
         for phrase in BANNED:
-            if phrase in folded:
+            # Match at a word start: "isso hoje" must not trip "so hoje".
+            if re.search(r"\b" + re.escape(phrase.strip()), folded):
                 errors.append(f"{path}: banned phrase {phrase.strip()!r}")
     return errors
 

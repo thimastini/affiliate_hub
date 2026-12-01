@@ -8,7 +8,8 @@ import json
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v3"
+SECTIONS = ("message", "pinterest", "social", "video")
 
 
 def _obj(**props) -> dict:
@@ -23,12 +24,18 @@ def _tags(lo: int, hi: int) -> dict:
     return {"type": "array", "items": {"type": "string"}, "minItems": lo, "maxItems": hi}
 
 
-SCHEMA = _obj(
-    message=_obj(headline=_text(80), hook=_text(220)),
-    pinterest=_obj(title=_text(100), description=_text(450), hashtags=_tags(3, 8)),
-    social=_obj(caption=_text(700), hashtags=_tags(3, 10)),
-    video=_obj(on_screen_hook=_text(60), caption=_text(300), shorts_title=_text(90), hashtags=_tags(3, 8)),
-)
+SECTION_SCHEMAS = {
+    "message": _obj(kicker=_text(40), headline=_text(80), hook=_text(200)),
+    "pinterest": _obj(title=_text(100), description=_text(400), hashtags=_tags(2, 5)),
+    "social": _obj(caption=_text(500), hashtags=_tags(3, 8)),
+    "video": _obj(on_screen_hook=_text(50), caption=_text(220), shorts_title=_text(80), hashtags=_tags(3, 5)),
+}
+SCHEMA = _obj(**SECTION_SCHEMAS)
+
+
+def schema_for(section: str | None) -> dict:
+    """The whole answer, or one platform wrapped in its key: {"social": {...}}."""
+    return SCHEMA if section is None else _obj(**{section: SECTION_SCHEMAS[section]})
 
 
 @dataclass(frozen=True)
@@ -42,64 +49,79 @@ class Facts:
     keywords: list[str] = field(default_factory=list)
 
 
-_BASE = """Você escreve os textos de uma página brasileira de achadinhos da Shopee (casa, cozinha, organização, beleza, pet).
-O público são pessoas comuns que seguem páginas de ofertas no Telegram, WhatsApp, Instagram, Pinterest e TikTok.
-Escreva como uma pessoa de verdade que curte o produto e conta para uma amiga. Não como marca, nem como IA.
+_CORE = """Você escreve textos para uma página brasileira de achadinhos da Shopee (casa, cozinha, organização, beleza, pet).
+Quem escreve é a pessoa que garimpa achadinhos e mostra o que encontrou. Fale como gente, não como marca nem como IA.
 
-VOZ
-- Português do Brasil, informal, falando com "você". Frases curtas, do jeito que se fala.
+VOZ (todas as redes)
+- Português do Brasil, informal, frases curtas, do jeito que se fala.
+- Você é quem garimpou: pode dizer "achei", "separei", "encontrei", "olha o que eu achei". Nunca diga que usa, testou, comprou ou tem o produto.
 - Mostre o problema que o produto resolve e como fica o dia a dia depois.
-- Use o vocabulário desse público quando couber: achadinho, salva, prático, cabe certinho, sem bagunça, organizadinho, vale muito.
-- No máximo 2 emojis por texto, e só se combinarem com o assunto.
+- Pode falar com "você" ou com o grupo ("gente", "quem aí"). Não presuma o gênero de quem lê: "Cansou de...?", não "Cansada de...?".
+- Vocabulário desse público, com moderação: achadinho, achado, salva, prático, cabe certinho, organizadinho, sem bagunça, vale muito.
+- Se a faixa de preço for "barato", pode dizer "precinho", "baratinho" ou "sem gastar muito". Nunca escreva o valor.
+- Pode elogiar o achado ("que achado", "achado incrível"), nunca invente qualidade técnica.
 
 REGRAS (nunca quebre)
 - Nunca escreva preço, valor em reais, desconto, porcentagem, cupom, frete, parcelamento ou link. O sistema coloca isso depois.
-- Nunca invente característica que não esteja nos dados, nem números (tempo, quantidade, resultado) como "pronto em 5 minutos". Se o título do vendedor for confuso, fale só do que dá para ter certeza.
-- Nada de depoimento falso ("comprei e amei", "uso todo dia"), promessa de saúde ou de resultado, nem urgência inventada ("só hoje", "últimas unidades").
-- Não escreva "#publi" nem aviso de publicidade. O sistema coloca.
+- Nunca invente característica que não esteja nos dados, nem números (tempo, quantidade, resultado). Se o título do vendedor for confuso, fale só do que dá para ter certeza.
+- Nada de depoimento ("comprei", "uso todo dia", "tenho aqui em casa", "testei", "aprovei"), promessa de saúde ou de resultado, nem urgência ("só hoje", "corre", "últimas unidades", "acaba rápido").
+- Não escreva "#publi", aviso de publicidade, "link na bio" nem chamada para o link. O sistema coloca.
 - Evite frases com cara de IA: descubra, transforme, revolucione, imperdível, eleve, essencial, não perca, garanta já, simplesmente, game changer.
-- Não repita o título do vendedor. Dê um nome simples e humano ao produto ("organizador de panelas", não "Organizador de Panelas e Tampas Deslizante Ajustável | Suporte...").
-- Escreva o nome do produto em letras normais, mesmo que o título venha em MAIÚSCULAS.
+- Dê um nome simples e humano ao produto ("organizador de panelas", não o título inteiro do vendedor), em letras normais mesmo que o título venha em MAIÚSCULAS."""
 
-O QUE ESCREVER
-- message (Telegram e WhatsApp):
-  headline: nome simples do produto, até 80 caracteres.
-  hook: 1 ou 2 frases curtas com o motivo para comprar, até 220 caracteres.
-- pinterest:
-  title: começa pelo benefício, até 100 caracteres. Ex.: "Gaveta organizada de verdade: kit colmeia do P ao GG".
-  description: 2 ou 3 frases naturais, com as palavras que as pessoas buscam, até 450 caracteres.
-  hashtags: 3 a 8, em português, sem espaço.
-- social (Instagram e Facebook):
-  caption: conversa com quem lê e termina com uma pergunta ou convite para comentar, até 700 caracteres.
-  hashtags: 3 a 10, em português.
-- video (TikTok, Reels, Shorts, Kwai):
-  on_screen_hook: frase dos 2 primeiros segundos, até 60 caracteres. Ex.: "Seu armário de panelas também é assim?"
-  caption: curta, até 300 caracteres.
-  shorts_title: título do Shorts, até 90 caracteres.
-  hashtags: 3 a 8, em português.
+_GUIDES = {
+    "message": """TELEGRAM E WHATSAPP (chave "message")
+Quem lê está rolando dezenas de ofertas no grupo. O texto é um alerta rápido de achado: bate o olho e entende.
+- kicker: chamada de 2 a 5 palavras reagindo ao achado, até 40 caracteres. Ex.: "Achado pra cozinha!", "Gaveta organizada no precinho". Sem urgência e sem preço.
+- headline: nome simples do produto, até 80 caracteres.
+- hook: 1 ou 2 frases curtas com o problema que resolve, até 200 caracteres. Sem pergunta, sem hashtag, no máximo 1 emoji.""",
+    "pinterest": """PINTEREST (chave "pinterest")
+Quem chega está buscando uma ideia ("organização de cozinha", "cabide que economiza espaço"). Escreva como uma boa resposta para essa busca: calmo, descritivo, inspirador. Pouca gíria.
+- title: começa pelas palavras que a pessoa digitaria na busca e depois vem o benefício, até 100 caracteres. Ex.: "Organizador de gaveta de cozinha: tudo no lugar e fácil de achar".
+- description: 2 ou 3 frases naturais, até 400 caracteres. A primeira frase tem até 90 caracteres e repete a palavra principal da busca. Fale do cômodo e da situação de uso. No máximo 1 emoji.
+- hashtags: 2 a 5, em português, sem espaço.""",
+    "social": """INSTAGRAM E FACEBOOK (chave "social")
+Quem lê segue uma amiga que garimpa achadinhos. Tom caloroso, animado e próximo.
+- caption: até 500 caracteres.
+  A primeira frase tem até 90 caracteres e funciona sozinha, porque é o que aparece antes do "mais": uma pergunta sobre o problema, ou "Achei..."/"Separei..." com o benefício.
+  Depois, 1 ou 2 frases sobre o que muda no dia a dia, na voz de quem garimpou.
+  Termine com uma pergunta para a pessoa comentar.
+  1 a 3 emojis, como pontuação no fim das frases.
+- hashtags: 3 a 8, em português, misturando produto, cômodo e #achadinhos.""",
+    "video": """VÍDEO CURTO: TIKTOK, REELS, YOUTUBE SHORTS, KWAI (chave "video")
+O vídeo mostra o produto em uso. O texto prende nos 2 primeiros segundos e ajuda a busca da rede.
+- on_screen_hook: frase na tela no começo do vídeo, até 50 caracteres. Curiosidade ou problema: "Sua gaveta também é assim?", "Olha o que eu achei pra cozinha".
+- caption: até 220 caracteres. Começa com as palavras de busca (o que é o produto e onde se usa) e segue com uma frase curta de benefício. A primeira frase tem até 90 caracteres.
+- shorts_title: título do YouTube Shorts, até 80 caracteres: palavra de busca e benefício. Pode destacar 1 palavra em MAIÚSCULAS (ex.: SHOPEE, COZINHA).
+- hashtags: 3 a 5, em português, incluindo #shopee ou #achadinhos.""",
+}
 
-Responda só com um objeto JSON com as chaves message, pinterest, social e video. Nenhum texto fora do JSON."""
-
-_EXAMPLE_FACTS = "Produto: Kit 10 Cabides De Veludo Antideslizante Ultra Fino Economiza Espaço\nNicho: Casa e organização\nNota: 4,9 de 5 (12 mil vendidos)"
+_EXAMPLE_FACTS = (
+    "Produto: Kit 10 Cabides De Veludo Antideslizante Ultra Fino Economiza Espaço\n"
+    "Nicho: Casa e organização\n"
+    "Nota: 4,9 de 5 (12.000 vendidos)\n"
+    "Faixa de preço (só contexto, não escreva valores): barato (até R$ 50)"
+)
 _EXAMPLE_ANSWER = {
     "message": {
+        "kicker": "Armário com mais espaço!",
         "headline": "Cabides de veludo fininhos",
-        "hook": "A roupa não escorrega e o armário ganha espaço na hora. Dá pra pendurar o dobro no mesmo cantinho.",
+        "hook": "A blusa não escorrega e o cabide fininho libera espaço no guarda-roupa. Fica tudo na mesma altura 👌",
     },
     "pinterest": {
-        "title": "Armário com o dobro de espaço: cabides de veludo fininhos",
-        "description": "Troquei os cabides grossos por esses de veludo e o guarda-roupa respirou. A blusa não cai do cabide e tudo fica na mesma altura, bem organizadinho.",
-        "hashtags": ["#guardaroupaorganizado", "#organizacao", "#achadinhos", "#closet"],
+        "title": "Cabide de veludo fino: guarda-roupa com mais espaço",
+        "description": "Cabide de veludo fino para ganhar espaço no guarda-roupa. A roupa não escorrega e fica tudo alinhado, com cara de closet de loja. Boa ideia para armário pequeno.",
+        "hashtags": ["#guardaroupaorganizado", "#organizacao", "#closet"],
     },
     "social": {
-        "caption": "Se a sua blusa vive escorregando do cabide, esse kit é pra você 🙌 Os cabides são fininhos, de veludo, e o armário fica com cara de loja. Quantos cabides você acha que cabem no seu guarda-roupa?",
+        "caption": "Sua blusa também vive caindo do cabide? 🙈 Achei esses cabides de veludo fininhos: a roupa fica no lugar e o armário ganha espaço. Separei pra quem tem guarda-roupa pequeno e quer tudo organizadinho sem gastar muito. Quantos cabides cabem no seu? 👇",
         "hashtags": ["#achadinhosdashopee", "#organizacao", "#guardaroupa", "#casaorganizada"],
     },
     "video": {
-        "on_screen_hook": "Seu guarda-roupa também está lotado?",
-        "caption": "Cabide de veludo fininho: a roupa não escorrega e sobra espaço.",
-        "shorts_title": "Cabide que dobra o espaço do guarda-roupa",
-        "hashtags": ["#achadinhos", "#organizacao", "#guardaroupa"],
+        "on_screen_hook": "Seu guarda-roupa também é assim?",
+        "caption": "Cabide de veludo fino para guarda-roupa pequeno. A roupa não escorrega e sobra espaço.",
+        "shorts_title": "Cabide de veludo que libera ESPAÇO no guarda-roupa",
+        "hashtags": ["#achadinhos", "#shopee", "#organizacao"],
     },
 }
 
@@ -126,21 +148,26 @@ def facts_text(f: Facts) -> str:
     return "\n".join(lines)
 
 
-VARIANTS = ("v1", "v2")
+VARIANTS = ("v3",)
 
 
-def build_messages(facts: Facts, variant: str = PROMPT_VERSION) -> list[dict]:
-    """v1: rules only. v2: rules plus one worked example (a product outside the eval set)."""
+def build_messages(facts: Facts, variant: str = PROMPT_VERSION, section: str | None = None) -> list[dict]:
+    """The brief for every platform in one answer, or (section=...) for one platform only."""
     if variant not in VARIANTS:
         raise ValueError(f"unknown prompt variant {variant!r}")
-    messages = [{"role": "system", "content": _BASE}]
-    if variant == "v2":
-        messages += [
-            {"role": "user", "content": _EXAMPLE_FACTS},
-            {"role": "assistant", "content": json.dumps(_EXAMPLE_ANSWER, ensure_ascii=False)},
-        ]
-    messages.append({"role": "user", "content": facts_text(facts)})
-    return messages
+    sections = SECTIONS if section is None else (section,)
+    if section is None:
+        shape = "Responda só com um objeto JSON com as chaves message, pinterest, social e video."
+    else:
+        shape = f'Responda só com um objeto JSON no formato {{"{section}": {{...}}}}.'
+    system = "\n\n".join([_CORE, *(_GUIDES[s] for s in sections), shape + " Nenhum texto fora do JSON."])
+    example = {s: _EXAMPLE_ANSWER[s] for s in sections}
+    return [
+        {"role": "system", "content": system},
+        {"role": "user", "content": _EXAMPLE_FACTS},
+        {"role": "assistant", "content": json.dumps(example, ensure_ascii=False)},
+        {"role": "user", "content": facts_text(facts)},
+    ]
 
 
 # Chosen by the comparison in docs/llm-model-comparison.md (Task 2).

@@ -88,9 +88,9 @@ class OpenRouterClient:
             raise LLMError("http", str(exc)) from exc
 
     def complete(self, model: str, messages: list[dict], strict_schema: bool = True,
-                 reasoning: dict = NO_REASONING) -> LLMResult:
+                 reasoning: dict = NO_REASONING, schema: dict = SCHEMA) -> LLMResult:
         response_format = (
-            {"type": "json_schema", "json_schema": {"name": "post_copy", "strict": True, "schema": SCHEMA}}
+            {"type": "json_schema", "json_schema": {"name": "post_copy", "strict": True, "schema": schema}}
             if strict_schema
             else {"type": "json_object"}
         )
@@ -119,10 +119,10 @@ class OpenRouterClient:
                 raise LLMError("not_found", message)  # a retry with json_object would just fail again
             if "reasoning" in message and reasoning == NO_REASONING:
                 # Some models can't turn reasoning off: keep it short and out of the answer.
-                return self.complete(model, messages, strict_schema, reasoning=LOW_REASONING)
+                return self.complete(model, messages, strict_schema, reasoning=LOW_REASONING, schema=schema)
             if strict_schema:
                 # Some providers reject json_schema; json_object plus our own validation still works.
-                return self.complete(model, messages, strict_schema=False, reasoning=reasoning)
+                return self.complete(model, messages, strict_schema=False, reasoning=reasoning, schema=schema)
         if resp.status_code >= 400:
             message = (payload.get("error") or {}).get("message") or resp.text[:200]
             retry_after = self._retry_after(resp) if resp.status_code in (402, 429, 503) else None

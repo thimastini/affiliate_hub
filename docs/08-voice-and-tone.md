@@ -103,13 +103,12 @@ Samples from the model comparison and live drafts:
    - **Without a tag:** "Link na bio".
    - **"Comenta X que eu te mando"** only if you'll really answer by DM (manually or with an automation). Make it an Ajustes setting, off by default.
    - **TikTok/Kwai:** "Link no perfil". **Pinterest:** an engagement question and nothing else.
-3. **A Telegram/WhatsApp kicker line chosen by code from data**, not by the model:
-   - **"BAIXOU O PREÇO!"** when the latest offer is cheaper than the previous one (we already store offer history).
-   - **"ACHADINHO DO DIA"** otherwise.
-   - A campaign label on datas duplas: **"11.11 NA SHOPEE"**.
+3. **A Telegram/WhatsApp kicker line.** Correction: an earlier version said code could pick "BAIXOU O PREÇO!" from offer history. We don't store price history (offers hold commission only, and the product price is overwritten), so v3 has the model write a short kicker that reacts to the find, and code upper-cases it. See [09-platform-voice.md](09-platform-voice.md).
 4. **Affordability words allowed from the price band:** "precinho", "baratinho" and "sem gastar muito" when the band is "barato". Never a number.
 5. **Group address and slang allowed:** "gente", "vocês", "quem aí". Light slang such as "arrasou", "salva demais" or "plot twist", in moderation. Superlatives about the find are allowed ("achado incrível") but never about specs.
 6. **An optional "tenho o produto" flag on the draft.** When you bought and tested it (the content strategy recommends filming your own samples), the model may use the testimonial voice ("tô usando e aprovei"), which is the strongest pattern in the data and stays honest.
 7. **Keep as is:** no invented urgency, no invented numbers, no prices or links from the model, short sentences, 1–3 emojis.
+
+The defined voice per platform, and what v3 adopted, is in [09-platform-voice.md](09-platform-voice.md).
 
 **How to validate:** run `scripts/eval_llm.py` with v2 against v3 on the same 8 products, and judge them side by side for the curator voice and closing action. Keep v3 only if the quality checks still pass and it reads more like the accounts above.

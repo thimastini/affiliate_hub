@@ -157,6 +157,7 @@ def test_telegram_message_layout_publi_last_and_no_price_date(session, draft):
     draft.price_override, draft.price_set_at = Decimal("19.9"), datetime(2026, 12, 2, 15, tzinfo=UTC)
     html = compose.telegram_html(draft, product, latest_offer(session, product.id), "https://x?a=1&b=2")
     assert html.splitlines() == [
+        "ACHADINHO DO DIA",  # the template's kicker, upper-cased like real deal channels
         "➡️ <b>Kit &lt;3 &amp; cia</b>",
         "Tudo &quot;no lugar&quot;",
         "",
@@ -192,10 +193,21 @@ def test_whatsapp_and_video_texts(session, draft):
     product = session.get(Product, draft.product_id)
     texts = compose.platform_texts(draft, product, latest_offer(session, product.id))
     lines = texts["whatsapp"].splitlines()
-    assert lines[0] == "*Organizador top*" and "_tudo_" not in texts["whatsapp"]
+    assert lines[:2] == ["ACHADO PRA COZINHA!", "*Organizador top*"] and "_tudo_" not in texts["whatsapp"]
     assert lines[-3:] == ["🛒 [cole o link]", "", "#publi"]
     assert texts["video_hook"] == VALID["video"]["on_screen_hook"]  # no #publi on screen; the caption covers it
     assert texts["pinterest_title"] == VALID["pinterest"]["title"]
+    assert "🛍️ Link no perfil" in texts["video_caption"] and "🛍️ Link na bio" in texts["instagram"]
+    assert "🛒 [cole o link]" in texts["facebook"]
+
+
+def test_copy_without_a_kicker_still_composes(session, draft):
+    old = json.loads(json.dumps(VALID))
+    del old["message"]["kicker"]  # written by the v2 brief
+    draft.content = {**old, "meta": {}}
+    product = session.get(Product, draft.product_id)
+    html = compose.telegram_html(draft, product, latest_offer(session, product.id), "https://x")
+    assert html.startswith("➡️ <b>")
 
 
 def test_compose_falls_back_to_template_when_content_missing(session, draft):

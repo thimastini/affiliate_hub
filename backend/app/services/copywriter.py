@@ -60,7 +60,7 @@ def template_content(product: Product) -> dict:
         hook = f"Nota {str(product.rating).replace('.', ',')} e mais de {sales} vendidos."
     tags = ["#achadinhos", "#achadinhosdashopee", "#shopee"]
     return {
-        "message": {"headline": name, "hook": hook},
+        "message": {"kicker": "Achadinho do dia", "headline": name, "hook": hook},
         "pinterest": {"title": name[:100], "description": f"{name}. {hook}", "hashtags": tags},
         "social": {"caption": f"{name} 🛍️ {hook}", "hashtags": tags},
         "video": {"on_screen_hook": name[:60], "caption": f"{name}. {hook}"[:300], "shorts_title": name[:90], "hashtags": tags},
