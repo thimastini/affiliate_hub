@@ -2,7 +2,7 @@
 title: LLM post writer - design
 description: Free OpenRouter models write each draft's copy for Telegram/WhatsApp, Pinterest, Instagram/Facebook and short-video platforms from a structured brief, returning JSON. A paid pool is the fallback, with a dashboard alert when it's used.
 tags: [design, spec, llm, openrouter, copywriting, drafts]
-status: draft
+status: approved
 last_verified: 2026-12-01
 ---
 
@@ -124,6 +124,16 @@ The owner wants posts that **feel natural, in the language Brazilian deal audien
   - `Setting["llm_alert_ack_at"]` (global timestamp).
   - The banner counts `llm_calls` rows newer than that timestamp with `pool` in (`paid`, `template`).
   - The no-key and cap-reached cases are logged as `template` rows with the reason in `error`.
+
+## Owner additions at approval
+
+- **The comparison uses real Shopee products,** collected from shopee.com.br in the owner's Chrome: title, price, rating, units sold and shop. Product facts only, no personal data. Saved as a fixture in `backend/scripts/eval_products.json`.
+- **Separate price and link fields on each draft,** editable independently of the post text:
+  - `Draft.price_override` (decimal, optional): when set, it's the price shown on every platform, stamped with the date it was entered (`price_set_at`).
+  - `Draft.link_override` (URL, optional): when set, it's the link published on Telegram and shown in the WhatsApp copy, instead of the generated tracked link. The publish job uses it as given, so attribution through our sub-ID is lost for that post, and the UI says so.
+  - Empty fields mean today's behaviour: the product's latest price and a generated tracked link.
+  - Editing either field never touches the AI copy, and regenerating the copy never touches these fields.
+  - Validation: price > 0, and the link must be `https://`.
 
 ## Left to the builder
 
