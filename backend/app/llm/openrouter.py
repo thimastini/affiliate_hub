@@ -80,11 +80,13 @@ class OpenRouterClient:
         if "error" in payload:
             err = payload["error"] or {}
             raise LLMError(_kind_for(err.get("code")), str(err.get("message", "provider error")))
+        content = None
         try:
             content = payload["choices"][0]["message"]["content"]
             data = extract_json(content)
         except (KeyError, IndexError, TypeError, ValueError) as exc:
-            raise LLMError("invalid_json", f"unparseable answer: {exc}") from exc
+            snippet = repr((content or "")[:80])
+            raise LLMError("invalid_json", f"unparseable answer ({exc}): {snippet}") from exc
         usage = payload.get("usage") or {}
         return LLMResult(
             data=data,

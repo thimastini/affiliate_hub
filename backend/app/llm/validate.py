@@ -47,7 +47,9 @@ def extract_json(text: str) -> dict:
 def _strings(data: dict) -> list[tuple[str, str]]:
     out = []
     for section, fields in data.items():
-        for name, value in (fields or {}).items():
+        if not isinstance(fields, dict):
+            continue  # wrong shape is reported by check(); here we only scan text
+        for name, value in fields.items():
             values = value if isinstance(value, list) else [value]
             out += [(f"{section}.{name}", v) for v in values if isinstance(v, str)]
     return out

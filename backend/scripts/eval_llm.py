@@ -58,7 +58,8 @@ def summarize(rows: list[dict]) -> list[dict]:
     return sorted(out, key=lambda s: (-s["valid_rate"], s["violations"], s["median_latency_ms"] or 10**9))
 
 
-def run(models: list[str], variants: list[str], products: list[Facts], client: OpenRouterClient) -> list[dict]:
+def run(models: list[str], variants: list[str], products: list[Facts], client: OpenRouterClient,
+        out: Path | None = None) -> list[dict]:
     rows = []
     for model in models:
         for variant in variants:
@@ -69,11 +70,17 @@ def run(models: list[str], variants: list[str], products: list[Facts], client: O
                     data, latency, cost = res.data, res.latency_ms, res.cost
                 except LLMError as exc:
                     error = str(exc)
+                except Exception as exc:  # a scoring/parsing bug must not lose the whole run
+                    error = f"crash: {type(exc).__name__}: {exc}"
                 rows.append({"model": model, "variant": variant, "product": i, "latency_ms": latency,
                              "cost": cost, "output": data, **score(data, error)})
                 print(f"{model} {variant} #{i}: {'ok' if rows[-1]['valid'] else rows[-1]['violations'][:2]}",
                       file=sys.stderr, flush=True)
-                time.sleep(1)  # stay well under per-minute limits on free models
+                if out:
+                    out.write_text(json.dumps({"summary": summarize(rows), "rows": rows}, ensure_ascii=False, indent=1),
+                                   encoding="utf-8")
+                # free models allow ~20 requests/min per key
+                time.sleep(4 if model.endswith(":free") else 1)
     return rows
 
 
@@ -85,10 +92,8 @@ def main() -> None:
     ap.add_argument("--out", default="report.json")
     args = ap.parse_args()
     client = OpenRouterClient(os.environ["OPENROUTER_API_KEY"])
-    rows = run(args.models.split(","), args.variants.split(","), load_products()[: args.products], client)
-    Path(args.out).write_text(
-        json.dumps({"summary": summarize(rows), "rows": rows}, ensure_ascii=False, indent=1), encoding="utf-8"
-    )
+    rows = run(args.models.split(","), args.variants.split(","), load_products()[: args.products], client,
+               out=Path(args.out))
     for s in summarize(rows):
         print(s)
 

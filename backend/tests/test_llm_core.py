@@ -73,6 +73,28 @@ def test_check_enforces_lengths_and_hashtag_counts():
     assert check({"message": {}}) != []
 
 
+@pytest.mark.parametrize(
+    "data",
+    [
+        {**VALID, "message": "Organizador top"},  # section as plain text
+        {**VALID, "social": ["a", "b"]},  # section as a list
+        {**VALID, "pinterest": {**VALID["pinterest"], "hashtags": "#a #b #c"}},  # hashtags as one string
+        "not an object",
+    ],
+)
+def test_check_rejects_wrong_shapes_without_crashing(data):
+    assert check(data) != []
+
+
+def test_invalid_json_error_includes_a_snippet_of_the_answer():
+    def handler(req):
+        return ok_response("Claro! Segue o texto para o produto sem JSON nenhum")
+
+    with pytest.raises(LLMError) as e:
+        make_client(handler).complete("m", build_messages(FACTS))
+    assert "Claro! Segue" in str(e.value)
+
+
 def test_schema_lists_all_four_styles():
     assert set(SCHEMA["properties"]) == {"message", "pinterest", "social", "video"}
     assert SCHEMA["additionalProperties"] is False
