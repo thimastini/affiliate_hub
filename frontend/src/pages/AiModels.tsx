@@ -111,7 +111,7 @@ export function AiModels() {
         <strong>Chave do OpenRouter:</strong>{" "}
         {cfg.api_key === "configured" ? "configurada." : "não configurada; os rascunhos usam o texto padrão."}
       </p>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6">
         <PoolEditor
           title="Modelos grátis"
           hint="Tentados primeiro, nesta ordem."
