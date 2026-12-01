@@ -135,6 +135,24 @@ The owner wants posts that **feel natural, in the language Brazilian deal audien
   - Editing either field never touches the AI copy, and regenerating the copy never touches these fields.
   - Validation: price > 0, and the link must be `https://`.
 
+## Disclosure pattern (owner request: shorter, per platform)
+
+Research basis:
+- CONAR's 2026 guide accepts the platform's own paid-partnership label, or `#publi` / `#publicidade`, on the first screen (visible without "mais").
+- A disclosure hidden in the bio or among hashtags doesn't count.
+
+The long sentence is replaced by a short, code-injected prefix per platform, plus a reminder in the UI to switch on the platform's own label where one exists:
+
+| Platform | Code-injected text | Platform tool to switch on (UI reminder) |
+|---|---|---|
+| Telegram, WhatsApp | First line: `#publi · link de afiliado` | none |
+| Pinterest | Description starts with `#publi · link de afiliado` | none found |
+| Instagram, Facebook | Caption's first line starts with `#publi` | "Parceria paga" label |
+| TikTok, Kwai, Shopee Video | Caption starts with `#publi`; on-screen hook prefixed `publi ·` | TikTok "Divulgação de conteúdo" (promotional) |
+| YouTube Shorts | Description starts with `#publi` | "Inclui promoção paga" |
+
+Constants live in one module (`compose.DISCLOSURES`) so wording changes in one place. The model never writes the disclosure, and validation rejects model output containing `#publi`, so it can't appear twice.
+
 ## Left to the builder
 
 The exact prompt wording (iterated in the comparison), sample products for it, scoring weights, UI layout details, and retry and timeout tuning.

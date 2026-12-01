@@ -13,7 +13,12 @@
 ## Global Constraints
 
 - Repo rules: work on `main`, **commit and push after every task**, never commit secrets. Every command runs in Docker (`docker compose -f docker-compose.dev.yml run --rm --no-deps backend|frontend …`).
-- The disclosure `📢 Publi · link de afiliado: posso ganhar comissão se você comprar. O preço é o mesmo pra você.` is code-injected at the top of **every** platform text.
+- **Disclosure** (replaces the long sentence everywhere, Telegram publishing included), from `compose.DISCLOSURES`:
+  - Telegram/WhatsApp first line and Pinterest description start: `#publi · link de afiliado`
+  - Instagram/Facebook/TikTok/Kwai/Shopee Video captions and Shorts description start: `#publi`
+  - video on-screen hook prefix: `publi · `
+  - the UI shows each platform's own label to switch on (Parceria paga, Divulgação de conteúdo, Inclui promoção paga)
+  - validation rejects model output containing `#publi`
 - **Price, link, coupons and percentages are never model-written.** Validation rejects model output containing `R$`, `%`, `http`, `www.`, `frete grátis`, `cupom`, or a banned phrase.
 - JSON keys and limits, exactly:
   - `message.headline` ≤ 80, `message.hook` ≤ 220
@@ -134,7 +139,8 @@
 - [ ] **Step 3:** Implement, plus the Alembic autogenerate revision and an upgrade check on a temp DB.
   - Telegram layout: `DISCLOSURE`, blank line, `➡️ <b>{headline}</b>`, `{hook}`, blank line, `✅ R$ x,xx (preço visto em dd/mm)`, `🛒 {link}`. All model text goes through `html.escape`.
   - WhatsApp: the same lines with `*headline*` and `🛒 [cole o link]`. Model `*` and `_` are stripped.
-- [ ] **Step 4:** Run the suite. Expected: PASS. Commit `feat: copywriter pool chain, draft copy fields and per-platform composition` and push.
+- [ ] **Step 4:** Replace `services/drafts.DISCLOSURE` usages with `compose.DISCLOSURES`. Update the existing disclosure tests to the new text, and add `test_each_platform_text_has_its_disclosure_prefix`.
+- [ ] **Step 5:** Run the suite. Expected: PASS. Commit `feat: copywriter pool chain, draft copy fields and per-platform composition` and push.
 
 ### Task 4: Wire into jobs: build_drafts second pass and publishing with overrides
 
@@ -202,6 +208,7 @@
   - a paid-enabled switch and a daily cap input
   - key status
   - recent calls table: time, model, pool, ok or error, latency, cost
+- [ ] **Step 3b:** Under each platform's copy block, add a one-line reminder of that platform's own disclosure tool (Instagram/Facebook: ative "Parceria paga"; TikTok: ative "Divulgação de conteúdo"; YouTube: marque "Inclui promoção paga").
 - [ ] **Step 4: Global banner** in `App.tsx`, shown when `status.alert.count > 0`. Text: "A IA usou modelos pagos {n}× / texto padrão {m}× desde {data}. Último erro: …", with buttons **Ver em Ajustes** and **Entendi** (ack).
 - [ ] **Step 5:** `npm run build` and `npm test -- --run`. Expected: both pass. Browser check against the dev stack with a fake key (expect template fallback and a visible banner), screenshots on desktop and mobile. Commit `feat: dashboard for AI copy, overrides, model pools and alert` and push.
 
