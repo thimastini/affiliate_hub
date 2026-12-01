@@ -1,0 +1,122 @@
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.config import Settings
+from app.connectors.base import Connector
+from app.connectors.registry import get_connector
+from app.jobs.conversions import import_conversions
+from app.jobs.drafting import build_drafts
+from app.jobs.ingest import ingest_offers, score_products
+from app.jobs.publishing import publish_due
+from app.models import JobRun, Setting
+from app.publishers.base import Publisher
+from app.publishers.telegram import TelegramPublisher
+from app.timeutil import now_utc
+
+log = logging.getLogger(__name__)
+TZ = "America/Sao_Paulo"
+
+
+@dataclass
+class JobContext:
+    connector: Connector
+    publishers: dict[str, Publisher]
+
+
+@dataclass(frozen=True)
+class JobSpec:
+    name: str
+    func: Callable[[Session, JobContext], object]
+    default_cron: str
+
+
+def _ingest(session: Session, ctx: JobContext):
+    count = ingest_offers(session, ctx.connector)
+    score_products(session)
+    return f"{count} offers ingested"
+
+
+JOBS: dict[str, JobSpec] = {
+    spec.name: spec
+    for spec in (
+        JobSpec("ingest_offers", _ingest, "0 6 * * *"),
+        JobSpec("build_drafts", lambda s, ctx: f"{build_drafts(s)} drafts created", "0 7 * * *"),
+        JobSpec(
+            "publish_due",
+            lambda s, ctx: f"{publish_due(s, ctx.connector, ctx.publishers, now_utc())} posts published",
+            "*/5 * * * *",
+        ),
+        JobSpec(
+            "import_conversions",
+            lambda s, ctx: f"{import_conversions(s, ctx.connector, now_utc())} conversions imported",
+            "0 3 * * *",
+        ),
+    )
+}
+
+
+def make_context(settings: Settings) -> JobContext:
+    return JobContext(
+        connector=get_connector(settings),
+        publishers={
+            "telegram": TelegramPublisher(
+                settings.telegram_bot_token, settings.telegram_channel_id, settings.publish_enabled
+            )
+        },
+    )
+
+
+def run_job(name: str, session_factory: sessionmaker, settings: Settings) -> JobRun:
+    """Run a job, recording it in job_runs. Never raises: failures are recorded instead."""
+    with session_factory() as session:
+        run = JobRun(job_name=name)
+        session.add(run)
+        session.commit()
+        try:
+            result = JOBS[name].func(session, make_context(settings))
+            run.status, run.message = "success", str(result) if result is not None else None
+        except Exception as exc:
+            session.rollback()
+            log.exception("job %s failed", name)
+            run.status, run.message = "failed", f"{type(exc).__name__}: {exc}"
+        run.finished_at = now_utc()
+        session.add(run)
+        session.commit()
+        return run
+
+
+def _trigger(cron: str) -> CronTrigger:
+    return CronTrigger.from_crontab(cron, timezone=TZ)
+
+
+def saved_schedules(session: Session) -> dict[str, str]:
+    row = session.get(Setting, "schedules")
+    return {name: spec.default_cron for name, spec in JOBS.items()} | (row.value if row else {})
+
+
+def build_scheduler(session_factory: sessionmaker, settings: Settings) -> BackgroundScheduler:
+    scheduler = BackgroundScheduler(
+        timezone=TZ,
+        # After downtime each job runs once at most, never a burst of catch-up runs.
+        job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": 3600},
+    )
+    with session_factory() as session:
+        crons = saved_schedules(session)
+    for name in JOBS:
+        scheduler.add_job(
+            run_job, _trigger(crons[name]), id=name, args=[name, session_factory, settings]
+        )
+    return scheduler
+
+
+def reschedule(scheduler: BackgroundScheduler, name: str, cron: str) -> None:
+    try:
+        trigger = _trigger(cron)
+    except ValueError as exc:
+        raise ValueError(f"invalid cron {cron!r}: {exc}") from exc
+    scheduler.reschedule_job(name, trigger=trigger)

@@ -27,7 +27,16 @@ def create_app(*, start_scheduler: bool = True, migrate: bool = True) -> FastAPI
             run_migrations()
             with SessionLocal() as s:
                 seed_defaults(s)
+        settings = get_settings()
+        if start_scheduler and settings.scheduler_enabled:
+            from app.db import SessionLocal
+            from app.scheduler import build_scheduler
+
+            app.state.scheduler = build_scheduler(SessionLocal, settings)
+            app.state.scheduler.start()
         yield
+        if app.state.scheduler:
+            app.state.scheduler.shutdown(wait=False)
 
     app = FastAPI(title="Affiliate Hub", lifespan=lifespan)
     app.state.scheduler = None
