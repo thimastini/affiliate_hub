@@ -19,6 +19,12 @@ DEFAULTS = {"paid_enabled": True, "paid_daily_cap": 100}
 COOLDOWNS: dict[str, datetime] = {}
 DEFAULT_COOLDOWN = 60  # seconds, when a 429 gives no hint
 MAX_COOLDOWN = 24 * 3600
+# How long a model rests after each kind of failure (seconds); rate limits use the response's hint.
+FAILURE_COOLDOWN = {"timeout": 60, "http": 60, "not_found": 3600}
+
+
+class CopyUnavailable(Exception):
+    """An explicit regenerate found no working model; the draft's existing copy was left untouched."""
 
 
 class Client(Protocol):
@@ -90,9 +96,16 @@ def _log(session: Session, draft: Draft, pool: str, model: str | None, ok: bool,
     session.commit()  # commit each attempt: no write lock is held while the next model call runs
 
 
-def _apply(draft: Draft, data: dict, model: str | None, pool: str, now: datetime) -> None:
+def _normalize(data: dict) -> None:
+    """Hashtags get their '#' before validation, so a model's "publi" is caught as '#publi'."""
     for section in ("pinterest", "social", "video"):
-        data[section]["hashtags"] = normalize_hashtags(data[section]["hashtags"])
+        block = data.get(section) if isinstance(data, dict) else None
+        if isinstance(block, dict) and isinstance(block.get("hashtags"), list):
+            block["hashtags"] = normalize_hashtags([t for t in block["hashtags"] if isinstance(t, str)])
+
+
+def _apply(draft: Draft, data: dict, model: str | None, pool: str, now: datetime) -> None:
+    _normalize(data)
     draft.content = {**data, "meta": {"model": model, "pool": pool, "prompt_version": PROMPT_VERSION,
                                       "generated_at": now.isoformat()}}
     draft.headline = data["message"]["headline"]
@@ -136,9 +149,17 @@ def write_copy(session: Session, draft: Draft, client: Client | None, mode: Mode
                     reason = str(exc)
                     if exc.kind == "rate_limit":
                         wait = min(exc.retry_after or DEFAULT_COOLDOWN, MAX_COOLDOWN)
+                    else:
+                        wait = FAILURE_COOLDOWN.get(exc.kind, 0)
+                    if wait:
                         COOLDOWNS[model] = now + timedelta(seconds=wait)
                     _log(session, draft, pool, model, False, reason)
                     continue
+                except Exception as exc:  # an unexpected client bug must never stop the draft job
+                    reason = f"unexpected: {type(exc).__name__}: {exc}"
+                    _log(session, draft, pool, model, False, reason)
+                    continue
+                _normalize(result.data)
                 problems = check(result.data)
                 if problems:
                     reason = "invalid: " + "; ".join(problems[:3])
@@ -149,6 +170,9 @@ def write_copy(session: Session, draft: Draft, client: Client | None, mode: Mode
                 return pool
         if mode == "auto" and not cfg["paid_enabled"] and reason != "paid daily cap reached":
             reason = f"{reason} (paid fallback disabled)"
+    if mode != "auto" and draft.content is not None:
+        # An explicit regenerate that found no model keeps the copy (and hand edits) it already had.
+        raise CopyUnavailable(reason)
     _apply(draft, template_content(product), None, "template", now)
     _log(session, draft, "template", None, False, reason)
     return "template"

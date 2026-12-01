@@ -13,7 +13,7 @@ from app.jobs.ingest import latest_offer
 from app.llm.openrouter import OpenRouterClient
 from app.models import Draft, Product, Program
 from app.services import compose
-from app.services.copywriter import write_copy
+from app.services.copywriter import CopyUnavailable, write_copy
 from app.services.drafts import approve_draft
 from app.timeutil import now_utc
 
@@ -125,7 +125,12 @@ def regenerate(
     llm: OpenRouterClient | None = Depends(get_llm_client),
 ):
     d = editable_draft(session, draft_id)
-    write_copy(session, d, llm, mode=body.pool)
+    try:
+        write_copy(session, d, llm, mode=body.pool)
+    except CopyUnavailable as exc:
+        session.commit()  # keep the logged attempts
+        name = "grátis" if body.pool == "free" else "pago"
+        raise HTTPException(503, f"Nenhum modelo {name} respondeu ({exc}). O texto atual foi mantido.") from exc
     session.commit()
     return draft_dict(session, d)
 

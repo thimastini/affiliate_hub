@@ -38,10 +38,15 @@ class LlmSettings(BaseModel):
 
     @field_validator("free", "paid")
     @classmethod
-    def _ids(cls, v: list[str]) -> list[str]:
+    def _ids(cls, v: list[str], info) -> list[str]:
         ids = [m.strip() for m in v]
         if any(not m or " " in m for m in ids):
             raise ValueError("model ids must be non-empty and have no spaces")
+        # The spend cap and the alert rely on this: free ids end in ':free', paid ids never do.
+        if info.field_name == "free" and any(not m.endswith(":free") for m in ids):
+            raise ValueError("free models must end in ':free'")
+        if info.field_name == "paid" and any(m.endswith(":free") for m in ids):
+            raise ValueError("paid models can't end in ':free'")
         return ids
 
 

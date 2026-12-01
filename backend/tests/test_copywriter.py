@@ -102,7 +102,10 @@ def test_invalid_output_tries_next_model(session, draft):
 def test_mode_free_never_uses_paid(session, draft):
     set_pools(session)
     client = FakeClient({"p1": VALID})
-    assert write_copy(session, draft, client, mode="free", now=NOW) == "template"
+    from app.services.copywriter import CopyUnavailable
+
+    with pytest.raises(CopyUnavailable):  # existing copy is kept when the chosen pool fails
+        write_copy(session, draft, client, mode="free", now=NOW)
     assert not any(m.startswith("p") for m in client.calls)
 
 

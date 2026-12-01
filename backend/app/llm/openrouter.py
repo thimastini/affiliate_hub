@@ -67,13 +67,17 @@ class OpenRouterClient:
             _last_free_call[0] = self.clock()
 
     def _retry_after(self, resp: httpx.Response) -> float | None:
-        value = resp.headers.get("Retry-After")
-        if value and value.strip().replace(".", "", 1).isdigit():
-            return float(value)
-        reset = resp.headers.get("X-RateLimit-Reset")  # epoch milliseconds
-        if reset and reset.isdigit():
-            return max(0.0, int(reset) / 1000 - self.clock())
-        return None
+        """Seconds to wait from Retry-After (seconds) or X-RateLimit-Reset (epoch ms); None if absent or odd."""
+        try:
+            value = resp.headers.get("Retry-After")
+            if value and value.strip().replace(".", "", 1).isdigit():
+                return float(value)
+            reset = resp.headers.get("X-RateLimit-Reset")
+            if reset and reset.isdigit() and len(reset) <= 15:
+                return max(0.0, int(reset) / 1000 - self.clock())
+        except (ValueError, OverflowError):
+            pass
+        return None  # e.g. an HTTP-date Retry-After: the caller uses its default cooldown
 
     def _post(self, body: dict) -> httpx.Response:
         try:
@@ -107,6 +111,8 @@ class OpenRouterClient:
             payload = resp.json()
         except ValueError:
             payload = {}
+        if not isinstance(payload, dict):
+            payload = {}  # e.g. a body of `null` or a list: treated as an unparseable answer below
         if resp.status_code == 400:
             message = str((payload.get("error") or {}).get("message", "")).lower()
             if "reasoning" in message and reasoning == NO_REASONING:

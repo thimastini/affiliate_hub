@@ -17,6 +17,8 @@ FORBIDDEN = (
     (re.compile(r"frete\s+gr[aá]tis", re.I), "frete grátis"),
     (re.compile(r"\bcupo[mn]", re.I), "coupon"),
     (re.compile(r"#\s?publi", re.I), "#publi (added by code)"),
+    (re.compile(r"\d[\d.,]*\s*(reais|real)\b", re.I), "price (reais)"),
+    (re.compile(r"\b[a-z0-9-]+\.(com|br|ly|me|io|net|link|co)(\.br)?(/\S*)?\b", re.I), "link (domain)"),
 )
 
 
