@@ -23,6 +23,31 @@
 - Production: container listens on loopback **`127.0.0.1:15177`**, health at `GET /api/health`, domain **`affiliate.fiders.com.br`** (Tailnet-only), `TZ=America/Sao_Paulo`. Compose project and service are both named `affiliate_hub`, so the container is `affiliate_hub-affiliate_hub-1` (matches the Homepage card).
 - CI: `workflow_dispatch` only (GitHub free tier).
 - No scraping and no unofficial WhatsApp libraries.
+- **Everything runs in Docker, development included** (owner's decision). The only host requirement is Docker. Production is one container (Task 11). Development uses `docker-compose.dev.yml` (Task 1). CI uses GitHub's runners directly with uv/Node, which is faster and needs no Docker-in-Docker.
+
+## Running commands (applies to every task)
+
+`docker-compose.dev.yml` (created in Task 1) has two services:
+
+- **`backend`:**
+  - Image `ghcr.io/astral-sh/uv:python3.12-bookworm-slim`. Bind-mount `./backend:/app`, `working_dir: /app`.
+  - Environment: `UV_PROJECT_ENVIRONMENT=/venv`, `UV_LINK_MODE=copy`, `WATCHFILES_FORCE_POLLING=true`, `TZ=America/Sao_Paulo`.
+  - Named volumes `backend_venv:/venv` and `uv_cache:/root/.cache/uv`. `env_file: .env` (optional, `required: false`).
+  - Port `127.0.0.1:8000:8000`.
+  - Command: `uv run uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload`.
+- **`frontend`:**
+  - Image `node:24-slim`. Bind-mount `./frontend:/app`, `working_dir: /app`.
+  - Named volume `frontend_node_modules:/app/node_modules`.
+  - Environment: `API_PROXY_TARGET=http://backend:8000`, `CHOKIDAR_USEPOLLING=true`.
+  - Port `127.0.0.1:5173:5173`.
+  - Command: `npm run dev -- --host 0.0.0.0`. `depends_on: backend`.
+
+Command translation used by every step below:
+- `uv …` means `docker compose -f docker-compose.dev.yml run --rm backend uv …`
+- `npm …` / `npx …` means `docker compose -f docker-compose.dev.yml run --rm frontend npm …`
+- Dev servers: `docker compose -f docker-compose.dev.yml up`, then the dashboard is at `http://localhost:5173`.
+
+Polling env vars are there because bind mounts from Windows don't deliver file events. `vite.config.ts` reads `API_PROXY_TARGET` (default `http://127.0.0.1:8000`) and sets `server.watch.usePolling` when `CHOKIDAR_USEPOLLING` is set.
 
 ## Review Focus
 
@@ -76,7 +101,7 @@ Dockerfile, docker-compose.yml, .dockerignore, .env.example, .gitignore
   - Models: `Program, Niche, Product, Offer, Draft, Post, Conversion, JobRun, Setting(key: str PK, value: JSON)`, with fields exactly as in the spec's data model. `Niche.keywords` is JSON (list[str]). `Product` has a unique constraint on `(program_id, external_id)`. `Draft.status` is one of `pending|approved|rejected|published|expired`. `Conversion` has a unique constraint on `(program_id, external_order_id, sub_id)`.
   - `create_app(*, start_scheduler: bool = True) -> FastAPI` with `GET /api/health` → `{"status":"ok","db":bool,"scheduler":bool}`.
 
-- [ ] **Step 1:** `cd backend && uv init --app --python 3.12 --name affiliate-hub`. Add deps: `uv add fastapi "uvicorn[standard]" sqlalchemy alembic "apscheduler<4" httpx pydantic-settings` and `uv add --dev pytest`. Root `.gitignore`: `.env`, `backend/data/`, `**/__pycache__/`, `.venv/`, `frontend/node_modules/`, `frontend/dist/`. `.env.example` lists every Settings field with empty values.
+- [ ] **Step 1:** Create `docker-compose.dev.yml` exactly as described in "Running commands" (the frontend service can be added in Task 9). Run `docker compose -f docker-compose.dev.yml run --rm backend uv init --app --python 3.12 --name affiliate-hub .` (it runs inside `/app` = `backend/`). Add deps: `uv add fastapi "uvicorn[standard]" sqlalchemy alembic "apscheduler<4" httpx pydantic-settings` and `uv add --dev pytest`. Root `.gitignore`: `.env`, `backend/data/`, `**/__pycache__/`, `.venv/`, `frontend/node_modules/`, `frontend/dist/`. `.env.example` lists every Settings field with empty values.
 - [ ] **Step 2: Write failing tests.** In `conftest.py`, a fixture `session` gives an in-memory SQLite session with `Base.metadata.create_all`, and a fixture `client` gives `TestClient(create_app(start_scheduler=False))` with `get_session` overridden.
   - `test_health_ok`: status 200, `body["db"] is True`, `body["scheduler"] is False`.
   - `test_product_unique_per_program`: inserting two `Product(program_id=1, external_id="123")` raises `IntegrityError`.
@@ -285,7 +310,7 @@ Secrets are **never** returned.
 - Consumes: the Task 8 API.
 - Produces: typed `api.get/post/patch/put`, TanStack Query hooks `useOverview, useProducts, useDrafts, usePosts, useJobs, useJobRuns, useSettings` plus mutations, `formatBRL(n)`, `formatDateSP(iso)`.
 
-- [ ] **Step 1:** `npm create vite@latest frontend -- --template react-ts`. Add `tailwindcss @tailwindcss/vite react-router @tanstack/react-query recharts` and dev `vitest`. In `vite.config.ts`, proxy `/api` → `http://127.0.0.1:8000`.
+- [ ] **Step 1:** Add the `frontend` service to `docker-compose.dev.yml`. Scaffold with a one-off container from the repo root: `docker run --rm -v "${PWD}:/w" -w /w node:24-slim npm create vite@latest frontend -- --template react-ts`. Then `npm install` (through the dev service). Add `tailwindcss @tailwindcss/vite react-router @tanstack/react-query recharts` and dev `vitest`. In `vite.config.ts`, proxy `/api` → `process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8000"`, with polling as described in "Running commands".
 - [ ] **Step 2: Failing test** `format.test.ts`: `formatBRL(1234.5) === "R$ 1.234,50"`, and `formatDateSP("2026-12-01T15:00:00Z")` contains `01/12 12:00`.
 - [ ] **Step 3:** Run `npm test -- --run`. Expected: FAIL. Implement with `Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"})` and `timeZone:"America/Sao_Paulo"`. Expected: PASS.
 - [ ] **Step 4:** Layout with a left nav (Overview, Products, Drafts, Posts, Jobs, Settings).
@@ -306,7 +331,7 @@ Secrets are **never** returned.
   - A niches editor (name, keywords as comma-separated input, enabled).
   - A schedules editor with a cron input per job, showing the server's validation error.
   - A read-only connector status, with a banner **"Modo de teste: dados de exemplo / publicação desativada"** when on fixture or `publish_enabled=false`.
-- [ ] **Step 5:** `npm run build` and `npm test -- --run`. Expected: both pass. Run the backend (`uv run uvicorn app.main:create_app --factory --port 8000`) plus `npm run dev`, then click through:
+- [ ] **Step 5:** `npm run build` and `npm test -- --run`. Expected: both pass. Run `docker compose -f docker-compose.dev.yml up`, open `http://localhost:5173`, then click through:
   1. Run `ingest_offers`. Products appear.
   2. Run `build_drafts`. Drafts appear.
   3. Approve one, then run `publish_due` → a dry-run post shows in Posts.
