@@ -1,10 +1,21 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Check, Copy, Inbox, TriangleAlert } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "./components/ui/button";
 import { splitBRL } from "./lib/format";
+import { cn } from "./lib/utils";
 
-export function PriceTag({ value, size = "text-5xl" }: { value: number | string | null; size?: string }) {
+export { Button } from "./components/ui/button";
+
+/** `hole` is the color behind the tag, so its punched hole looks see-through. */
+export function PriceTag({ value, size = "text-5xl", hole }: { value: number | string | null; size?: string; hole?: string }) {
   const { whole, cents } = splitBRL(value);
   return (
-    <span className={`price-tag nums ${size}`} aria-label={`R$ ${whole},${cents}`}>
+    <span
+      className={`price-tag nums ${size}`}
+      aria-label={`R$ ${whole},${cents}`}
+      style={hole ? ({ "--hole-bg": hole } as React.CSSProperties) : undefined}
+    >
       <span className="currency" aria-hidden>
         R$
       </span>
@@ -20,45 +31,24 @@ export function PageHeader({ title, intro, children }: { title: string; intro?: 
   return (
     <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-2xl">
-        <h1 className="font-display text-3xl font-bold tracking-tight text-ink">{title}</h1>
-        {intro && <p className="mt-1 text-muted">{intro}</p>}
+        <h1 className="font-display text-3xl font-bold tracking-tight">{title}</h1>
+        {intro && <p className="mt-1.5 text-muted">{intro}</p>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-3">{children}</div>}
     </header>
   );
 }
 
-type Variant = "primary" | "quiet" | "danger";
-const variants: Record<Variant, string> = {
-  primary: "bg-ink text-white hover:bg-ink-soft",
-  quiet: "bg-surface text-ink ring-1 ring-line hover:ring-ink/40",
-  danger: "bg-surface text-fail ring-1 ring-line hover:ring-fail/50",
-};
-
-export function Button({
-  variant = "quiet",
-  className = "",
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
-  return (
-    <button
-      type="button"
-      className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`}
-      {...props}
-    />
-  );
-}
-
 const statusStyles: Record<string, string> = {
-  success: "text-earned",
-  published: "text-earned",
-  approved: "text-ink",
-  running: "text-ink",
-  pending: "text-muted",
-  failed: "text-fail",
-  skipped: "text-muted",
-  rejected: "text-muted line-through",
-  expired: "text-muted",
+  success: "bg-earned/15 text-earned",
+  published: "bg-earned/15 text-earned",
+  approved: "bg-primary/15 text-primary-text",
+  running: "bg-primary/15 text-primary-text",
+  pending: "bg-raised text-muted",
+  failed: "bg-fail/15 text-fail",
+  skipped: "bg-raised text-muted",
+  rejected: "bg-raised text-muted line-through",
+  expired: "bg-raised text-muted",
 };
 const statusLabels: Record<string, string> = {
   success: "Concluído",
@@ -74,16 +64,24 @@ const statusLabels: Record<string, string> = {
 
 export function Status({ value }: { value: string }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 text-sm font-semibold ${statusStyles[value] ?? ""}`}>
-      <span className="size-2 rounded-full bg-current" aria-hidden />
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold",
+        statusStyles[value] ?? "bg-raised text-muted",
+      )}
+    >
+      <span className={cn("size-1.5 rounded-full bg-current", value === "running" && "animate-pulse")} aria-hidden />
       {statusLabels[value] ?? value}
     </span>
   );
 }
 
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+export function Empty({ title, children, icon }: { title: string; children?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed border-line px-6 py-10 text-center">
+    <div className="flex flex-col items-center rounded-xl border border-dashed border-line px-6 py-12 text-center">
+      <span className="mb-3 grid size-11 place-items-center rounded-full bg-raised text-muted [&_svg]:size-5">
+        {icon ?? <Inbox />}
+      </span>
       <p className="font-display text-lg font-semibold">{title}</p>
       {children && <div className="mx-auto mt-1 max-w-md text-muted">{children}</div>}
     </div>
@@ -93,71 +91,51 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 export function ErrorNote({ error }: { error: unknown }) {
   if (!error) return null;
   return (
-    <p role="alert" className="rounded-md bg-fail/10 px-3 py-2 text-sm text-fail">
+    <p role="alert" className="flex items-start gap-2 rounded-lg bg-fail/10 px-3 py-2 text-sm text-fail">
+      <TriangleAlert className="mt-0.5 size-4 shrink-0" />
       {error instanceof Error ? error.message : String(error)}
     </p>
   );
 }
 
-export function Loading() {
-  return <p className="text-muted">Carregando…</p>;
+export function Skeleton({ className }: { className?: string }) {
+  return <div className={cn("skeleton", className)} aria-hidden />;
 }
 
-/** Folder tabs: the active tab joins the panel below it. Arrow keys move between tabs. */
-export function FolderTabs<T extends string>(props: {
-  label: string;
-  tabs: { id: T; label: string }[];
-  value: T;
-  onChange: (id: T) => void;
-  idPrefix: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  const index = props.tabs.findIndex((t) => t.id === props.value);
-  const onKey = (e: React.KeyboardEvent) => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    const next = props.tabs[(index + step + props.tabs.length) % props.tabs.length];
-    props.onChange(next.id);
-    document.getElementById(`${props.idPrefix}-tab-${next.id}`)?.focus();
-  };
+export function Loading({ rows = 3 }: { rows?: number }) {
   return (
-    <div className={`flex min-w-0 flex-col ${props.className ?? ""}`}>
-      <div role="tablist" aria-label={props.label} onKeyDown={onKey} className="-mb-px flex overflow-x-auto">
-        {props.tabs.map((t) => {
-          const active = t.id === props.value;
-          return (
-            <button
-              key={t.id}
-              id={`${props.idPrefix}-tab-${t.id}`}
-              role="tab"
-              type="button"
-              aria-selected={active}
-              aria-controls={`${props.idPrefix}-panel`}
-              tabIndex={active ? 0 : -1}
-              onClick={() => props.onChange(t.id)}
-              className={`whitespace-nowrap rounded-t-md border px-3.5 py-1.5 text-sm font-semibold ${
-                active
-                  ? "relative z-10 border-ink/25 border-b-surface bg-surface text-ink"
-                  : "border-transparent text-muted hover:text-ink"
-              }`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
-      <div
-        id={`${props.idPrefix}-panel`}
-        role="tabpanel"
-        aria-labelledby={`${props.idPrefix}-tab-${props.value}`}
-        className="flex-1 rounded-b-lg rounded-tr-lg border border-ink/25 bg-surface p-4"
-      >
-        {props.children}
-      </div>
+    <div className="space-y-3" role="status" aria-label="Carregando">
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} className="h-14" />
+      ))}
     </div>
   );
 }
 
-export const th ="px-3 py-2 text-left text-sm font-semibold text-muted";
-export const td = "px-3 py-2.5 align-top";
+export function CopyButton({ text, label = "Copiar" }: { text: string; label?: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      onClick={async () => {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+        toast.success("Copiado");
+        setTimeout(() => setCopied(false), 1500);
+      }}
+    >
+      {copied ? <Check /> : <Copy />}
+      {copied ? "Copiado" : label}
+    </Button>
+  );
+}
+
+/** A quiet panel: the one container style for grouped content. */
+export function Panel({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn("rounded-xl bg-surface ring-1 ring-line", className)}>{children}</div>;
+}
+
+export const th = "px-3 py-2.5 text-left text-xs font-semibold text-muted";
+export const td = "px-3 py-3 align-middle";
+export const tableHead = "sticky top-0 z-10 border-b border-line bg-surface";

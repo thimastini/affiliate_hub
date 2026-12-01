@@ -67,7 +67,7 @@ export const useJobRuns = (name: string, enabled: boolean) =>
 
 export const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => api.get<SettingsData>("/settings") });
 
-function useInvalidating<TVars>(fn: (vars: TVars) => Promise<unknown>, keys: string[][]) {
+function useInvalidating<TVars, TData = unknown>(fn: (vars: TVars) => Promise<TData>, keys: string[][]) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
@@ -86,6 +86,7 @@ export type DraftPatch = Partial<{
   text: string;
   price_override: number | null;
   link_override: string | null;
+  content: Record<string, Record<string, string | string[]>>;
 }>;
 
 export const usePatchDraft = () =>

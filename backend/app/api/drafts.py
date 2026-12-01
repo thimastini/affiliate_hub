@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.jobs.ingest import latest_offer
+from app.llm.brief import SECTION_SCHEMAS
+from app.llm.validate import normalize_hashtags
 from app.llm.openrouter import OpenRouterClient
 from app.models import Draft, Product
 from app.services import compose
@@ -42,6 +44,8 @@ def draft_dict(session: Session, d: Draft) -> dict:
         "headline": d.headline,
         "text": d.text,
         "has_content": d.content is not None,
+        # What each platform tab edits; drafts without AI copy show the template text.
+        "content": {k: v for k, v in compose.content_of(d, p).items() if k != "meta"},
         "meta": (d.content or {}).get("meta"),
         "image_url": d.image_url,
         "status": d.status,
@@ -79,6 +83,8 @@ class DraftPatch(BaseModel):
     scheduled_for: datetime | None = None
     price_override: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
     link_override: str | None = Field(default=None, max_length=1000)
+    # Hand edits to a platform's copy: {"social": {"caption": "..."}}. Headline and hook use the fields above.
+    content: dict[str, dict[str, str | list[str]]] | None = None
 
     @field_validator("link_override")
     @classmethod
@@ -105,8 +111,39 @@ def patch_draft(draft_id: int, body: DraftPatch, session: Session = Depends(get_
         d.price_set_at = now_utc() if body.price_override is not None else None
     if "link_override" in sent:
         d.link_override = body.link_override
+    if body.content:
+        _edit_content(session, d, body.content)
     session.commit()
     return draft_dict(session, d)
+
+
+def _edit_content(session: Session, d: Draft, edits: dict[str, dict[str, str | list[str]]]) -> None:
+    product = session.get(Product, d.product_id)
+    content = {k: dict(v) if isinstance(v, dict) else v for k, v in compose.content_of(d, product).items()}
+    for section, fields in edits.items():
+        schema = SECTION_SCHEMAS.get(section)
+        if schema is None:
+            raise HTTPException(422, f"unknown section {section!r}")
+        for name, value in fields.items():
+            rule = schema["properties"].get(name)
+            if rule is None or (section == "message" and name in ("headline", "hook")):
+                raise HTTPException(422, f"{section}.{name} can't be edited here")
+            if rule["type"] == "string":
+                if not isinstance(value, str) or not value.strip():
+                    raise HTTPException(422, f"{section}.{name} cannot be empty")
+                if len(value) > rule["maxLength"]:
+                    raise HTTPException(422, f"{section}.{name} is longer than {rule['maxLength']} characters")
+            else:
+                if not isinstance(value, list):
+                    raise HTTPException(422, f"{section}.{name} must be a list")
+                value = normalize_hashtags([t for t in value if t.strip()])
+                if len(value) > rule["maxItems"] + 5:
+                    raise HTTPException(422, f"{section}.{name}: at most {rule['maxItems'] + 5} hashtags")
+            content.setdefault(section, {})[name] = value
+    content.setdefault("meta", {"model": None, "pool": "template", "prompt_version": None, "generated_at": None})
+    d.content = content  # a new dict, so SQLAlchemy sees the JSON change
+    if d.headline is None:  # a draft from before AI copy: its .text is still the raw product title
+        d.headline, d.text = content["message"]["headline"], content["message"]["hook"]
 
 
 class Regenerate(BaseModel):

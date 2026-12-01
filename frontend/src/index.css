@@ -2,30 +2,90 @@
 @import "@fontsource-variable/bricolage-grotesque";
 @import "@fontsource-variable/figtree";
 
-@theme {
-  --color-paper: #eef1f5;
-  --color-surface: #ffffff;
-  --color-ink: #14213d;
-  --color-ink-soft: #24365e;
-  --color-muted: #5b6478;
-  --color-line: #d7dde6;
-  --color-tag: #ffd23f;
-  --color-tag-deep: #e8b800;
-  --color-earned: #1b7f55;
-  --color-fail: #b83227;
-  --color-telegram: #e7f0f8;
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Light theme: paper and ink, like a printed shelf label. The dark theme (the default) overrides these. */
+:root {
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --raised: #f4f6f9;
+  --border: #d7dde6;
+  --text: #14213d;
+  --muted: #5b6478;
+  --primary: #d9480f; /* coral: actions */
+  --primary-hover: #bf3d0b;
+  --on-primary: #ffffff;
+  --primary-text: #c2410c;
+  --selected: #e3e9f3;
+  --focus: #d9480f;
+  --success: #12805a;
+  --danger: #c2343a;
+  --tag: #ffd23f;
+  --tag-ink: #14213d;
+  --warn: #8a5a00;
+  --bubble: #e7f0f8;
+  --chart-grid: #e2e7ef;
+  color-scheme: light;
+}
+
+/* Dark theme: a night-market navy, not black. Coral for actions, mint for money, yellow only on the price tag. */
+.dark {
+  --bg: #0e1524;
+  --surface: #151e31;
+  --raised: #1c2740;
+  --border: #2a3753;
+  --text: #edf1f8;
+  --muted: #98a4bb;
+  --primary: #ff7849;
+  --primary-hover: #ff9268;
+  --on-primary: #1a0e08;
+  --primary-text: #ff9a73;
+  --selected: #24314f;
+  --focus: #ff9268;
+  --success: #3fd49a;
+  --danger: #ff7b7b;
+  --tag: #ffd23f;
+  --tag-ink: #14213d;
+  --warn: #ffd23f;
+  --bubble: #1d2a45;
+  --chart-grid: #222d45;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--border);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-text: var(--primary-text);
+  --color-on-primary: var(--on-primary);
+  --color-selected: var(--selected);
+  --color-earned: var(--success);
+  --color-fail: var(--danger);
+  --color-tag: var(--tag);
+  --color-tag-ink: var(--tag-ink);
+  --color-warn: var(--warn);
+  --color-bubble: var(--bubble);
 
   --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
 html {
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--primary) 45%, transparent);
 }
 
 /* Numbers line up in tables and totals. */
@@ -34,12 +94,12 @@ html {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-tag-deep);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
-/* The price tag: the one loud element in the interface. */
+/* The price tag: the one loud element in the interface. A shelf tag, punched hole and all. */
 .price-tag {
   --hole: 0.55em;
   position: relative;
@@ -47,8 +107,8 @@ html {
   align-items: flex-start;
   gap: 0.04em;
   padding: 0.12em 0.45em 0.12em 0.95em;
-  background: var(--color-tag);
-  color: var(--color-ink);
+  background: var(--tag);
+  color: var(--tag-ink);
   font-family: var(--font-display);
   font-weight: 800;
   line-height: 1;
@@ -63,7 +123,7 @@ html {
   width: calc(var(--hole) * 0.5);
   height: calc(var(--hole) * 0.5);
   border-radius: 50%;
-  background: var(--color-paper);
+  background: var(--hole-bg, var(--bg));
   transform: translateY(-50%);
 }
 .price-tag .currency {
@@ -75,6 +135,27 @@ html {
 .price-tag .cents {
   font-size: 0.42em;
   margin-top: 0.12em;
+}
+
+/* Tab strips scroll sideways on small screens without showing a scrollbar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+/* Skeleton shimmer while data loads. */
+.skeleton {
+  background: linear-gradient(90deg, var(--raised) 0%, color-mix(in oklab, var(--raised) 60%, var(--border)) 50%, var(--raised) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+  border-radius: 8px;
+}
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

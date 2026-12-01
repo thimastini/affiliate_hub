@@ -79,6 +79,13 @@ export interface DraftMeta {
   generated_at: string;
 }
 
+export interface DraftContent {
+  message: { kicker?: string; headline: string; hook: string };
+  pinterest: { title: string; description: string; hashtags: string[] };
+  social: { caption: string; hashtags: string[] };
+  video: { on_screen_hook: string; caption: string; shorts_title: string; hashtags: string[] };
+}
+
 export interface Draft {
   id: number;
   product_id: number;
@@ -90,6 +97,7 @@ export interface Draft {
   link_override: string | null;
   headline: string | null;
   has_content: boolean;
+  content: DraftContent;
   meta: DraftMeta | null;
   channel: string;
   text: string;

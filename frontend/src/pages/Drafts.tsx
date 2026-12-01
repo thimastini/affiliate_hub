@@ -1,22 +1,53 @@
-import { useEffect, useRef, useState } from "react";
-import type { Draft, DraftStatus } from "../api/client";
+import {
+  CalendarClock,
+  Check,
+  ExternalLink,
+  Film,
+  Hash,
+  Image as ImageIcon,
+  LoaderCircle,
+  MessageCircle,
+  Pin,
+  RefreshCw,
+  Sparkles,
+  Undo2,
+  Video,
+  X,
+} from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { z } from "zod";
+import type { Draft, DraftStatus, DraftTexts } from "../api/client";
 import {
   type DraftPatch,
   useApproveDraft,
   useDraftPreview,
-  useLlmStatus,
   useDraftTexts,
   useDrafts,
+  useLlmStatus,
   usePatchDraft,
   useRegenerate,
   useRejectDraft,
 } from "../api/hooks";
+import { Button } from "../components/ui/button";
+import { Input, Textarea, fieldClass } from "../components/ui/field";
+import {
+  LineTabsList,
+  LineTabsTrigger,
+  Segmented,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Tooltip,
+} from "../components/ui/controls";
 import { isHttpsUrl, parsePrice } from "../lib/copy";
-import { type Pool, regenPool } from "../lib/pool";
 import { formatBRL, formatDateSP, spLocalToISO } from "../lib/format";
-import { Button, Empty, ErrorNote, FolderTabs, Loading, PageHeader, PriceTag } from "../ui";
+import { type Pool, regenPool } from "../lib/pool";
+import { cn } from "../lib/utils";
+import { CopyButton, Empty, ErrorNote, Loading, PageHeader, PriceTag } from "../ui";
 
-const tabs: { status: DraftStatus; label: string }[] = [
+const statuses: { status: DraftStatus; label: string }[] = [
   { status: "pending", label: "Para revisar" },
   { status: "approved", label: "Agendados" },
   { status: "published", label: "Publicados" },
@@ -42,19 +73,16 @@ const emptyText: Record<DraftStatus, { title: string; body: string }> = {
 
 const poolNames = { free: "grátis", paid: "pago", template: "texto padrão" } as const;
 
-/** The Telegram message exactly as it will go out (HTML is built and escaped by the server). */
-function TelegramPreview({ draft }: { draft: Draft }) {
-  const version = [draft.headline, draft.text, draft.price_override, draft.link_override].join("|");
-  const { data } = useDraftPreview(draft.id, version);
-  return (
-    <div
-      className="whitespace-pre-wrap break-words rounded-2xl rounded-bl-sm bg-telegram px-3 py-2.5 text-[0.93rem] leading-snug shadow-[0_1px_0_#c9d6e3] [&_b]:font-bold"
-      dangerouslySetInnerHTML={{ __html: data?.html ?? "" }}
-    />
-  );
-}
+const required = (max: number) =>
+  z.string().trim().min(1, "Não pode ficar vazio.").max(max, `No máximo ${max} caracteres.`);
 
-const inputClass = "w-full rounded-md bg-surface px-3 py-2 ring-1 ring-line focus:ring-ink";
+/** "#casa, cozinha #organização" → ["#casa", "#cozinha", "#organização"] */
+const toTags = (v: string) =>
+  v
+    .split(/[\s,]+/)
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .map((t) => (t.startsWith("#") ? t : `#${t}`));
 
 /** A field that saves itself when you leave it; validation happens before anything is sent. */
 function AutoField(props: {
@@ -62,9 +90,10 @@ function AutoField(props: {
   hint?: string;
   initial: string;
   multiline?: boolean;
+  rows?: number;
   maxLength?: number;
   placeholder?: string;
-  prefix?: string;
+  prefix?: ReactNode;
   toPatch: (value: string) => DraftPatch | string; // a string is a validation message
   draftId: number;
 }) {
@@ -81,7 +110,7 @@ function AutoField(props: {
     const result = props.toPatch(value);
     if (typeof result === "string") return setError(result);
     setError(null);
-    patch.mutate({ id: props.draftId, patch: result });
+    patch.mutate({ id: props.draftId, patch: result }, { onError: (e) => toast.error(`Não salvou: ${e.message}`) });
   };
   const shared = {
     ref,
@@ -91,28 +120,122 @@ function AutoField(props: {
     onChange: (e: { target: { value: string } }) => setValue(e.target.value),
     onBlur: commit,
     "aria-invalid": Boolean(error),
-    className: `${inputClass} ${props.prefix ? "pl-9" : ""}`,
+    className: props.prefix ? "pl-10" : undefined,
   };
+  const saved = patch.isSuccess && value === props.initial;
   return (
     <label className="block">
-      <span className="mb-1 flex items-baseline gap-2 text-sm font-semibold">
-        {props.label}
-        {patch.isPending && <span className="font-normal text-muted">Salvando…</span>}
-        {patch.isSuccess && value === props.initial && <span className="font-normal text-earned">Salvo</span>}
+      <span className="mb-1.5 flex items-center justify-between gap-2 text-sm font-semibold">
+        <span className="flex items-center gap-2">
+          {props.label}
+          {patch.isPending && <LoaderCircle className="size-3.5 animate-spin text-muted" aria-label="Salvando" />}
+          {saved && (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-earned">
+              <Check className="size-3.5" /> Salvo
+            </span>
+          )}
+        </span>
+        {props.maxLength && (
+          <span className={cn("nums text-xs font-normal", value.length > props.maxLength * 0.9 ? "text-fail" : "text-muted")}>
+            {value.length}/{props.maxLength}
+          </span>
+        )}
       </span>
       <span className="relative block">
-        {props.prefix && <span className="pointer-events-none absolute left-3 top-2 text-muted">{props.prefix}</span>}
-        {props.multiline ? <textarea rows={3} {...shared} /> : <input {...shared} />}
+        {props.prefix && (
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted">{props.prefix}</span>
+        )}
+        {props.multiline ? <Textarea rows={props.rows ?? 3} {...shared} /> : <Input {...shared} />}
       </span>
-      {(error || patch.error) && (
+      {error || patch.error ? (
         <span role="alert" className="mt-1 block text-sm text-fail">
           {error ?? (patch.error as Error).message}
         </span>
+      ) : (
+        props.hint && <span className="mt-1 block text-sm text-muted">{props.hint}</span>
       )}
-      {props.hint && !error && <span className="mt-1 block text-sm text-muted">{props.hint}</span>}
     </label>
   );
 }
+
+/** A text field for one piece of a platform's copy. */
+function ContentField(props: {
+  draft: Draft;
+  section: string;
+  name: string;
+  label: string;
+  initial: string;
+  max: number;
+  multiline?: boolean;
+  rows?: number;
+  hint?: string;
+}) {
+  return (
+    <AutoField
+      label={props.label}
+      draftId={props.draft.id}
+      initial={props.initial}
+      maxLength={props.max}
+      multiline={props.multiline}
+      rows={props.rows}
+      hint={props.hint}
+      toPatch={(v) => {
+        const r = required(props.max).safeParse(v);
+        return r.success ? { content: { [props.section]: { [props.name]: r.data } } } : r.error.issues[0].message;
+      }}
+    />
+  );
+}
+
+function TagsField({ draft, section, initial, max }: { draft: Draft; section: string; initial: string[]; max: number }) {
+  return (
+    <AutoField
+      label="Hashtags"
+      draftId={draft.id}
+      initial={initial.join(" ")}
+      prefix={<Hash className="size-4" />}
+      hint={`Separe por espaço. O ideal aqui é até ${max}.`}
+      toPatch={(v) => {
+        const tags = toTags(v);
+        return tags.length ? { content: { [section]: { hashtags: tags } } } : "Coloque pelo menos uma hashtag.";
+      }}
+    />
+  );
+}
+
+/** The Telegram message exactly as it will go out (HTML is built and escaped by the server). */
+function TelegramPreview({ draft }: { draft: Draft }) {
+  const version = [draft.headline, draft.text, draft.price_override, draft.link_override, draft.content.message.kicker].join("|");
+  const { data } = useDraftPreview(draft.id, version);
+  return (
+    <div className="max-w-md">
+      <div
+        className="whitespace-pre-wrap break-words rounded-2xl rounded-bl-sm bg-bubble px-3.5 py-3 text-[0.93rem] leading-snug [&_b]:font-bold"
+        dangerouslySetInnerHTML={{ __html: data?.html ?? "" }}
+      />
+    </div>
+  );
+}
+
+/** One finished text for a platform: what you paste, with a copy button. */
+function Final({ name, text, reminder }: { name: string; text?: string; reminder?: string }) {
+  return (
+    <div className="rounded-lg bg-bg ring-1 ring-line">
+      <div className="flex items-center justify-between gap-3 border-b border-line py-1 pl-3 pr-1">
+        <h4 className="text-sm font-semibold">{name}</h4>
+        {text && <CopyButton text={text} />}
+      </div>
+      <p className="whitespace-pre-wrap break-words px-3 py-2.5 text-sm leading-relaxed">{text ?? "…"}</p>
+      {reminder && <p className="border-t border-line px-3 py-2 text-xs text-muted">{reminder}</p>}
+    </div>
+  );
+}
+
+function PreviewHeading({ children }: { children: ReactNode }) {
+  return <h3 className="mb-3 mt-6 border-t border-line pt-5 font-display text-base font-semibold">{children}</h3>;
+}
+
+type CopyTab = "message" | "pinterest" | "social" | "video";
 
 function Regenerate({ draft }: { draft: Draft }) {
   const [selected, setSelected] = useState<Pool>("free");
@@ -122,274 +245,323 @@ function Regenerate({ draft }: { draft: Draft }) {
   const freeEnabled = status?.free.enabled ?? false;
   const freeAvailable = status?.free.available ?? true;
   const pool = freeEnabled ? regenPool(selected, freeAvailable) : "paid";
+  const run = () =>
+    regen.mutate(
+      { id: draft.id, pool },
+      {
+        onSuccess: (d) => toast.success(d.meta?.model ? `Texto novo escrito por ${d.meta.model}` : "Texto novo pronto"),
+        onError: (e) => toast.error(e.message),
+      },
+    );
   return (
-    <div className="space-y-1">
-      <div className="flex flex-wrap items-center gap-2">
-        {freeEnabled && (
-          <div role="radiogroup" aria-label="Modelo" className="inline-flex rounded-md bg-surface p-0.5 ring-1 ring-line">
-            {(["free", "paid"] as const).map((p) => {
-              const disabled = p === "free" && !freeAvailable;
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  role="radio"
-                  aria-checked={pool === p}
-                  disabled={disabled}
-                  title={disabled ? "Nenhum modelo grátis disponível agora" : undefined}
-                  onClick={() => setSelected(p)}
-                  className={`rounded px-3 py-1 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
-                    pool === p ? "bg-ink text-white" : "text-muted hover:text-ink"
-                  }`}
-                >
-                  {p === "free" ? "Grátis" : "Pago"}
-                </button>
-              );
-            })}
-          </div>
-        )}
-        <Button onClick={() => regen.mutate({ id: draft.id, pool })} disabled={regen.isPending}>
+    <div className="flex items-center gap-2">
+      {freeEnabled && (
+        <Segmented
+          size="sm"
+          label="Modelo"
+          value={pool}
+          onChange={setSelected}
+          options={[
+            {
+              value: "free",
+              label: "Grátis",
+              disabled: !freeAvailable,
+              title: !freeAvailable
+                ? `Nenhum modelo grátis disponível${status?.free.available_at ? ` até ${formatDateSP(status.free.available_at).split(" ")[1]}` : ""}`
+                : undefined,
+            },
+            { value: "paid", label: "Pago" },
+          ]}
+        />
+      )}
+      <Tooltip content="Substitui o texto de todas as abas, inclusive suas edições.">
+        <Button size="sm" variant="quiet" onClick={run} disabled={regen.isPending}>
+          <RefreshCw className={cn(regen.isPending && "animate-spin")} />
           {regen.isPending ? "Escrevendo…" : draft.has_content ? "Gerar de novo" : "Gerar texto"}
         </Button>
-      </div>
-      {freeEnabled && !freeAvailable && (
-        <p className="text-sm font-semibold text-ink">
-          Modelos grátis indisponíveis
-          {status?.free.available_at ? ` até ${formatDateSP(status.free.available_at).split(" ")[1]}` : ""}. Usando Pago por
-          enquanto; volta ao Grátis sozinho.
-        </p>
-      )}
-      <p className="text-sm text-muted">
-        {draft.meta
-          ? draft.meta.pool === "template"
-            ? "Texto padrão: nenhum modelo de IA respondeu."
-            : `Escrito por ${draft.meta.model} (${poolNames[draft.meta.pool]}).`
-          : "Ainda sem texto de IA."}{" "}
-        Gerar de novo substitui o título e o texto.
-      </p>
-      <ErrorNote error={regen.error} />
-    </div>
-  );
-}
-
-function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      onClick={async () => {
-        await navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
-      }}
-    >
-      {copied ? "Copiado" : "Copiar"}
-    </Button>
-  );
-}
-
-/** One piece of copy for a platform: name, copy button, the text, and that platform's own label reminder. */
-function CopyBlock({ name, text, reminder }: { name: string; text: string; reminder?: string }) {
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold">{name}</h3>
-        <CopyButton text={text} />
-      </div>
-      <p className="whitespace-pre-wrap rounded-md bg-paper px-3 py-2 text-sm">{text}</p>
-      {reminder && <p className="text-sm text-muted">{reminder}</p>}
-    </div>
-  );
-}
-
-type MediaTab = "images" | "videos";
-type CopyTab = "message" | "pinterest" | "social" | "video";
-
-function MediaPanel({ draft }: { draft: Draft }) {
-  const [tab, setTab] = useState<MediaTab>("images");
-  return (
-    <FolderTabs
-      label="Mídia do produto"
-      idPrefix={`media-${draft.id}`}
-      tabs={[
-        { id: "images", label: "Imagens" },
-        { id: "videos", label: "Vídeos" },
-      ]}
-      value={tab}
-      onChange={setTab}
-    >
-      {tab === "images" ? (
-        draft.image_url ? (
-          <img src={draft.image_url} alt={draft.product_title} loading="lazy" className="aspect-square w-full rounded-md object-cover" />
-        ) : (
-          <p className="text-sm text-muted">Este produto não tem imagem.</p>
-        )
-      ) : (
-        <div className="flex aspect-square items-center justify-center rounded-md bg-paper p-6 text-center text-sm text-muted">
-          Ainda não temos vídeo deste produto. Os vídeos que você gravar vão aparecer aqui.
-        </div>
-      )}
-    </FolderTabs>
-  );
-}
-
-function MessageTab({ draft, editable }: { draft: Draft; editable: boolean }) {
-  const { data } = useDraftTexts(draft.id, true);
-  const priceText = draft.price_override === null ? "" : formatBRL(draft.price_override).replace("R$ ", "");
-  return (
-    <div className="space-y-4">
-      <TelegramPreview draft={draft} />
-      {editable && (
-        <div className="grid gap-4">
-          <AutoField
-            label="Título"
-            draftId={draft.id}
-            initial={draft.headline ?? ""}
-            maxLength={120}
-            toPatch={(v) => (v.trim() ? { headline: v } : "O título não pode ficar vazio.")}
-          />
-          <AutoField
-            label="Texto"
-            draftId={draft.id}
-            initial={draft.text}
-            multiline
-            maxLength={600}
-            toPatch={(v) => (v.trim() ? { text: v } : "O texto não pode ficar vazio.")}
-            hint="O preço, o link e o #publi entram sempre, automaticamente."
-          />
-          <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
-            <AutoField
-              label="Preço"
-              draftId={draft.id}
-              prefix="R$"
-              initial={priceText}
-              placeholder={formatBRL(draft.price).replace("R$ ", "")}
-              toPatch={(v) => {
-                const price = parsePrice(v);
-                if (price === null) return "Use um valor como 29,90.";
-                return { price_override: price ?? null };
-              }}
-              hint="Vazio usa o preço da loja."
-            />
-            <AutoField
-              label="Link"
-              draftId={draft.id}
-              initial={draft.link_override ?? ""}
-              placeholder="Link rastreado automático"
-              toPatch={(v) => {
-                if (!v.trim()) return { link_override: null };
-                return isHttpsUrl(v.trim()) ? { link_override: v.trim() } : "O link precisa começar com https://";
-              }}
-              hint={
-                draft.link_override
-                  ? "Link seu: as vendas deste post não aparecem em Resultados."
-                  : "Vazio cria um link rastreado na hora de publicar."
-              }
-            />
-          </div>
-        </div>
-      )}
-      {data && <CopyBlock name="WhatsApp" text={data.whatsapp} />}
+      </Tooltip>
     </div>
   );
 }
 
 function CopyPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
   const [tab, setTab] = useState<CopyTab>("message");
-  const { data } = useDraftTexts(draft.id, tab !== "message");
-  const loading = tab !== "message" && !data;
+  const { data: texts } = useDraftTexts(draft.id, true);
+  const c = draft.content;
+  const t: Partial<DraftTexts> = texts ?? {};
   return (
-    <FolderTabs
-      label="Textos por plataforma"
-      idPrefix={`copy-${draft.id}`}
-      tabs={[
-        { id: "message", label: "Mensagem" },
-        { id: "pinterest", label: "Pinterest" },
-        { id: "social", label: "Social" },
-        { id: "video", label: "Vídeo" },
-      ]}
-      value={tab}
-      onChange={setTab}
-    >
-      {tab === "message" && <MessageTab draft={draft} editable={editable} />}
-      {loading && <Loading />}
-      {data && tab === "pinterest" && (
-        <div className="space-y-5">
-          <CopyBlock name="Título" text={data.pinterest_title} />
-          <CopyBlock name="Descrição" text={data.pinterest_description} />
+    <Tabs value={tab} onValueChange={(v) => setTab(v as CopyTab)} className="min-w-0">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <TabsList aria-label="Textos por plataforma" className="no-scrollbar overflow-x-auto">
+          <TabsTrigger value="message">
+            <MessageCircle /> Mensagem
+          </TabsTrigger>
+          <TabsTrigger value="pinterest">
+            <Pin /> Pinterest
+          </TabsTrigger>
+          <TabsTrigger value="social">
+            <ImageIcon /> Social
+          </TabsTrigger>
+          <TabsTrigger value="video">
+            <Film /> Vídeo
+          </TabsTrigger>
+        </TabsList>
+        {editable && <Regenerate draft={draft} />}
+      </div>
+
+      <TabsContent value="message">
+        {editable && (
+          <div className="grid gap-4">
+            <ContentField draft={draft} section="message" name="kicker" label="Chamada" initial={c.message.kicker ?? ""} max={40} hint="Primeira linha, em maiúsculas: ACHADO PRA COZINHA!" />
+            <AutoField
+              label="Título"
+              draftId={draft.id}
+              initial={draft.headline ?? ""}
+              maxLength={120}
+              toPatch={(v) => {
+                const r = required(120).safeParse(v);
+                return r.success ? { headline: r.data } : r.error.issues[0].message;
+              }}
+            />
+            <AutoField
+              label="Texto"
+              draftId={draft.id}
+              initial={draft.text}
+              multiline
+              maxLength={600}
+              toPatch={(v) => {
+                const r = required(600).safeParse(v);
+                return r.success ? { text: r.data } : r.error.issues[0].message;
+              }}
+              hint="O preço, o link e o #publi entram sempre, automaticamente."
+            />
+          </div>
+        )}
+        <PreviewHeading>Como fica</PreviewHeading>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div>
+            <p className="mb-2 text-sm font-semibold text-muted">Telegram</p>
+            <TelegramPreview draft={draft} />
+          </div>
+          <Final name="WhatsApp" text={t.whatsapp} />
         </div>
-      )}
-      {data && tab === "social" && (
-        <CopyBlock name="Legenda (Instagram e Facebook)" text={data.instagram} reminder={data.labels.instagram} />
-      )}
-      {data && tab === "video" && (
-        <div className="space-y-5">
-          <CopyBlock name="Texto na tela" text={data.video_hook} />
-          <CopyBlock name="Legenda (TikTok, Reels, Shorts, Kwai)" text={data.video_caption} reminder={data.labels.video} />
-          <CopyBlock name="Título do YouTube Shorts" text={data.shorts_title} />
+      </TabsContent>
+
+      <TabsContent value="pinterest">
+        {editable && (
+          <div className="grid gap-4">
+            <ContentField draft={draft} section="pinterest" name="title" label="Título do pin" initial={c.pinterest.title} max={100} hint="Comece pelo que a pessoa buscaria." />
+            <ContentField draft={draft} section="pinterest" name="description" label="Descrição" initial={c.pinterest.description} max={400} multiline rows={4} />
+            <TagsField draft={draft} section="pinterest" initial={c.pinterest.hashtags} max={5} />
+          </div>
+        )}
+        <PreviewHeading>Como fica</PreviewHeading>
+        <div className="grid gap-4">
+          <Final name="Título" text={t.pinterest_title} />
+          <Final name="Descrição" text={t.pinterest_description} />
         </div>
-      )}
-    </FolderTabs>
+      </TabsContent>
+
+      <TabsContent value="social">
+        {editable && (
+          <div className="grid gap-4">
+            <ContentField
+              draft={draft}
+              section="social"
+              name="caption"
+              label="Legenda"
+              initial={c.social.caption}
+              max={500}
+              multiline
+              rows={5}
+              hint="A primeira frase aparece antes do “mais”; o #publi entra logo depois dela."
+            />
+            <TagsField draft={draft} section="social" initial={c.social.hashtags} max={8} />
+          </div>
+        )}
+        <PreviewHeading>Como fica</PreviewHeading>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Final name="Instagram" text={t.instagram} reminder={t.labels?.instagram} />
+          <Final name="Facebook" text={t.facebook} reminder={t.labels?.facebook} />
+        </div>
+      </TabsContent>
+
+      <TabsContent value="video">
+        {editable && (
+          <div className="grid gap-4">
+            <ContentField draft={draft} section="video" name="on_screen_hook" label="Texto na tela" initial={c.video.on_screen_hook} max={50} hint="Os 2 primeiros segundos do vídeo." />
+            <ContentField draft={draft} section="video" name="caption" label="Legenda" initial={c.video.caption} max={220} multiline />
+            <ContentField draft={draft} section="video" name="shorts_title" label="Título do YouTube Shorts" initial={c.video.shorts_title} max={80} />
+            <TagsField draft={draft} section="video" initial={c.video.hashtags} max={5} />
+          </div>
+        )}
+        <PreviewHeading>Como fica</PreviewHeading>
+        <div className="grid gap-4">
+          <Final name="Texto na tela" text={t.video_hook} />
+          <Final name="Legenda (TikTok, Reels, Shorts, Kwai)" text={t.video_caption} reminder={t.labels?.video} />
+          <Final name="Título do Shorts" text={t.shorts_title} />
+        </div>
+      </TabsContent>
+    </Tabs>
   );
 }
 
-function DraftRow({ draft }: { draft: Draft }) {
+function MediaPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
+  const priceText = draft.price_override === null ? "" : formatBRL(draft.price_override).replace("R$ ", "");
+  return (
+    <div className="space-y-5">
+      <Tabs defaultValue="images">
+        <TabsList aria-label="Mídia do produto" className="mb-3">
+          <TabsTrigger value="images">
+            <ImageIcon /> Imagens
+          </TabsTrigger>
+          <TabsTrigger value="videos">
+            <Video /> Vídeos
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="images">
+          {draft.image_url ? (
+            <a href={draft.image_url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg ring-1 ring-line">
+              <img src={draft.image_url} alt={draft.product_title} loading="lazy" className="aspect-square w-full object-cover transition-transform duration-300 hover:scale-[1.03]" />
+            </a>
+          ) : (
+            <div className="grid aspect-square place-items-center rounded-lg bg-bg text-sm text-muted ring-1 ring-line">Sem imagem</div>
+          )}
+        </TabsContent>
+        <TabsContent value="videos">
+          <div className="grid aspect-square place-items-center rounded-lg bg-bg p-6 text-center text-sm text-muted ring-1 ring-dashed ring-line">
+            <span>
+              <Video className="mx-auto mb-2 size-6" />
+              Os vídeos que você gravar deste produto vão aparecer aqui.
+            </span>
+          </div>
+        </TabsContent>
+      </Tabs>
+      {editable && (
+        <div className="grid gap-4">
+          <AutoField
+            label="Preço"
+            draftId={draft.id}
+            prefix="R$"
+            initial={priceText}
+            placeholder={formatBRL(draft.price).replace("R$ ", "")}
+            toPatch={(v) => {
+              const price = parsePrice(v);
+              if (price === null) return "Use um valor como 29,90.";
+              return { price_override: price ?? null };
+            }}
+            hint="Vazio usa o preço da loja. Vale para todas as plataformas."
+          />
+          <AutoField
+            label="Link"
+            draftId={draft.id}
+            initial={draft.link_override ?? ""}
+            placeholder="Link rastreado automático"
+            toPatch={(v) => {
+              if (!v.trim()) return { link_override: null };
+              return isHttpsUrl(v.trim()) ? { link_override: v.trim() } : "O link precisa começar com https://";
+            }}
+            hint={
+              draft.link_override
+                ? "Link seu: as vendas deste post não aparecem em Resultados."
+                : "Vazio cria um link rastreado na hora de publicar."
+            }
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DraftCard({ draft }: { draft: Draft }) {
   const [when, setWhen] = useState("");
   const approve = useApproveDraft();
   const reject = useRejectDraft();
   const editable = draft.status === "pending" || draft.status === "approved" || draft.status === "failed";
+  const approveLabel = draft.status === "approved" ? "Reagendar" : draft.status === "failed" ? "Aprovar de novo" : "Aprovar";
+
+  const doApprove = (scheduledFor?: string) =>
+    approve.mutate(
+      { id: draft.id, scheduledFor },
+      {
+        onSuccess: (d) =>
+          toast.success(d.scheduled_for ? `Agendado para ${formatDateSP(d.scheduled_for)}` : "Aprovado", {
+            description: draft.product_title.slice(0, 70),
+          }),
+        onError: (e) => toast.error(e.message),
+      },
+    );
+  const doReject = () =>
+    reject.mutate(draft.id, {
+      onSuccess: () => toast("Rascunho rejeitado", { description: draft.product_title.slice(0, 70), icon: <Undo2 className="size-4" /> }),
+      onError: (e) => toast.error(e.message),
+    });
 
   return (
-    <article className="space-y-4 border-b border-line py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
+    <article className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+      <header className="flex flex-wrap items-start justify-between gap-4 px-5 pt-5 md:px-6">
+        <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
           <h2 className="font-display text-xl font-semibold leading-snug">
-            <a href={draft.product_url} target="_blank" rel="noreferrer" className="hover:underline">
-              {draft.product_title}
+            <a href={draft.product_url} target="_blank" rel="noreferrer" className="group inline-flex items-start gap-1.5 hover:text-primary-text">
+              <span className="line-clamp-2">{draft.product_title}</span>
+              <ExternalLink className="mt-1.5 size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
             </a>
           </h2>
-          <p className="text-sm text-muted">
-            Criado em {formatDateSP(draft.created_at)}
-            {draft.scheduled_for && <>. Publicação em {formatDateSP(draft.scheduled_for)}</>}.
-          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+            <span>Criado em {formatDateSP(draft.created_at)}</span>
+            {draft.scheduled_for && (
+              <span className="inline-flex items-center gap-1 font-semibold text-primary-text">
+                <CalendarClock className="size-3.5" /> Sai em {formatDateSP(draft.scheduled_for)}
+              </span>
+            )}
+            {draft.meta && (
+              <span className="inline-flex items-center gap-1">
+                <Sparkles className="size-3.5" />
+                {draft.meta.pool === "template" ? "Texto padrão (nenhuma IA respondeu)" : `${draft.meta.model} (${poolNames[draft.meta.pool]})`}
+              </span>
+            )}
+          </div>
         </div>
-        <PriceTag value={draft.effective_price} size="text-3xl" />
-      </div>
+        <div className="flex items-center gap-3">
+          {editable && draft.status !== "approved" && (
+            <Tooltip content="Aprova agora; vai para o próximo horário livre.">
+              <Button variant="approve" onClick={() => doApprove()} disabled={approve.isPending}>
+                {approve.isPending ? <LoaderCircle className="animate-spin" /> : <Check />}
+                {approveLabel}
+              </Button>
+            </Tooltip>
+          )}
+          <PriceTag value={draft.effective_price} size="text-3xl" hole="var(--surface)" />
+        </div>
+      </header>
 
-      <div className="grid gap-5 md:grid-cols-[minmax(0,18rem)_1fr]">
-        <MediaPanel draft={draft} />
+      <div className="grid gap-6 px-5 py-5 md:grid-cols-[minmax(0,17rem)_1fr] md:gap-8 md:px-6">
+        <MediaPanel draft={draft} editable={editable} />
         <CopyPanel draft={draft} editable={editable} />
       </div>
 
       {editable && (
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <Regenerate draft={draft} />
+        <footer className="flex flex-wrap items-end justify-between gap-4 border-t border-line bg-raised/50 px-5 py-4 md:px-6">
+          <p className="max-w-sm text-sm text-muted">
+            {when ? "O post sai no horário escolhido (Brasília)." : "Sem horário, o post vai para o próximo horário livre."}
+          </p>
           <div className="flex flex-wrap items-end gap-2">
             <label className="text-sm">
               <span className="mb-1 block font-semibold">Horário de Brasília (opcional)</span>
-              <input
-                type="datetime-local"
-                value={when}
-                onChange={(e) => setWhen(e.target.value)}
-                className="rounded-md bg-surface px-2 py-1.5 ring-1 ring-line"
-              />
+              <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className={cn(fieldClass, "h-9 w-auto py-1")} />
             </label>
-            <Button
-              variant="primary"
-              disabled={approve.isPending}
-              onClick={() => approve.mutate({ id: draft.id, scheduledFor: when ? spLocalToISO(when) : undefined })}
-            >
-              {draft.status === "approved" ? "Reagendar" : draft.status === "failed" ? "Aprovar de novo" : "Aprovar"}
+            <Button variant="primary" disabled={approve.isPending} onClick={() => doApprove(when ? spLocalToISO(when) : undefined)}>
+              <CalendarClock /> {when ? "Agendar" : approveLabel}
             </Button>
-            <Button variant="danger" onClick={() => reject.mutate(draft.id)} disabled={reject.isPending}>
-              Rejeitar
+            <Button variant="danger" onClick={doReject} disabled={reject.isPending}>
+              <X /> Rejeitar
             </Button>
           </div>
-        </div>
+        </footer>
       )}
-      {editable && !when && draft.status === "pending" && (
-        <p className="text-right text-sm text-muted">Sem horário, o post vai para o próximo horário livre.</p>
-      )}
-      <ErrorNote error={approve.error ?? reject.error} />
+      <div className="px-5 pb-4 empty:hidden md:px-6">
+        <ErrorNote error={approve.error ?? reject.error} />
+      </div>
     </article>
   );
 }
@@ -401,37 +573,30 @@ export default function Drafts() {
 
   return (
     <>
-      <PageHeader
-        title="Rascunhos"
-        intro="Nada é publicado sem sua aprovação. Revise o texto, aprove e o post entra na fila."
-      />
-      <div role="tablist" aria-label="Situação" className="mb-2 flex flex-wrap gap-1 border-b border-line">
-        {tabs.map((t) => (
-          <button
-            key={t.status}
-            role="tab"
-            type="button"
-            aria-selected={status === t.status}
-            onClick={() => setStatus(t.status)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${
-              status === t.status ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <PageHeader title="Rascunhos" intro="Nada é publicado sem sua aprovação. Revise o texto de cada plataforma, aprove e o post entra na fila." />
+      <Tabs value={status} onValueChange={(v) => setStatus(v as DraftStatus)}>
+        <LineTabsList aria-label="Situação" className="mb-6">
+          {statuses.map((t) => (
+            <LineTabsTrigger key={t.status} value={t.status}>
+              {t.label}
+              {status === t.status && data && (
+                <span className="nums rounded-full bg-raised px-1.5 text-xs leading-5 text-muted">{data.length}</span>
+              )}
+            </LineTabsTrigger>
+          ))}
+        </LineTabsList>
+      </Tabs>
       <ErrorNote error={error} />
       {isLoading || !data ? (
-        <Loading />
+        <Loading rows={2} />
       ) : data.length === 0 ? (
-        <div className="mt-6">
-          <Empty title={empty.title}>{empty.body}</Empty>
-        </div>
+        <Empty title={empty.title}>{empty.body}</Empty>
       ) : (
-        data.map((d) => (
-          <DraftRow key={d.id} draft={d} />
-        ))
+        <div className="space-y-8">
+          {data.map((d) => (
+            <DraftCard key={d.id} draft={d} />
+          ))}
+        </div>
       )}
     </>
   );
