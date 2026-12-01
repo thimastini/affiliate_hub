@@ -108,7 +108,7 @@ export const useLlmSettings = () =>
   useQuery({ queryKey: ["llmSettings"], queryFn: () => api.get<LlmSettings>("/settings/llm") });
 
 export const useSaveLlmSettings = () =>
-  useInvalidating((s: LlmSettings) => api.put("/settings/llm", s), [["llmSettings"]]);
+  useInvalidating((s: LlmSettings) => api.put("/settings/llm", s), [["llmSettings"], ["llmStatus"]]);
 
 export const useLlmStatus = () =>
   useQuery({

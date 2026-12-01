@@ -114,7 +114,7 @@ def test_status_reports_free_pool_availability(client, session):
     from app.timeutil import now_utc
 
     body = client.get("/api/llm/status").json()
-    assert body["free"] == {"available": True, "available_at": None}
+    assert body["free"] == {"enabled": True, "available": True, "available_at": None}
     soon, later = now_utc() + timedelta(minutes=2), now_utc() + timedelta(minutes=9)
     copywriter.COOLDOWNS.update({"f1:free": later, "f2:free": soon})
     free = client.get("/api/llm/status").json()["free"]
@@ -126,7 +126,7 @@ def test_status_reports_free_pool_availability(client, session):
 
 def test_status_free_unavailable_without_free_models(client, session):
     set_pools(session, free=[])
-    assert client.get("/api/llm/status").json()["free"] == {"available": False, "available_at": None}
+    assert client.get("/api/llm/status").json()["free"] == {"enabled": True, "available": False, "available_at": None}
 
 
 def test_all_models_cooling_down_goes_to_template_without_calls(session, two_drafts):

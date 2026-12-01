@@ -6,20 +6,28 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import create_engine, func, select
 
 from app.connectors.fixture import FixtureConnector
 from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers, score_products
 from app.llm.brief import build_messages
 from app.llm.openrouter import LLMError, LLMResult, OpenRouterClient
-from app.models import Draft, LlmCall
+from app.models import Base, Draft, LlmCall
 from app.services import copywriter
 from app.services.copywriter import write_copy
 from tests.test_copywriter import FakeClient, set_pools
 from tests.test_llm_core import FACTS, VALID
 
 NOW = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def engine(tmp_path):
+    """A file database: the concurrency test runs two threads, and the shared in-memory connection races."""
+    eng = create_engine(f"sqlite:///{tmp_path / 'minors.db'}", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(eng)
+    return eng
 
 
 @pytest.fixture

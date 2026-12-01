@@ -79,3 +79,24 @@ OPENROUTER_API_KEY=... python -m scripts.eval_llm --models a:free,b:free --varia
 ```
 
 The free model list on OpenRouter changes often. Re-run when a pool model starts failing in **Ajustes → Últimas chamadas**.
+
+## Brief v3: one call or one call per platform (Dec 2026)
+
+Brief v3 gives each platform its own voice ([09-platform-voice.md](09-platform-voice.md)). We tested whether a model writes those voices better with one call per platform (`--modes split`, 4 calls) than with all four in one call (`--modes one`), on the same real Shopee products.
+
+| Model | Mode | Valid | Curator voice | Median latency | Cost (8 products) |
+|---|---|---|---|---|---|
+| qwen/qwen3.7-flash | one | 8/8 | 8/8 | 4.5 s | $0.0005 |
+| qwen/qwen3.7-flash | split | 7/8 (1 false positive, since fixed) | 8/8 | 8.5 s | $0.0013 |
+| google/gemma-4-26b-a4b-it | one | 8/8 | 8/8 | 1.7 s | $0.0017 |
+| google/gemma-4-26b-a4b-it | split | 8/8 | 7/8 | 3.7 s | $0.0028 |
+| nvidia/nemotron-3.5-super-vl:free | one | 8/8 | 8/8 | 3.5 s | free |
+| nvidia/nemotron-3.5-super-vl:free | split | 7/8 | 8/8 | 4.7 s | free |
+| baidu/ernie-5.5-flash-preview:free (4 products) | one | 1/4 (2 rate-limited, 1 long first sentence) | 2/4 | 2.1 s | free |
+| baidu/ernie-5.5-flash-preview:free (4 products) | split | 3/4 (1 rate-limited) | 3/4 | 5.8 s | free |
+
+Reading the outputs side by side, both modes kept the voices apart: Pinterest stayed descriptive, Instagram stayed warm and first-person, video led with search words. **Decision: one call.** Splitting cost 1.6–2.5× more, took about 2× longer and made 4× the requests, with no quality gain. The only exception was ERNIE, whose results are mostly rate limits.
+
+Both modes showed two faults, now addressed in the brief: assuming a female reader ("Cansada de…?") and beauty results promises ("cabelo de salão").
+
+**Free models are off by default (Dec 2026).** Paid spend covers the month, so the paid pool writes every draft. Free models can be turned back on in "Modelos de IA".

@@ -32,7 +32,8 @@ class FakeClient:
 
 
 def set_pools(session, **cfg):
-    base = {"free": ["f1:free", "f2:free"], "paid": ["p1", "p2"], "paid_enabled": True, "paid_daily_cap": 100}
+    base = {"free": ["f1:free", "f2:free"], "paid": ["p1", "p2"], "free_enabled": True, "paid_enabled": True,
+            "paid_daily_cap": 100}
     session.add(Setting(key="llm", value={**base, **cfg}))
     session.commit()
 

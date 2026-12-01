@@ -8,7 +8,7 @@ from app.config import Settings, get_settings
 from app.connectors.fixture import FixtureConnector
 from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers, score_products
-from app.models import Draft, LlmCall
+from app.models import Draft, LlmCall, Setting
 from app.timeutil import now_utc
 from tests.test_copywriter import FakeClient, set_pools
 from tests.test_llm_core import VALID
@@ -85,6 +85,7 @@ def test_llm_settings_roundtrip_and_no_key_leak(client):
 
 
 def test_status_counts_since_ack(client, session, did):
+    session.add(Setting(key="llm", value={"free_enabled": True}))  # paid copy only alerts when free should write
     session.add_all([
         LlmCall(draft_id=did, model="p1", pool="paid", ok=True, created_at=now_utc() - timedelta(minutes=5)),
         LlmCall(draft_id=did, model=None, pool="template", ok=False, error="all failed", created_at=now_utc() - timedelta(minutes=4)),

@@ -118,37 +118,41 @@ function Regenerate({ draft }: { draft: Draft }) {
   const [selected, setSelected] = useState<Pool>("free");
   const regen = useRegenerate();
   const { data: status } = useLlmStatus();
+  // Free models are off by default: then there is nothing to choose and paid writes the copy.
+  const freeEnabled = status?.free.enabled ?? false;
   const freeAvailable = status?.free.available ?? true;
-  const pool = regenPool(selected, freeAvailable);
+  const pool = freeEnabled ? regenPool(selected, freeAvailable) : "paid";
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="radiogroup" aria-label="Modelo" className="inline-flex rounded-md bg-surface p-0.5 ring-1 ring-line">
-          {(["free", "paid"] as const).map((p) => {
-            const disabled = p === "free" && !freeAvailable;
-            return (
-              <button
-                key={p}
-                type="button"
-                role="radio"
-                aria-checked={pool === p}
-                disabled={disabled}
-                title={disabled ? "Nenhum modelo grátis disponível agora" : undefined}
-                onClick={() => setSelected(p)}
-                className={`rounded px-3 py-1 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
-                  pool === p ? "bg-ink text-white" : "text-muted hover:text-ink"
-                }`}
-              >
-                {p === "free" ? "Grátis" : "Pago"}
-              </button>
-            );
-          })}
-        </div>
+        {freeEnabled && (
+          <div role="radiogroup" aria-label="Modelo" className="inline-flex rounded-md bg-surface p-0.5 ring-1 ring-line">
+            {(["free", "paid"] as const).map((p) => {
+              const disabled = p === "free" && !freeAvailable;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  role="radio"
+                  aria-checked={pool === p}
+                  disabled={disabled}
+                  title={disabled ? "Nenhum modelo grátis disponível agora" : undefined}
+                  onClick={() => setSelected(p)}
+                  className={`rounded px-3 py-1 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
+                    pool === p ? "bg-ink text-white" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {p === "free" ? "Grátis" : "Pago"}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <Button onClick={() => regen.mutate({ id: draft.id, pool })} disabled={regen.isPending}>
           {regen.isPending ? "Escrevendo…" : draft.has_content ? "Gerar de novo" : "Gerar texto"}
         </Button>
       </div>
-      {!freeAvailable && (
+      {freeEnabled && !freeAvailable && (
         <p className="text-sm font-semibold text-ink">
           Modelos grátis indisponíveis
           {status?.free.available_at ? ` até ${formatDateSP(status.free.available_at).split(" ")[1]}` : ""}. Usando Pago por

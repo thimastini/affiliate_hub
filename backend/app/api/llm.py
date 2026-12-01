@@ -33,6 +33,7 @@ def get_llm_settings(session: Session = Depends(get_session), settings: Settings
 class LlmSettings(BaseModel):
     free: list[str]
     paid: list[str]
+    free_enabled: bool = False
     paid_enabled: bool = True
     paid_daily_cap: int = Field(ge=0, le=10_000)
 
@@ -68,12 +69,11 @@ def _call_dict(c: LlmCall) -> dict:
 def status(session: Session = Depends(get_session)):
     ack = session.get(Setting, ACK_KEY)
     since = datetime.fromisoformat(ack.value["at"]) if ack else None
-    # Alert on copy actually written by a paid model, or on falling back to the template.
-    stmt = (
-        select(LlmCall)
-        .where(or_(and_(LlmCall.pool == "paid", LlmCall.ok), LlmCall.pool == "template"))
-        .order_by(LlmCall.id.desc())
-    )
+    # Alert on falling back to the template, and on paid copy while free models are meant to write it.
+    alerting = LlmCall.pool == "template"
+    if llm_config(session)["free_enabled"]:
+        alerting = or_(and_(LlmCall.pool == "paid", LlmCall.ok), alerting)
+    stmt = select(LlmCall).where(alerting).order_by(LlmCall.id.desc())
     if since:
         stmt = stmt.where(LlmCall.created_at > since)
     events = session.scalars(stmt).all()

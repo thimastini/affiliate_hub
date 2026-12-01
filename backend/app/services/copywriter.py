@@ -17,7 +17,8 @@ from app.models import Draft, LlmCall, Niche, Product, Setting
 from app.timeutil import SP, now_utc, to_sp
 
 Mode = Literal["auto", "free", "paid"]
-DEFAULTS = {"paid_enabled": True, "paid_daily_cap": 100}
+# Free models are off by default: paid copy is cheap enough to cover the month (Dec 2026).
+DEFAULTS = {"free_enabled": False, "paid_enabled": True, "paid_daily_cap": 100}
 # Rate-limited models rest until the time the response asked for (Retry-After / X-RateLimit-Reset).
 COOLDOWNS: dict[str, datetime] = {}
 DEFAULT_COOLDOWN = 60  # seconds, when a 429 gives no hint
@@ -70,13 +71,14 @@ def template_content(product: Product) -> dict:
 def free_availability(session: Session, now: datetime | None = None) -> dict:
     """Is any free model usable right now? If not, when does the first one come back?"""
     now = now or now_utc()
-    models = llm_config(session)["free"]
+    cfg = llm_config(session)
+    models = cfg["free"]
     ends = [COOLDOWNS[m] for m in models if m in COOLDOWNS and COOLDOWNS[m] > now]
-    if not models:
-        return {"available": False, "available_at": None}
+    if not cfg["free_enabled"] or not models:
+        return {"enabled": cfg["free_enabled"], "available": False, "available_at": None}
     if len(ends) < len(models):
-        return {"available": True, "available_at": None}
-    return {"available": False, "available_at": min(ends)}
+        return {"enabled": True, "available": True, "available_at": None}
+    return {"enabled": True, "available": False, "available_at": min(ends)}
 
 
 def facts_for(session: Session, product: Product) -> Facts:
@@ -150,11 +152,11 @@ def write_copy(session: Session, draft: Draft, client: Client | None, mode: Mode
 
     if client is not None:
         pools: list[tuple[str, list[str]]] = []
-        if mode in ("auto", "free"):
+        if mode in ("auto", "free") and cfg["free_enabled"]:
             pools.append(("free", cfg["free"]))
         if mode == "paid" or (mode == "auto" and cfg["paid_enabled"]):
             pools.append(("paid", cfg["paid"]))
-        reason = "no models configured"
+        reason = "free models are turned off" if mode == "free" else "no models configured"
         messages = build_messages(facts_for(session, product))
         out_of_time = False
         for pool, models in pools:

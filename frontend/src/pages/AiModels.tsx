@@ -111,16 +111,24 @@ export function AiModels() {
         <strong>Chave do OpenRouter:</strong>{" "}
         {cfg.api_key === "configured" ? "configurada." : "não configurada; os rascunhos usam o texto padrão."}
       </p>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="accent-ink" checked={cfg.free_enabled} onChange={(e) => update({ free_enabled: e.target.checked })} />
+        Usar modelos grátis
+      </label>
       <div className="grid gap-6">
         <PoolEditor
           title="Modelos grátis"
-          hint="Tentados primeiro, nesta ordem."
+          hint={cfg.free_enabled ? "Tentados primeiro, nesta ordem." : "Desligados. Ligue acima para tentá-los antes dos pagos."}
           models={cfg.free}
           onChange={(free) => update({ free })}
         />
         <PoolEditor
           title="Modelos pagos"
-          hint="Só quando nenhum grátis responder. Aparece um aviso quando são usados."
+          hint={
+            cfg.free_enabled
+              ? "Só quando nenhum grátis responder. Aparece um aviso quando são usados."
+              : "Escrevem todos os textos, nesta ordem."
+          }
           models={cfg.paid}
           onChange={(paid) => update({ paid })}
         />
@@ -128,7 +136,7 @@ export function AiModels() {
       <div className="flex flex-wrap items-end gap-6">
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="accent-ink" checked={cfg.paid_enabled} onChange={(e) => update({ paid_enabled: e.target.checked })} />
-          Usar modelos pagos quando os grátis falharem
+          {cfg.free_enabled ? "Usar modelos pagos quando os grátis falharem" : "Usar modelos pagos"}
         </label>
         <label className="text-sm">
           <span className="mb-1 block font-semibold">Limite de chamadas pagas por dia</span>
@@ -145,7 +153,13 @@ export function AiModels() {
         <Button
           variant="primary"
           disabled={save.isPending}
-          onClick={() => save.mutate({ free: cfg.free, paid: cfg.paid, paid_enabled: cfg.paid_enabled, paid_daily_cap: cfg.paid_daily_cap })}
+          onClick={() => save.mutate({
+              free: cfg.free,
+              paid: cfg.paid,
+              free_enabled: cfg.free_enabled,
+              paid_enabled: cfg.paid_enabled,
+              paid_daily_cap: cfg.paid_daily_cap,
+            })}
         >
           Salvar modelos
         </Button>

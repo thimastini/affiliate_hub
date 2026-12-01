@@ -162,6 +162,7 @@ export interface DraftTexts {
 export interface LlmSettings {
   free: string[];
   paid: string[];
+  free_enabled: boolean;
   paid_enabled: boolean;
   paid_daily_cap: number;
   api_key?: "configured" | "missing";
@@ -182,5 +183,5 @@ export interface LlmCall {
 export interface LlmStatus {
   alert: { count: number; paid: number; template: number; last_error: string | null; since: string | null };
   recent: LlmCall[];
-  free: { available: boolean; available_at: string | null };
+  free: { enabled: boolean; available: boolean; available_at: string | null };
 }
