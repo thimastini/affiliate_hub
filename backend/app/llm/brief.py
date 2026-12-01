@@ -54,7 +54,7 @@ VOZ
 
 REGRAS (nunca quebre)
 - Nunca escreva preço, valor em reais, desconto, porcentagem, cupom, frete, parcelamento ou link. O sistema coloca isso depois.
-- Nunca invente característica que não esteja nos dados. Se o título do vendedor for confuso, fale só do que dá para ter certeza.
+- Nunca invente característica que não esteja nos dados, nem números (tempo, quantidade, resultado) como "pronto em 5 minutos". Se o título do vendedor for confuso, fale só do que dá para ter certeza.
 - Nada de depoimento falso ("comprei e amei", "uso todo dia"), promessa de saúde ou de resultado, nem urgência inventada ("só hoje", "últimas unidades").
 - Não escreva "#publi" nem aviso de publicidade. O sistema coloca.
 - Evite frases com cara de IA: descubra, transforme, revolucione, imperdível, eleve, essencial, não perca, garanta já, simplesmente, game changer.
@@ -145,6 +145,6 @@ def build_messages(facts: Facts, variant: str = PROMPT_VERSION) -> list[dict]:
 
 # Chosen by the comparison in docs/llm-model-comparison.md (Task 2).
 DEFAULT_POOLS = {
-    "free": ["google/gemma-4-31b-it:free"],
-    "paid": ["google/gemma-4-31b-it"],
+    "free": ["baidu/ernie-5.5-flash-preview:free", "nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free"],
+    "paid": ["qwen/qwen3.7-flash", "google/gemma-4-26b-a4b-it", "google/gemma-4-31b-it"],
 }
