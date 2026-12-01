@@ -9,7 +9,10 @@ from app.llm.brief import SCHEMA
 from app.llm.validate import extract_json
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
-TIMEOUT = 45.0
+TIMEOUT = 60.0
+MAX_TOKENS = 4000
+NO_REASONING = {"enabled": False}
+LOW_REASONING = {"effort": "low", "exclude": True}
 
 
 class LLMError(Exception):
@@ -51,7 +54,8 @@ class OpenRouterClient:
         except httpx.HTTPError as exc:
             raise LLMError("http", str(exc)) from exc
 
-    def complete(self, model: str, messages: list[dict], strict_schema: bool = True) -> LLMResult:
+    def complete(self, model: str, messages: list[dict], strict_schema: bool = True,
+                 reasoning: dict = NO_REASONING) -> LLMResult:
         response_format = (
             {"type": "json_schema", "json_schema": {"name": "post_copy", "strict": True, "schema": SCHEMA}}
             if strict_schema
@@ -61,19 +65,26 @@ class OpenRouterClient:
             "model": model,
             "messages": messages,
             "temperature": 0.8,
-            "max_tokens": 1500,
+            # "Thinking" models spend hundreds of tokens before answering; leave room for the answer.
+            "max_tokens": MAX_TOKENS,
+            "reasoning": reasoning,
             "response_format": response_format,
             "usage": {"include": True},
         }
         started = time.monotonic()
         resp = self._post(body)
-        if resp.status_code == 400 and strict_schema:
-            # Some providers reject json_schema; json_object plus our own validation still works.
-            return self.complete(model, messages, strict_schema=False)
         try:
             payload = resp.json()
         except ValueError:
             payload = {}
+        if resp.status_code == 400:
+            message = str((payload.get("error") or {}).get("message", "")).lower()
+            if "reasoning" in message and reasoning == NO_REASONING:
+                # Some models can't turn reasoning off: keep it short and out of the answer.
+                return self.complete(model, messages, strict_schema, reasoning=LOW_REASONING)
+            if strict_schema:
+                # Some providers reject json_schema; json_object plus our own validation still works.
+                return self.complete(model, messages, strict_schema=False, reasoning=reasoning)
         if resp.status_code >= 400:
             message = (payload.get("error") or {}).get("message") or resp.text[:200]
             raise LLMError(_kind_for(resp.status_code), message)

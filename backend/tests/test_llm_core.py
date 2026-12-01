@@ -95,6 +95,31 @@ def test_invalid_json_error_includes_a_snippet_of_the_answer():
     assert "Claro! Segue" in str(e.value)
 
 
+def test_client_disables_reasoning_and_leaves_room_for_the_answer():
+    seen = {}
+
+    def handler(req):
+        seen.update(json.loads(req.content))
+        return ok_response(json.dumps(VALID))
+
+    make_client(handler).complete("m", build_messages(FACTS))
+    assert seen["reasoning"] == {"enabled": False}
+    assert seen["max_tokens"] >= 4000
+
+
+def test_client_retries_with_low_reasoning_when_model_requires_it():
+    bodies = []
+
+    def handler(req):
+        bodies.append(json.loads(req.content))
+        if len(bodies) == 1:
+            return httpx.Response(400, json={"error": {"message": "Reasoning is mandatory for this endpoint and cannot be disabled."}})
+        return ok_response(json.dumps(VALID))
+
+    assert make_client(handler).complete("m", build_messages(FACTS)).data == VALID
+    assert bodies[1]["reasoning"] == {"effort": "low", "exclude": True}
+
+
 def test_schema_lists_all_four_styles():
     assert set(SCHEMA["properties"]) == {"message", "pinterest", "social", "video"}
     assert SCHEMA["additionalProperties"] is False
