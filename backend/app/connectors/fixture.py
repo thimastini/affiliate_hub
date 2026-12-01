@@ -1,0 +1,68 @@
+"""Offline stand-in for an affiliate program, used until real API keys exist."""
+
+import hashlib
+import random
+from datetime import datetime
+from decimal import Decimal
+
+from app.connectors.base import Conversion, Offer
+
+PAGES = 2
+PER_PAGE = 5
+
+
+class FixtureConnector:
+    program = "fixture"
+
+    def __init__(self, sub_ids: list[str] | None = None):
+        # Sub-IDs of real posts, so fake conversions attribute like real ones.
+        self.sub_ids = sub_ids or []
+
+    def fetch_offers(self, keyword: str, page: int) -> tuple[list[Offer], bool]:
+        if page > PAGES:
+            return [], False
+        rng = random.Random(f"{keyword}:{page}")
+        offers = []
+        for i in range(PER_PAGE):
+            ext = hashlib.sha1(f"{keyword}:{page}:{i}".encode()).hexdigest()[:10]
+            price = Decimal(rng.randrange(990, 14990)) / 100
+            offers.append(
+                Offer(
+                    external_id=ext,
+                    title=f"{keyword.title()} modelo {page}{i}",
+                    url=f"https://shopee.com.br/product/{ext}",
+                    image_url=f"https://picsum.photos/seed/{ext}/600/600",
+                    price=price,
+                    rating=round(rng.uniform(4.0, 5.0), 1),
+                    sales=rng.randrange(10, 20000),
+                    shop_name=f"Loja {rng.randrange(1, 50)}",
+                    commission_rate=Decimal(rng.choice(["0.03", "0.05", "0.08"])),
+                    extra_commission_rate=Decimal(rng.choice(["0", "0.02", "0.05"])),
+                )
+            )
+        return offers, page < PAGES
+
+    def make_link(self, product_url: str, sub_ids: list[str]) -> str:
+        return f"https://s.shopee.com.br/fixture?sub={'-'.join(sub_ids)}&u={product_url}"
+
+    def fetch_conversions(self, since: datetime, until: datetime) -> list[Conversion]:
+        if not self.sub_ids:
+            return []
+        rng = random.Random(f"{since.date()}:{until.date()}")
+        span = (until - since).total_seconds()
+        out = []
+        for n in range(rng.randrange(2, 6)):
+            value = Decimal(rng.randrange(1990, 9990)) / 100
+            out.append(
+                Conversion(
+                    external_order_id=f"fx-{since.date()}-{n}",
+                    sub_id=rng.choice(self.sub_ids),
+                    order_value=value,
+                    commission=(value * Decimal("0.06")).quantize(Decimal("0.01")),
+                    status="completed",
+                    ordered_at=datetime.fromtimestamp(
+                        since.timestamp() + rng.random() * span, tz=since.tzinfo
+                    ),
+                )
+            )
+        return out
