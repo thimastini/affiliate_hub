@@ -4,6 +4,7 @@ import {
   type DraftPatch,
   useApproveDraft,
   useDraftPreview,
+  useLlmStatus,
   useDraftTexts,
   useDrafts,
   usePatchDraft,
@@ -11,6 +12,7 @@ import {
   useRejectDraft,
 } from "../api/hooks";
 import { isHttpsUrl, parsePrice } from "../lib/copy";
+import { type Pool, regenPool } from "../lib/pool";
 import { formatBRL, formatDateSP, spLocalToISO } from "../lib/format";
 import { Button, Empty, ErrorNote, FolderTabs, Loading, PageHeader, PriceTag } from "../ui";
 
@@ -113,29 +115,46 @@ function AutoField(props: {
 }
 
 function Regenerate({ draft }: { draft: Draft }) {
-  const [pool, setPool] = useState<"free" | "paid">("free");
+  const [selected, setSelected] = useState<Pool>("free");
   const regen = useRegenerate();
+  const { data: status } = useLlmStatus();
+  const freeAvailable = status?.free.available ?? true;
+  const pool = regenPool(selected, freeAvailable);
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2">
         <div role="radiogroup" aria-label="Modelo" className="inline-flex rounded-md bg-surface p-0.5 ring-1 ring-line">
-          {(["free", "paid"] as const).map((p) => (
-            <button
-              key={p}
-              type="button"
-              role="radio"
-              aria-checked={pool === p}
-              onClick={() => setPool(p)}
-              className={`rounded px-3 py-1 text-sm font-semibold ${pool === p ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
-            >
-              {p === "free" ? "Grátis" : "Pago"}
-            </button>
-          ))}
+          {(["free", "paid"] as const).map((p) => {
+            const disabled = p === "free" && !freeAvailable;
+            return (
+              <button
+                key={p}
+                type="button"
+                role="radio"
+                aria-checked={pool === p}
+                disabled={disabled}
+                title={disabled ? "Nenhum modelo grátis disponível agora" : undefined}
+                onClick={() => setSelected(p)}
+                className={`rounded px-3 py-1 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
+                  pool === p ? "bg-ink text-white" : "text-muted hover:text-ink"
+                }`}
+              >
+                {p === "free" ? "Grátis" : "Pago"}
+              </button>
+            );
+          })}
         </div>
         <Button onClick={() => regen.mutate({ id: draft.id, pool })} disabled={regen.isPending}>
           {regen.isPending ? "Escrevendo…" : draft.has_content ? "Gerar de novo" : "Gerar texto"}
         </Button>
       </div>
+      {!freeAvailable && (
+        <p className="text-sm font-semibold text-ink">
+          Modelos grátis indisponíveis
+          {status?.free.available_at ? ` até ${formatDateSP(status.free.available_at).split(" ")[1]}` : ""}. Usando Pago por
+          enquanto; volta ao Grátis sozinho.
+        </p>
+      )}
       <p className="text-sm text-muted">
         {draft.meta
           ? draft.meta.pool === "template"

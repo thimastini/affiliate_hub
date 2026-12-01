@@ -107,6 +107,26 @@ def test_rate_limit_without_hint_uses_default_cooldown(session, two_drafts):
     assert copywriter.COOLDOWNS["f1:free"] == NOW + timedelta(seconds=copywriter.DEFAULT_COOLDOWN)
 
 
+def test_status_reports_free_pool_availability(client, session):
+    set_pools(session)
+    from app.timeutil import now_utc
+
+    body = client.get("/api/llm/status").json()
+    assert body["free"] == {"available": True, "available_at": None}
+    soon, later = now_utc() + timedelta(minutes=2), now_utc() + timedelta(minutes=9)
+    copywriter.COOLDOWNS.update({"f1:free": later, "f2:free": soon})
+    free = client.get("/api/llm/status").json()["free"]
+    assert free["available"] is False
+    assert datetime.fromisoformat(free["available_at"]) == soon  # the first free model to come back
+    copywriter.COOLDOWNS["f2:free"] = now_utc() - timedelta(seconds=1)  # expired
+    assert client.get("/api/llm/status").json()["free"]["available"] is True
+
+
+def test_status_free_unavailable_without_free_models(client, session):
+    set_pools(session, free=[])
+    assert client.get("/api/llm/status").json()["free"] == {"available": False, "available_at": None}
+
+
 def test_all_models_cooling_down_goes_to_template_without_calls(session, two_drafts):
     set_pools(session, paid_enabled=False)
     for m in ("f1:free", "f2:free"):

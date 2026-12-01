@@ -53,6 +53,18 @@ def template_content(product: Product) -> dict:
     }
 
 
+def free_availability(session: Session, now: datetime | None = None) -> dict:
+    """Is any free model usable right now? If not, when does the first one come back?"""
+    now = now or now_utc()
+    models = llm_config(session)["free"]
+    ends = [COOLDOWNS[m] for m in models if m in COOLDOWNS and COOLDOWNS[m] > now]
+    if not models:
+        return {"available": False, "available_at": None}
+    if len(ends) < len(models):
+        return {"available": True, "available_at": None}
+    return {"available": False, "available_at": min(ends)}
+
+
 def facts_for(session: Session, product: Product) -> Facts:
     niche = session.get(Niche, product.niche_id) if product.niche_id else None
     return Facts(

@@ -15,6 +15,7 @@ import {
   type Product,
   type SettingsData,
 } from "./client";
+import { nextStatusPoll } from "../lib/pool";
 
 export const useOverview = (days: number, includeFixture: boolean) => {
   const end = new Date();
@@ -97,7 +98,7 @@ export const usePatchDraft = () =>
 export const useRegenerate = () =>
   useInvalidating(
     (v: { id: number; pool: "free" | "paid" }) => api.post<Draft>(`/drafts/${v.id}/regenerate`, { pool: v.pool }),
-    [["drafts"], ["preview"], ["texts"], ["llmStatus"]],
+    [["drafts"], ["preview"], ["texts"], ["llmStatus"]], // a 429 may have just put free models on cooldown
   );
 
 export const useDraftTexts = (id: number, enabled: boolean) =>
@@ -110,7 +111,12 @@ export const useSaveLlmSettings = () =>
   useInvalidating((s: LlmSettings) => api.put("/settings/llm", s), [["llmSettings"]]);
 
 export const useLlmStatus = () =>
-  useQuery({ queryKey: ["llmStatus"], queryFn: () => api.get<LlmStatus>("/llm/status"), refetchInterval: 60_000 });
+  useQuery({
+    queryKey: ["llmStatus"],
+    queryFn: () => api.get<LlmStatus>("/llm/status"),
+    // Poll again right after the free models come back, so the UI switches back by itself.
+    refetchInterval: (q) => nextStatusPoll(q.state.data?.free.available ?? true, q.state.data?.free.available_at ?? null),
+  });
 
 export const useAckLlm = () => useInvalidating(() => api.post("/llm/ack"), [["llmStatus"]]);
 

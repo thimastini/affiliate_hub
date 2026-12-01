@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import LlmCall, Setting
-from app.services.copywriter import llm_config
+from app.services.copywriter import free_availability, llm_config
 from app.timeutil import now_utc
 
 router = APIRouter()
@@ -82,6 +82,7 @@ def status(session: Session = Depends(get_session)):
             "since": since,
         },
         "recent": [_call_dict(c) for c in recent],
+        "free": free_availability(session),
     }
 
 

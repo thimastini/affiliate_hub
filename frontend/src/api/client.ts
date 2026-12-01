@@ -182,4 +182,5 @@ export interface LlmCall {
 export interface LlmStatus {
   alert: { count: number; paid: number; template: number; last_error: string | null; since: string | null };
   recent: LlmCall[];
+  free: { available: boolean; available_at: string | null };
 }
