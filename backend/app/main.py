@@ -29,9 +29,12 @@ def mount_spa(app: FastAPI, static_dir: Path) -> None:
     def spa(path: str):
         if path == "api" or path.startswith("api/"):
             raise HTTPException(404, "Not Found")
-        file = (root / path).resolve()
-        if path and file.is_file() and file.is_relative_to(root):
-            return FileResponse(file)
+        try:
+            file = (root / path).resolve()
+            if path and file.is_file() and file.is_relative_to(root):
+                return FileResponse(file)
+        except (ValueError, OSError):  # e.g. a NUL byte in the path
+            pass
         return FileResponse(root / "index.html")
 
 
@@ -50,13 +53,21 @@ def create_app(
         settings = get_settings()
         if start_scheduler and settings.scheduler_enabled:
             from app.db import SessionLocal
-            from app.scheduler import build_scheduler
+            from app.scheduler import build_scheduler, mark_interrupted_runs, missed_jobs, run_missed
+            from app.timeutil import now_utc
 
+            with SessionLocal() as s:
+                mark_interrupted_runs(s)
+                missed = missed_jobs(s, now_utc())
             app.state.scheduler = build_scheduler(SessionLocal, settings)
             app.state.scheduler.start()
+            if missed:  # a deploy or outage swallowed a daily tick: run it once now
+                app.state.scheduler.add_job(
+                    run_missed, args=[missed, SessionLocal, settings], id="catch_up", next_run_time=now_utc()
+                )
         yield
         if app.state.scheduler:
-            app.state.scheduler.shutdown(wait=False)
+            app.state.scheduler.shutdown(wait=True)  # let a running job (e.g. a publish) finish
 
     app = FastAPI(title="Affiliate Hub", lifespan=lifespan)
     app.state.scheduler = None

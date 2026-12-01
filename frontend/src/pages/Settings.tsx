@@ -86,7 +86,7 @@ function SchedulesEditor({ initial }: { initial: Record<string, string> }) {
         </label>
       ))}
       <p className="text-sm text-muted">
-        Formato cron: minuto, hora, dia, mês, dia da semana. "0 7 * * *" é todo dia às 07:00.
+        Formato cron: minuto, hora, dia, mês, dia da semana (0 ou 7 = domingo). "0 7 * * *" é todo dia às 07:00; "0 9 * * 1-5", dias úteis às 09:00.
       </p>
       <div className="flex items-center gap-2">
         <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate(crons)}>

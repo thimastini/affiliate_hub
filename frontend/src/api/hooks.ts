@@ -44,7 +44,11 @@ export const useDraftPreview = (id: number, text: string) =>
     queryFn: () => api.get<{ html: string }>(`/drafts/${id}/preview`),
   });
 
-export const usePosts = () => useQuery({ queryKey: ["posts"], queryFn: () => api.get<Post[]>("/posts?limit=100") });
+export const usePosts = (includeFixture: boolean) =>
+  useQuery({
+    queryKey: ["posts", includeFixture],
+    queryFn: () => api.get<Post[]>(`/posts?limit=100&include_fixture=${includeFixture}`),
+  });
 
 export const useJobs = () =>
   useQuery({ queryKey: ["jobs"], queryFn: () => api.get<Job[]>("/jobs"), refetchInterval: 10_000 });

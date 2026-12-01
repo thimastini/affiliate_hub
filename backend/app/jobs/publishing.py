@@ -1,13 +1,14 @@
-from datetime import datetime
+from datetime import datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.connectors.base import Connector
 from app.jobs.ingest import latest_offer
 from app.models import Draft, Post, Product, Program
 from app.publishers.base import Publisher
-from app.services.drafts import expire_stale_drafts, render_message
+from app.services.drafts import expire_stale_drafts, posting_window, render_message
+from app.timeutil import as_utc, to_sp
 
 
 def publish_due(
@@ -19,9 +20,17 @@ def publish_due(
     the owner can approve it again from the dashboard.
     """
     expire_stale_drafts(session, now)
+    window = posting_window(session)
+    local = to_sp(now).time()
+    if not time(window["start_hour"]) <= local <= time(window["end_hour"]):
+        return 0  # overdue drafts wait for the window instead of going out at night
+    spacing = timedelta(minutes=window["interval_minutes"])
     program_id = session.scalar(select(Program.id).where(Program.name == connector.program))
     published = 0
     for channel, publisher in publishers.items():
+        last = session.scalar(select(func.max(Post.published_at)).where(Post.channel == channel))
+        if last is not None and now - as_utc(last) < spacing:
+            continue  # after downtime, keep the slot spacing instead of draining the backlog
         draft = session.scalar(
             select(Draft)
             .join(Product, Product.id == Draft.product_id)

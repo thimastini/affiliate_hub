@@ -1,23 +1,12 @@
 import { useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useOverview } from "../api/hooks";
-import { formatBRL, formatDay } from "../lib/format";
+import { fillDays, formatBRL, formatDay } from "../lib/format";
 import { Empty, ErrorNote, Loading, PageHeader, PriceTag, td, th } from "../ui";
 
 const ranges = [7, 30, 90];
 const channelNames: Record<string, string> = { telegram: "Telegram" };
 const programNames: Record<string, string> = { shopee: "Shopee", fixture: "Dados de exemplo" };
-
-/** Days without sales are zero, not missing: otherwise the chart draws lines across them. */
-function fillDays(start: string, end: string, byDay: { day: string; commission: number }[]) {
-  const known = new Map(byDay.map((d) => [d.day, Number(d.commission)]));
-  const out = [];
-  for (let t = Date.parse(`${start}T00:00:00Z`); t <= Date.parse(`${end}T00:00:00Z`); t += 86_400_000) {
-    const day = new Date(t).toISOString().slice(0, 10);
-    out.push({ day, commission: known.get(day) ?? 0 });
-  }
-  return out;
-}
 
 function RangePicker({ days, onChange }: { days: number; onChange: (d: number) => void }) {
   return (

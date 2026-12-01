@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { formatBRL, formatDateSP, splitBRL } from "./format";
+import { fillDays, formatBRL, formatDateSP, spLocalToISO, splitBRL } from "./format";
+
+describe("spLocalToISO", () => {
+  it("reads a datetime-local value as São Paulo time, whatever the browser timezone", () => {
+    expect(spLocalToISO("2026-12-01T10:00")).toBe("2026-12-01T13:00:00.000Z");
+  });
+});
+
+describe("fillDays", () => {
+  it("fills every São Paulo day in the range, zero where there were no sales", () => {
+    expect(fillDays("2026-11-29", "2026-12-01", [{ day: "2026-11-30", commission: 5 }])).toEqual([
+      { day: "2026-11-29", commission: 0 },
+      { day: "2026-11-30", commission: 5 },
+      { day: "2026-12-01", commission: 0 },
+    ]);
+  });
+});
 
 describe("formatBRL", () => {
   it("formats reais with thousands and comma decimals", () => {

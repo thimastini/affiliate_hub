@@ -75,10 +75,18 @@ def make_draft(session, status, approved_hours_ago):
     return d
 
 
-def test_expire_only_approved_older_than_48h(session):
+def test_expire_approved_when_price_older_than_48h(session):
+    from app.models import Offer
+
     ingest(session)
-    old = make_draft(session, "approved", 49)
-    fresh = make_draft(session, "approved", 47)
+    approved = make_draft(session, "approved", 1)
     pending = make_draft(session, "pending", 49)
+    for o in session.scalars(select(Offer)):
+        o.seen_at = SEEN - timedelta(hours=47)
+    session.commit()
+    assert expire_stale_drafts(session, SEEN) == 0
+    for o in session.scalars(select(Offer)):
+        o.seen_at = SEEN - timedelta(hours=49)
+    session.commit()
     assert expire_stale_drafts(session, SEEN) == 1
-    assert (old.status, fresh.status, pending.status) == ("expired", "approved", "pending")
+    assert (approved.status, pending.status) == ("expired", "pending")

@@ -33,6 +33,23 @@ export function formatPercent(rate: number | string | null | undefined): string 
   return `${(Number(rate) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 }
 
+/** Brazil dropped daylight saving in 2019, so São Paulo is a fixed UTC-03:00. */
+export function spLocalToISO(datetimeLocal: string): string {
+  return new Date(`${datetimeLocal}:00-03:00`).toISOString();
+}
+
+/** Days without sales are zero, not missing: otherwise the chart draws lines across them.
+ * start/end are São Paulo calendar days from the API; this is plain calendar arithmetic. */
+export function fillDays(start: string, end: string, byDay: { day: string; commission: number | string }[]) {
+  const known = new Map(byDay.map((d) => [d.day, Number(d.commission)]));
+  const out: { day: string; commission: number }[] = [];
+  for (let t = Date.parse(`${start}T00:00:00Z`); t <= Date.parse(`${end}T00:00:00Z`); t += 86_400_000) {
+    const day = new Date(t).toISOString().slice(0, 10);
+    out.push({ day, commission: known.get(day) ?? 0 });
+  }
+  return out;
+}
+
 export function formatDay(isoDay: string): string {
   const [, m, d] = isoDay.split("-");
   return `${d}/${m}`;

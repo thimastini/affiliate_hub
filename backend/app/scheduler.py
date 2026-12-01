@@ -1,10 +1,12 @@
 import logging
 import threading
+from datetime import datetime, timedelta
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
@@ -119,8 +121,86 @@ def _run_locked(name: str, session_factory: sessionmaker, settings: Settings) ->
         return run
 
 
+CRON_DAYS = ("sun", "mon", "tue", "wed", "thu", "fri", "sat")
+
+
+def _cron_weekdays(field: str) -> str:
+    """Standard cron numbers weekdays 0/7=Sunday; APScheduler uses 0=Monday. Translate to names."""
+    days: set[int] = set()
+    for part in field.split(","):
+        rng, _, step = part.partition("/")
+        if rng == "*":
+            lo, hi = 0, 6
+        elif "-" in rng and all(x.isdigit() for x in rng.split("-")):
+            a, b = rng.split("-")
+            lo, hi = int(a), int(b)
+        elif rng.isdigit():
+            lo = hi = int(rng)
+        else:
+            return field  # names (mon-fri) mean the same thing in both
+        if not (0 <= lo <= hi <= 7):
+            raise ValueError(f"invalid weekday field {field!r}")
+        days.update(d % 7 for d in range(lo, hi + 1, int(step) if step else 1))
+    if days == set(range(7)):
+        return "*"
+    return ",".join(CRON_DAYS[d] for d in sorted(days))
+
+
+def parse_cron(expr: str) -> CronTrigger:
+    fields = expr.split()
+    if len(fields) != 5:
+        raise ValueError(f"cron needs 5 fields (minute hour day month weekday), got {expr!r}")
+    minute, hour, day, month, weekday = fields
+    return CronTrigger(
+        minute=minute, hour=hour, day=day, month=month, day_of_week=_cron_weekdays(weekday), timezone=TZ
+    )
+
+
 def _trigger(cron: str) -> CronTrigger:
-    return CronTrigger.from_crontab(cron, timezone=TZ)
+    return parse_cron(cron)
+
+
+def missed_jobs(session: Session, now: datetime) -> list[str]:
+    """Daily-style jobs whose last tick (within 24h) passed without a successful run."""
+    crons = saved_schedules(session)
+    missed = []
+    for name in JOBS:
+        trigger = _trigger(crons[name])
+        first = trigger.get_next_fire_time(None, now - timedelta(hours=24))
+        if first is None:
+            continue
+        second = trigger.get_next_fire_time(first, first + timedelta(seconds=1))
+        if second is not None and second - first < timedelta(hours=1):
+            continue  # frequent jobs simply run on their next tick
+        last_tick, tick = None, first
+        while tick is not None and tick <= now:
+            last_tick = tick
+            tick = trigger.get_next_fire_time(tick, tick + timedelta(seconds=1))
+        if last_tick is None:
+            continue
+        ran = session.scalar(
+            select(JobRun.id).where(
+                JobRun.job_name == name, JobRun.status == "success", JobRun.started_at >= last_tick
+            )
+        )
+        if ran is None:
+            missed.append(name)
+    return missed
+
+
+def mark_interrupted_runs(session: Session) -> int:
+    result = session.execute(
+        update(JobRun)
+        .where(JobRun.status == "running")
+        .values(status="failed", message="interrupted by a restart", finished_at=now_utc())
+    )
+    session.commit()
+    return result.rowcount
+
+
+def run_missed(names: list[str], session_factory: sessionmaker, settings: Settings) -> None:
+    for name in names:  # JOBS order: ingest runs before drafting
+        run_job(name, session_factory, settings)
 
 
 def saved_schedules(session: Session) -> dict[str, str]:

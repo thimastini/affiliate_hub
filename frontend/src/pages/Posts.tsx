@@ -1,15 +1,22 @@
+import { useState } from "react";
 import { usePosts } from "../api/hooks";
 import { formatBRL, formatDateSP } from "../lib/format";
 import { Empty, ErrorNote, Loading, PageHeader, td, th } from "../ui";
 
 export default function Posts() {
-  const { data, isLoading, error } = usePosts();
+  const [fixture, setFixture] = useState(false);
+  const { data, isLoading, error } = usePosts(fixture);
   return (
     <>
       <PageHeader
         title="Publicados"
         intro="Cada post tem um código de rastreio próprio, então a comissão de cada venda volta para o post que a gerou."
-      />
+      >
+        <label className="flex items-center gap-2 text-sm text-muted">
+          <input type="checkbox" checked={fixture} onChange={(e) => setFixture(e.target.checked)} className="accent-ink" />
+          Incluir comissões de exemplo
+        </label>
+      </PageHeader>
       <ErrorNote error={error} />
       {isLoading || !data ? (
         <Loading />

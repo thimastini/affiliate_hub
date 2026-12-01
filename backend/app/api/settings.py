@@ -1,4 +1,3 @@
-from apscheduler.triggers.cron import CronTrigger
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
@@ -7,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import Niche, Setting
-from app.scheduler import JOBS, TZ, reschedule, saved_schedules
+from app.scheduler import JOBS, parse_cron, reschedule, saved_schedules
 from app.services.drafts import posting_window
 
 router = APIRouter()
@@ -70,7 +69,7 @@ def put_schedules(body: dict[str, str], request: Request, session: Session = Dep
         if name not in JOBS:
             raise HTTPException(422, f"unknown job {name!r}")
         try:
-            CronTrigger.from_crontab(cron, timezone=TZ)
+            parse_cron(cron)
         except ValueError as exc:
             raise HTTPException(422, f"invalid cron for {name}: {exc}") from exc
     current = saved_schedules(session)

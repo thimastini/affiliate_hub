@@ -123,8 +123,10 @@ def test_publish_failure_marks_only_that_draft_failed(session, drafts):
 
 def test_publish_expires_stale_drafts_first(session, drafts):
     approve_all_due(session, drafts)
-    for d in session.scalars(select(Draft)):
-        d.created_at = NOW - timedelta(hours=49)
+    from app.models import Offer
+
+    for o in session.scalars(select(Offer)):
+        o.seen_at = NOW - timedelta(hours=49)
     session.commit()
     assert publish_due(session, FixtureConnector(), {"telegram": RecordingPublisher()}, NOW) == 0
     assert {d.status for d in session.scalars(select(Draft))} == {"expired"}

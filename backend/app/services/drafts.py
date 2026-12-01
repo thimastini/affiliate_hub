@@ -12,7 +12,8 @@ DISCLOSURE = (
     "📢 Publi · link de afiliado: posso ganhar comissão se você comprar. "
     "O preço é o mesmo pra você."
 )
-DRAFT_MAX_AGE = timedelta(hours=48)
+PRICE_MAX_AGE = timedelta(hours=48)  # an approved draft never goes out with an older price
+PENDING_MAX_AGE = timedelta(days=7)
 
 
 def format_brl(value: Decimal) -> str:
@@ -76,10 +77,18 @@ def approve_draft(
 
 
 def expire_stale_drafts(session: Session, now: datetime) -> int:
+    from app.jobs.ingest import latest_offer  # local import: ingest imports nothing from here
+
+    expired = 0
+    for d in session.scalars(select(Draft).where(Draft.status == "approved")).all():
+        offer = latest_offer(session, d.product_id)
+        if offer is None or offer.seen_at < now - PRICE_MAX_AGE:
+            d.status = "expired"
+            expired += 1
     result = session.execute(
         update(Draft)
-        .where(Draft.status == "approved", Draft.created_at < now - DRAFT_MAX_AGE)
+        .where(Draft.status == "pending", Draft.created_at < now - PENDING_MAX_AGE)
         .values(status="expired")
     )
     session.commit()
-    return result.rowcount
+    return expired + result.rowcount

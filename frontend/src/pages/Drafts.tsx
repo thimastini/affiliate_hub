@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Draft, DraftStatus } from "../api/client";
 import { useApproveDraft, useDraftPreview, useDrafts, useRejectDraft, useSaveDraftText } from "../api/hooks";
-import { formatDateSP } from "../lib/format";
+import { formatDateSP, spLocalToISO } from "../lib/format";
 import { Button, Empty, ErrorNote, Loading, PageHeader, PriceTag } from "../ui";
 
 const tabs: { status: DraftStatus; label: string }[] = [
@@ -24,7 +24,7 @@ const emptyText: Record<DraftStatus, { title: string; body: string }> = {
   },
   expired: {
     title: "Nenhum rascunho expirado",
-    body: "Rascunhos aprovados expiram após 48 horas para não publicar preço desatualizado.",
+    body: "Aprovados expiram quando o preço fica mais de 48 horas sem atualização. Os não revisados expiram após 7 dias.",
   },
 };
 
@@ -87,7 +87,7 @@ function DraftRow({ draft }: { draft: Draft }) {
                 </Button>
               )}
               <label className="text-sm">
-                <span className="mb-1 block font-semibold">Horário (opcional)</span>
+                <span className="mb-1 block font-semibold">Horário de Brasília (opcional)</span>
                 <input
                   type="datetime-local"
                   value={when}
@@ -100,7 +100,7 @@ function DraftRow({ draft }: { draft: Draft }) {
                 disabled={dirty || approve.isPending}
                 title={dirty ? "Salve o texto antes de aprovar" : undefined}
                 onClick={() =>
-                  approve.mutate({ id: draft.id, scheduledFor: when ? new Date(when).toISOString() : undefined })
+                  approve.mutate({ id: draft.id, scheduledFor: when ? spLocalToISO(when) : undefined })
                 }
               >
                 {draft.status === "approved" ? "Reagendar" : draft.status === "failed" ? "Aprovar de novo" : "Aprovar"}

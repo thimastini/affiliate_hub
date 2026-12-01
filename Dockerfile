@@ -18,7 +18,9 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/ ./
 COPY --from=web /frontend/dist /app/static
-RUN mkdir -p /data
+# Unprivileged user; /data is created here so a fresh named volume inherits its owner.
+RUN useradd --system --uid 10001 --home-dir /app hub && mkdir -p /data && chown hub:hub /data
+USER hub
 VOLUME ["/data"]
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
