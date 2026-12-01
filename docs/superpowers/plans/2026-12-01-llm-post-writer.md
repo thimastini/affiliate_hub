@@ -14,9 +14,10 @@
 
 - Repo rules: work on `main`, **commit and push after every task**, never commit secrets. Every command runs in Docker (`docker compose -f docker-compose.dev.yml run --rm --no-deps backend|frontend …`).
 - **Disclosure** (replaces the long sentence everywhere, Telegram publishing included), from `compose.DISCLOSURES`:
-  - Telegram/WhatsApp first line and Pinterest description start: `#publi · link de afiliado`
-  - Instagram/Facebook/TikTok/Kwai/Shopee Video captions and Shorts description start: `#publi`
-  - video on-screen hook prefix: `publi · `
+  - every platform text's first line is `#publi | link de afiliado {Loja}` (Telegram/WhatsApp messages and Pinterest description included)
+  - Instagram/Facebook/TikTok/Kwai/Shopee Video captions and Shorts description: the same first line
+  - video on-screen text: a `#publi` line above the hook
+  - `{Loja}` comes from the product's program: shopee/fixture → Shopee, mercado_livre → Mercado Livre, amazon → Amazon
   - the UI shows each platform's own label to switch on (Parceria paga, Divulgação de conteúdo, Inclui promoção paga)
   - validation rejects model output containing `#publi`
 - **Price, link, coupons and percentages are never model-written.** Validation rejects model output containing `R$`, `%`, `http`, `www.`, `frete grátis`, `cupom`, or a banned phrase.

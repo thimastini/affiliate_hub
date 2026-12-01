@@ -141,15 +141,15 @@ Research basis:
 - CONAR's 2026 guide accepts the platform's own paid-partnership label, or `#publi` / `#publicidade`, on the first screen (visible without "mais").
 - A disclosure hidden in the bio or among hashtags doesn't count.
 
-The long sentence is replaced by a short, code-injected prefix per platform, plus a reminder in the UI to switch on the platform's own label where one exists:
+Real disclosing affiliates write `#PUBLI | Link de afiliado Shopee` as the first line (Instagram, Dec 2026 sample). The long sentence is replaced by this short, code-injected prefix per platform, plus a reminder in the UI to switch on the platform's own label where one exists:
 
 | Platform | Code-injected text | Platform tool to switch on (UI reminder) |
 |---|---|---|
-| Telegram, WhatsApp | First line: `#publi · link de afiliado` | none |
-| Pinterest | Description starts with `#publi · link de afiliado` | none found |
-| Instagram, Facebook | Caption's first line starts with `#publi` | "Parceria paga" label |
-| TikTok, Kwai, Shopee Video | Caption starts with `#publi`; on-screen hook prefixed `publi ·` | TikTok "Divulgação de conteúdo" (promotional) |
-| YouTube Shorts | Description starts with `#publi` | "Inclui promoção paga" |
+| Telegram, WhatsApp | First line: `#publi | link de afiliado {Loja}` | none |
+| Pinterest | Description starts with `#publi | link de afiliado {Loja}` | none found |
+| Instagram, Facebook | Caption's first line: `#publi | link de afiliado {Loja}` | "Parceria paga" label |
+| TikTok, Kwai, Shopee Video | Caption's first line: `#publi | link de afiliado {Loja}`; on-screen text has a `#publi` line above the hook | TikTok "Divulgação de conteúdo" (promotional) |
+| YouTube Shorts | Description's first line: `#publi | link de afiliado {Loja}` | "Inclui promoção paga" |
 
 Constants live in one module (`compose.DISCLOSURES`) so wording changes in one place. The model never writes the disclosure, and validation rejects model output containing `#publi`, so it can't appear twice.
 
