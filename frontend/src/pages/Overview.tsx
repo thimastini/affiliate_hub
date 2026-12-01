@@ -3,10 +3,10 @@ import { type ReactNode, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useOverview } from "../api/hooks";
 import { Segmented, SwitchRow } from "../components/ui/controls";
+import { channelNames } from "../lib/channels";
 import { fillDays, formatBRL, formatDay } from "../lib/format";
 import { Empty, ErrorNote, Loading, PageHeader, Panel, PriceTag, Skeleton } from "../ui";
 
-const channelNames: Record<string, string> = { telegram: "Telegram" };
 const programNames: Record<string, string> = { shopee: "Shopee", fixture: "Dados de exemplo" };
 
 function Stat({ icon, label, value }: { icon: ReactNode; label: string; value: ReactNode }) {

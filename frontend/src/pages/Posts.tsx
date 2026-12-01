@@ -1,7 +1,8 @@
-import { FlaskConical, Send } from "lucide-react";
+import { Copy, FlaskConical, Send } from "lucide-react";
 import { useState } from "react";
 import { usePosts } from "../api/hooks";
 import { SwitchRow } from "../components/ui/controls";
+import { channelNames } from "../lib/channels";
 import { formatBRL, formatDateSP } from "../lib/format";
 import { cn } from "../lib/utils";
 import { Empty, ErrorNote, Loading, PageHeader, Panel, tableHead, td, th } from "../ui";
@@ -30,7 +31,7 @@ export default function Posts() {
             <table className="nums w-full text-sm">
               <thead className={tableHead}>
                 <tr>
-                  <th className={th}>Publicado em</th>
+                  <th className={th}>Publicado ou copiado em</th>
                   <th className={th}>Produto</th>
                   <th className={th}>Canal</th>
                   <th className={th}>Rastreio</th>
@@ -52,7 +53,12 @@ export default function Posts() {
                     </td>
                     <td className={td}>
                       <span className="flex flex-wrap items-center gap-2">
-                        {p.channel === "telegram" ? "Telegram" : p.channel}
+                        {channelNames[p.channel] ?? p.channel}
+                        {p.external_post_id === "manual" && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-xs font-semibold text-muted">
+                            <Copy className="size-3" /> copiado
+                          </span>
+                        )}
                         {p.external_post_id?.startsWith("dry-run") && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-warn/15 px-2 py-0.5 text-xs font-semibold text-warn">
                             <FlaskConical className="size-3" /> teste

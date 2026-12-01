@@ -112,21 +112,51 @@ export function Loading({ rows = 3 }: { rows?: number }) {
   );
 }
 
-export function CopyButton({ text, label = "Copiar" }: { text: string; label?: string }) {
-  const [copied, setCopied] = useState(false);
+/** Starts the clipboard write inside the click, so browsers that need a fresh click (Safari) still allow it
+ * while the text is being fetched. */
+async function writeClipboard(get: () => Promise<{ text: string; note?: string }>) {
+  const pending = get();
+  if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
+    const blob = pending.then((o) => new Blob([o.text], { type: "text/plain" }));
+    await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+    return pending;
+  }
+  const out = await pending;
+  await navigator.clipboard.writeText(out.text);
+  return out;
+}
+
+/** Copies `text`, or what `resolve` returns (e.g. the text with its real link swapped in). */
+export function CopyButton({
+  text,
+  resolve,
+  label = "Copiar",
+}: {
+  text: string;
+  resolve?: () => Promise<{ text: string; note?: string }>;
+  label?: string;
+}) {
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
   return (
     <Button
       size="sm"
       variant="ghost"
+      disabled={state === "busy"}
       onClick={async () => {
-        await navigator.clipboard.writeText(text);
-        setCopied(true);
-        toast.success("Copiado");
-        setTimeout(() => setCopied(false), 1500);
+        setState("busy");
+        try {
+          const out = await writeClipboard(resolve ?? (async () => ({ text })));
+          toast.success("Copiado", out.note ? { description: out.note } : undefined);
+          setState("done");
+          setTimeout(() => setState("idle"), 1500);
+        } catch (e) {
+          toast.error(`Não copiou: ${e instanceof Error ? e.message : String(e)}`);
+          setState("idle");
+        }
       }}
     >
-      {copied ? <Check /> : <Copy />}
-      {copied ? "Copiado" : label}
+      {state === "done" ? <Check /> : <Copy />}
+      {state === "done" ? "Copiado" : state === "busy" ? "Gerando link…" : label}
     </Button>
   );
 }

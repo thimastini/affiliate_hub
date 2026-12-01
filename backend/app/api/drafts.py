@@ -8,6 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
+from app.connectors.base import Connector
+from app.connectors.registry import get_connector
 from app.db import get_session
 from app.jobs.ingest import latest_offer
 from app.llm.brief import SECTION_SCHEMAS
@@ -17,6 +19,7 @@ from app.models import Draft, Product
 from app.services import compose
 from app.services.copywriter import REGENERATE_DEADLINE, CopyUnavailable, write_copy
 from app.services.drafts import approve_draft
+from app.services.links import CHANNEL_CODES, LinkUnavailable, manual_link
 from app.timeutil import now_utc
 
 router = APIRouter()
@@ -26,6 +29,10 @@ PREVIEW_LINK = "https://s.shopee.com.br/…"
 
 def get_llm_client(settings: Settings = Depends(get_settings)) -> OpenRouterClient | None:
     return OpenRouterClient(settings.openrouter_api_key) if settings.openrouter_api_key else None
+
+
+def get_link_connector(settings: Settings = Depends(get_settings)) -> Connector:
+    return get_connector(settings)
 
 
 def draft_dict(session: Session, d: Draft) -> dict:
@@ -186,6 +193,26 @@ def reject(draft_id: int, session: Session = Depends(get_session)):
     return draft_dict(session, d)
 
 
+class LinkRequest(BaseModel):
+    channel: Literal[tuple(CHANNEL_CODES)]  # type: ignore[valid-type]
+
+
+@router.post("/drafts/{draft_id}/links")
+def copy_link(draft_id: int, body: LinkRequest, session: Session = Depends(get_session),
+              connector: Connector = Depends(get_link_connector)):
+    """The link to paste when the owner copies a platform's text (see services/links.py)."""
+    d = get_draft(session, draft_id)
+    if d.status in ("rejected", "expired"):
+        raise HTTPException(409, f"draft is {d.status}")
+    try:
+        link, sub_id = manual_link(session, d, body.channel, connector, now_utc())
+    except LinkUnavailable as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except Exception as exc:  # the program's API failed: say so instead of a bare 500
+        raise HTTPException(502, f"Não foi possível gerar o link: {exc}") from exc
+    return {"link": link, "sub_id": sub_id}
+
+
 @router.get("/drafts/{draft_id}/preview")
 def preview(draft_id: int, session: Session = Depends(get_session)):
     d = get_draft(session, draft_id)
@@ -201,6 +228,9 @@ def texts(draft_id: int, session: Session = Depends(get_session)):
     offer = latest_offer(session, p.id)
     return {
         "telegram_html": compose.telegram_html(d, p, offer, d.link_override or PREVIEW_LINK),
+        "telegram_text": compose.telegram_text(d, p, offer, d.link_override or compose.LINK_PLACEHOLDER),
+        "link": d.link_override or compose.LINK_PLACEHOLDER,
+        "link_placeholder": compose.LINK_PLACEHOLDER,
         **compose.platform_texts(d, p, offer),
         "labels": compose.PLATFORM_LABELS,
     }

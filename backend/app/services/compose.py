@@ -9,7 +9,7 @@ at the end of the first sentence.
 import re
 from datetime import datetime
 from decimal import Decimal
-from html import escape
+from html import escape, unescape
 
 from app.models import Draft, Offer, Product
 from app.services.copywriter import template_content
@@ -17,10 +17,11 @@ from app.services.drafts import format_brl
 
 PUBLI = "#publi"
 PREVIEW_CHARS = 110  # Instagram shows ~125 chars before "mais"; leave room for " #publi"
-WHATSAPP_LINK = "🛒 [cole o link]"
+# Stands in for the tracked link in texts the owner copies; copying swaps in the real link (api/drafts copy_link).
+LINK_PLACEHOLDER = "[cole o link]"
 # How the reader reaches the product on each platform (docs/09-platform-voice.md). Code-owned, so the
-# model never promises a link that isn't there.
-CTA = {"instagram": "🛍️ Link na bio", "facebook": WHATSAPP_LINK, "video": "🛍️ Link no perfil"}
+# model never promises a link that isn't there. WhatsApp and Facebook posts carry the link itself.
+CTA = {"instagram": "🛍️ Link na bio", "video": "🛍️ Link no perfil"}
 # Reminders of each platform's own disclosure label, shown in the dashboard next to the copy.
 PLATFORM_LABELS = {
     "instagram": 'Ative "Parceria paga" ao publicar.',
@@ -89,6 +90,11 @@ def telegram_html(draft: Draft, product: Product, offer: Offer | None, link: str
     ])
 
 
+def telegram_text(draft: Draft, product: Product, offer: Offer | None, link: str) -> str:
+    """The Telegram message as plain text, for posting it by hand."""
+    return unescape(re.sub(r"</?b>", "", telegram_html(draft, product, offer, link)))
+
+
 def _plain_whatsapp(text: str) -> str:
     return re.sub(r"[*_~`]", "", text)
 
@@ -97,13 +103,14 @@ def platform_texts(draft: Draft, product: Product, offer: Offer | None) -> dict[
     c = content_of(draft, product)
     headline, hook = _headline_hook(draft, c)
     caption, tags = with_publi(c["social"]["caption"]), _tags(c["social"]["hashtags"])
+    link_line = f"🛒 {draft.link_override or LINK_PLACEHOLDER}"
     return {
         "whatsapp": "\n".join([*map(_plain_whatsapp, _kicker(c)), f"*{_plain_whatsapp(headline)}*",
-                               _plain_whatsapp(hook), "", _price_line(draft, product, offer), WHATSAPP_LINK, "", PUBLI]),
+                               _plain_whatsapp(hook), "", _price_line(draft, product, offer), link_line, "", PUBLI]),
         "pinterest_title": c["pinterest"]["title"],
         "pinterest_description": f"{with_publi(c['pinterest']['description'])}\n\n{_tags(c['pinterest']['hashtags'])}",
         "instagram": f"{caption}\n\n{CTA['instagram']}\n\n{tags}",
-        "facebook": f"{caption}\n\n{CTA['facebook']}\n\n{tags}",
+        "facebook": f"{caption}\n\n{link_line}\n\n{tags}",
         # No #publi on screen: the guide accepts it in the description right below the video (p. 25).
         "video_hook": c["video"]["on_screen_hook"],
         "video_caption": f"{with_publi(c['video']['caption'])}\n\n{CTA['video']}\n\n{_tags(c['video']['hashtags'])}",

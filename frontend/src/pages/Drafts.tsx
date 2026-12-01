@@ -20,7 +20,9 @@ import { z } from "zod";
 import type { Draft, DraftStatus, DraftTexts } from "../api/client";
 import {
   type DraftPatch,
+  type LinkChannel,
   useApproveDraft,
+  useCopyLink,
   useDraftPreview,
   useDraftTexts,
   useDrafts,
@@ -72,6 +74,7 @@ const emptyText: Record<DraftStatus, { title: string; body: string }> = {
 };
 
 const poolNames = { free: "grátis", paid: "pago", template: "texto padrão" } as const;
+const LINK_PLACEHOLDER = "[cole o link]"; // compose.LINK_PLACEHOLDER on the server
 
 const required = (max: number) =>
   z.string().trim().min(1, "Não pode ficar vazio.").max(max, `No máximo ${max} caracteres.`);
@@ -204,11 +207,16 @@ function TagsField({ draft, section, initial, max }: { draft: Draft; section: st
 }
 
 /** The Telegram message exactly as it will go out (HTML is built and escaped by the server). */
-function TelegramPreview({ draft }: { draft: Draft }) {
+function TelegramPreview({ draft, plain }: { draft: Draft; plain?: string }) {
   const version = [draft.headline, draft.text, draft.price_override, draft.link_override, draft.content.message.kicker].join("|");
   const { data } = useDraftPreview(draft.id, version);
+  const resolver = useLinkedCopy(draft, "telegram");
   return (
     <div className="max-w-md">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-muted">Telegram</p>
+        {plain && <CopyButton text={plain} resolve={resolver(plain)} />}
+      </div>
       <div
         className="whitespace-pre-wrap break-words rounded-2xl rounded-bl-sm bg-bubble px-3.5 py-3 text-[0.93rem] leading-snug [&_b]:font-bold"
         dangerouslySetInnerHTML={{ __html: data?.html ?? "" }}
@@ -217,13 +225,30 @@ function TelegramPreview({ draft }: { draft: Draft }) {
   );
 }
 
+/** Copy that swaps "[cole o link]" for the real link: the draft's own, or this platform's tracked one. */
+function useLinkedCopy(draft: Draft, channel?: LinkChannel) {
+  const copyLink = useCopyLink();
+  return (text: string) =>
+    channel && text.includes(LINK_PLACEHOLDER)
+      ? async () => {
+          const { link, sub_id } = await copyLink.mutateAsync({ id: draft.id, channel });
+          return {
+            text: text.replaceAll(LINK_PLACEHOLDER, link),
+            note: sub_id ? `Com o link rastreado ${sub_id}: as vendas dele aparecem em Resultados.` : "Com o seu link.",
+          };
+        }
+      : undefined;
+}
+
 /** One finished text for a platform: what you paste, with a copy button. */
-function Final({ name, text, reminder }: { name: string; text?: string; reminder?: string }) {
+function Final(props: { draft: Draft; channel?: LinkChannel; name: string; text?: string; reminder?: string }) {
+  const resolver = useLinkedCopy(props.draft, props.channel);
+  const { name, text, reminder } = props;
   return (
     <div className="rounded-lg bg-bg ring-1 ring-line">
       <div className="flex items-center justify-between gap-3 border-b border-line py-1 pl-3 pr-1">
         <h4 className="text-sm font-semibold">{name}</h4>
-        {text && <CopyButton text={text} />}
+        {text && <CopyButton text={text} resolve={resolver(text)} />}
       </div>
       <p className="whitespace-pre-wrap break-words px-3 py-2.5 text-sm leading-relaxed">{text ?? "…"}</p>
       {reminder && <p className="border-t border-line px-3 py-2 text-xs text-muted">{reminder}</p>}
@@ -339,11 +364,8 @@ function CopyPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
         )}
         <PreviewHeading>Como fica</PreviewHeading>
         <div className="grid gap-4 lg:grid-cols-2">
-          <div>
-            <p className="mb-2 text-sm font-semibold text-muted">Telegram</p>
-            <TelegramPreview draft={draft} />
-          </div>
-          <Final name="WhatsApp" text={t.whatsapp} />
+          <TelegramPreview draft={draft} plain={t.telegram_text} />
+          <Final draft={draft} channel="whatsapp" name="WhatsApp" text={t.whatsapp} />
         </div>
       </TabsContent>
 
@@ -357,8 +379,9 @@ function CopyPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
         )}
         <PreviewHeading>Como fica</PreviewHeading>
         <div className="grid gap-4">
-          <Final name="Título" text={t.pinterest_title} />
-          <Final name="Descrição" text={t.pinterest_description} />
+          <Final draft={draft} name="Título" text={t.pinterest_title} />
+          <Final draft={draft} name="Descrição" text={t.pinterest_description} />
+          <Final draft={draft} channel="pinterest" name="Link do pin" text={t.link} />
         </div>
       </TabsContent>
 
@@ -381,8 +404,9 @@ function CopyPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
         )}
         <PreviewHeading>Como fica</PreviewHeading>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Final name="Instagram" text={t.instagram} reminder={t.labels?.instagram} />
-          <Final name="Facebook" text={t.facebook} reminder={t.labels?.facebook} />
+          <Final draft={draft} name="Instagram" text={t.instagram} reminder={t.labels?.instagram} />
+          <Final draft={draft} channel="facebook" name="Facebook" text={t.facebook} reminder={t.labels?.facebook} />
+          <Final draft={draft} channel="instagram" name="Link do Instagram (bio ou story)" text={t.link} />
         </div>
       </TabsContent>
 
@@ -397,9 +421,10 @@ function CopyPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
         )}
         <PreviewHeading>Como fica</PreviewHeading>
         <div className="grid gap-4">
-          <Final name="Texto na tela" text={t.video_hook} />
-          <Final name="Legenda (TikTok, Reels, Shorts, Kwai)" text={t.video_caption} reminder={t.labels?.video} />
-          <Final name="Título do Shorts" text={t.shorts_title} />
+          <Final draft={draft} name="Texto na tela" text={t.video_hook} />
+          <Final draft={draft} name="Legenda (TikTok, Reels, Shorts, Kwai)" text={t.video_caption} reminder={t.labels?.video} />
+          <Final draft={draft} name="Título do Shorts" text={t.shorts_title} />
+          <Final draft={draft} channel="video" name="Link do vídeo (perfil ou comentário fixado)" text={t.link} />
         </div>
       </TabsContent>
     </Tabs>
@@ -463,8 +488,8 @@ function MediaPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
             }}
             hint={
               draft.link_override
-                ? "Link seu: as vendas deste post não aparecem em Resultados."
-                : "Vazio cria um link rastreado na hora de publicar."
+                ? "Este link vai em todas as plataformas. Ele não é rastreado: as vendas por ele não aparecem em Resultados."
+                : "Vazio: cada plataforma ganha seu próprio link de afiliado rastreado quando o post sai (o bot publica ou você copia o texto), e as vendas aparecem em Resultados."
             }
           />
         </div>

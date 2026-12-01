@@ -156,6 +156,9 @@ export interface SettingsData {
 
 export interface DraftTexts {
   telegram_html: string;
+  telegram_text: string;
+  link: string;
+  link_placeholder: string;
   whatsapp: string;
   pinterest_title: string;
   pinterest_description: string;

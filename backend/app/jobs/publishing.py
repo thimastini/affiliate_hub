@@ -9,6 +9,7 @@ from app.models import Draft, Post, Product, Program
 from app.publishers.base import Publisher
 from app.services import compose
 from app.services.drafts import expire_stale_drafts, posting_window
+from app.services.links import MANUAL
 from app.timeutil import as_utc, to_sp
 
 
@@ -29,7 +30,12 @@ def publish_due(
     program_id = session.scalar(select(Program.id).where(Program.name == connector.program))
     published = 0
     for channel, publisher in publishers.items():
-        last = session.scalar(select(func.max(Post.published_at)).where(Post.channel == channel))
+        last = session.scalar(
+            select(func.max(Post.published_at)).where(
+                Post.channel == channel,
+                func.coalesce(Post.external_post_id, "") != MANUAL,  # posts copied by hand don't use the bot's slots
+            )
+        )
         if last is not None and now - as_utc(last) < spacing:
             continue  # after downtime, keep the slot spacing instead of draining the backlog
         draft = session.scalar(

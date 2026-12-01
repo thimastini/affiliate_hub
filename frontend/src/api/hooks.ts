@@ -102,6 +102,16 @@ export const useRegenerate = () =>
     [["drafts"], ["preview"], ["texts"], ["llmStatus"]], // a 429 may have just put free models on cooldown
   );
 
+export type LinkChannel = "telegram" | "whatsapp" | "pinterest" | "instagram" | "facebook" | "video";
+
+/** The link to paste on a platform: the draft's own link, or a tracked one made on the first copy. */
+export const useCopyLink = () =>
+  useInvalidating(
+    (v: { id: number; channel: LinkChannel }) =>
+      api.post<{ link: string; sub_id: string | null }>(`/drafts/${v.id}/links`, { channel: v.channel }),
+    [["posts"]],
+  );
+
 export const useDraftTexts = (id: number, enabled: boolean) =>
   useQuery({ queryKey: ["texts", id], queryFn: () => api.get<DraftTexts>(`/drafts/${id}/texts`), enabled });
 
