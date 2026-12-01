@@ -49,11 +49,16 @@ The **CDC (Lei 8.078/1990)** backs this up:
 - **Art. 37:** prohibits **misleading or abusive** advertising.
 - Consumer group **Idec** has argued that hidden affiliate links violate the CDC, and platforms have **de-accredited affiliates** for undisclosed links.
 
-**Disclosure template** (first line of every caption, description and message):
+**Disclosure as the hub writes it** (checked against the official [CONAR 2026 guide](https://conar.wpenginepowered.com/wp-content/uploads/2026/05/260525_GUIA_INFLUENCIADORES_CONAR_v6.pdf)):
+- **`#publi` on its own is enough.** It's in the guide's table of accepted terms (p. 22), alongside `#publicidade` and the platform's own label ("parceria paga", "contém promoção paga"). Nothing requires also writing "link de afiliado". English terms like `#ad` may not count (p. 23).
+- **It can go anywhere in the post, caption included,** as long as it's visible without tapping "mais conteúdo" (pp. 8, 24).
+  - **Telegram and WhatsApp** show the whole message, so `#publi` is the **last line**.
+  - **Instagram, Facebook, TikTok, Kwai, Shorts and Pinterest** cut captions after about two lines, so `#publi` goes at the **end of the caption's first sentence**.
+- **Video:** text or audio in the video at the start, **or** in the description right below it (pp. 24–25). The hub uses the description, so there's no `#publi` on screen.
+- **Switch on the platform's own label too** where one exists (Parceria paga, Divulgação de conteúdo, Inclui promoção paga). The guide prefers it (p. 8).
+- **No price date.** The price is shown as `✅ R$ 29,90`, and approved drafts whose price is more than 48 h old expire before publishing.
 
-> 📢 **Publi · link de afiliado**: posso ganhar comissão se você comprar. O preço é o mesmo pra você.
-
-For video, also put **"Publi"** on screen in the first seconds. Where a native Shopee tag already shows "elegível para comissão", still add your own line.
+Where a native Shopee tag already shows "elegível para comissão", still add your own line.
 
 ## 2. Truthful content (CDC + platform rules)
 

@@ -135,23 +135,14 @@ The owner wants posts that **feel natural, in the language Brazilian deal audien
   - Editing either field never touches the AI copy, and regenerating the copy never touches these fields.
   - Validation: price > 0, and the link must be `https://`.
 
-## Disclosure pattern (owner request: shorter, per platform)
+## Disclosure pattern (revised after owner review)
 
-Research basis:
-- CONAR's 2026 guide accepts the platform's own paid-partnership label, or `#publi` / `#publicidade`, on the first screen (visible without "mais").
-- A disclosure hidden in the bio or among hashtags doesn't count.
+The pattern below supersedes the earlier `#publi | link de afiliado {Loja}` first-line pattern and the "(preço visto em dd/mm)" stamp. It's based on the official CONAR 2026 guide: `#publi` alone is an accepted term (p. 22), and it may be placed anywhere visible without "mais conteúdo" (pp. 8, 24–25).
 
-Real disclosing affiliates write `#PUBLI | Link de afiliado Shopee` as the first line (Instagram, Dec 2026 sample). The long sentence is replaced by this short, code-injected prefix per platform, plus a reminder in the UI to switch on the platform's own label where one exists:
-
-| Platform | Code-injected text | Platform tool to switch on (UI reminder) |
-|---|---|---|
-| Telegram, WhatsApp | First line: `#publi | link de afiliado {Loja}` | none |
-| Pinterest | Description starts with `#publi | link de afiliado {Loja}` | none found |
-| Instagram, Facebook | Caption's first line: `#publi | link de afiliado {Loja}` | "Parceria paga" label |
-| TikTok, Kwai, Shopee Video | Caption's first line: `#publi | link de afiliado {Loja}`; on-screen text has a `#publi` line above the hook | TikTok "Divulgação de conteúdo" (promotional) |
-| YouTube Shorts | Description's first line: `#publi | link de afiliado {Loja}` | "Inclui promoção paga" |
-
-Constants live in one module (`compose.DISCLOSURES`) so wording changes in one place. The model never writes the disclosure, and validation rejects model output containing `#publi`, so it can't appear twice.
+- **Telegram, WhatsApp:** ➡️ **title** / hook / `✅ R$ 29,90` / 🛒 link / `#publi` as the last line.
+- **Instagram, Facebook, TikTok, Kwai, Shorts, Pinterest description:** `#publi` at the end of the first sentence of the caption.
+- **Video on-screen text:** the hook only.
+- The UI keeps the platform-label reminders.
 
 ## Left to the builder
 

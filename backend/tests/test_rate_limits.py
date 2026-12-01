@@ -104,7 +104,9 @@ def test_rate_limit_without_hint_uses_default_cooldown(session, two_drafts):
     set_pools(session)
     client = FakeClient({"f1:free": LLMError("rate_limit", "x"), "f2:free": VALID})
     write_copy(session, two_drafts[0], client, now=NOW)
-    assert copywriter.COOLDOWNS["f1:free"] == NOW + timedelta(seconds=copywriter.DEFAULT_COOLDOWN)
+    # The cooldown starts when the failure happens (a few ms after NOW in this test).
+    rest = copywriter.COOLDOWNS["f1:free"] - NOW
+    assert timedelta(seconds=copywriter.DEFAULT_COOLDOWN) <= rest < timedelta(seconds=copywriter.DEFAULT_COOLDOWN + 1)
 
 
 def test_status_reports_free_pool_availability(client, session):

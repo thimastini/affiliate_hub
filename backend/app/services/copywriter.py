@@ -1,6 +1,9 @@
 """Writes a draft's copy with the model pools: free (in order) -> paid (only if every free one failed) -> template."""
 
 import re
+import threading
+import time as _time
+from contextlib import nullcontext
 from datetime import datetime, time, timedelta
 from typing import Literal, Protocol
 
@@ -21,6 +24,11 @@ DEFAULT_COOLDOWN = 60  # seconds, when a 429 gives no hint
 MAX_COOLDOWN = 24 * 3600
 # How long a model rests after each kind of failure (seconds); rate limits use the response's hint.
 FAILURE_COOLDOWN = {"timeout": 60, "http": 60, "not_found": 3600}
+_clock = _time.monotonic  # patched in tests
+# Paid check-call-log runs under one lock so parallel runs (scheduler + "Gerar de novo") can't overshoot
+# the daily cap. Paid calls are rare, so serialising them costs nothing noticeable.
+_paid_lock = threading.Lock()
+REGENERATE_DEADLINE = 90  # seconds a "Gerar de novo" click may spend trying models
 
 
 class CopyUnavailable(Exception):
@@ -115,17 +123,31 @@ def _apply(draft: Draft, data: dict, model: str | None, pool: str, now: datetime
 def _paid_today(session: Session, now: datetime) -> int:
     start = datetime.combine(to_sp(now).date(), time(0), tzinfo=SP)
     return session.scalar(
-        select(func.count(LlmCall.id)).where(LlmCall.pool == "paid", LlmCall.created_at >= start)
+        select(func.count(LlmCall.id)).where(
+            LlmCall.pool == "paid",
+            LlmCall.created_at >= start,
+            # Billed attempts only: successes, and answers that came back but failed validation.
+            (LlmCall.ok.is_(True)) | (LlmCall.error.like("invalid:%")),
+        )
     ) or 0
 
 
 def write_copy(session: Session, draft: Draft, client: Client | None, mode: Mode = "auto",
-               now: datetime | None = None) -> str:
-    """Fill draft.content/headline/text. Returns the pool that wrote it: free | paid | template."""
+               now: datetime | None = None, deadline_s: float | None = None) -> str:
+    """Fill draft.content/headline/text. Returns the pool that wrote it: free | paid | template.
+
+    mode "free"/"paid" (the regenerate button) never falls back to the template over existing copy:
+    it raises CopyUnavailable instead. deadline_s bounds how long it keeps trying models.
+    """
     now = now or now_utc()
+    started = _clock()
     product = session.get(Product, draft.product_id)
     cfg = llm_config(session)
     reason = "no api key"
+
+    def at() -> datetime:  # "now" moved forward by the time already spent on slow models
+        return now + timedelta(seconds=_clock() - started)
+
     if client is not None:
         pools: list[tuple[str, list[str]]] = []
         if mode in ("auto", "free"):
@@ -134,40 +156,30 @@ def write_copy(session: Session, draft: Draft, client: Client | None, mode: Mode
             pools.append(("paid", cfg["paid"]))
         reason = "no models configured"
         messages = build_messages(facts_for(session, product))
+        out_of_time = False
         for pool, models in pools:
+            capped = False
             for model in models:
-                if pool == "paid" and _paid_today(session, now) >= cfg["paid_daily_cap"]:
-                    reason = "paid daily cap reached"
+                if deadline_s is not None and _clock() - started > deadline_s:
+                    reason, out_of_time = f"time limit reached ({deadline_s:.0f} s)", True
                     break
                 resting = COOLDOWNS.get(model)
-                if resting and resting > now:
+                if resting and resting > at():
                     reason = f"{model} cooling down until {to_sp(resting):%H:%M}"
                     continue
-                try:
-                    result = client.complete(model, messages)
-                except LLMError as exc:
-                    reason = str(exc)
-                    if exc.kind == "rate_limit":
-                        wait = min(exc.retry_after or DEFAULT_COOLDOWN, MAX_COOLDOWN)
-                    else:
-                        wait = FAILURE_COOLDOWN.get(exc.kind, 0)
-                    if wait:
-                        COOLDOWNS[model] = now + timedelta(seconds=wait)
-                    _log(session, draft, pool, model, False, reason)
+                with _paid_lock if pool == "paid" else nullcontext():
+                    if pool == "paid" and _paid_today(session, now) >= cfg["paid_daily_cap"]:
+                        reason, capped = "paid daily cap reached", True
+                        break
+                    outcome = _attempt(session, draft, client, pool, model, messages, at)
+                if isinstance(outcome, str):
+                    reason = outcome
                     continue
-                except Exception as exc:  # an unexpected client bug must never stop the draft job
-                    reason = f"unexpected: {type(exc).__name__}: {exc}"
-                    _log(session, draft, pool, model, False, reason)
-                    continue
-                _normalize(result.data)
-                problems = check(result.data)
-                if problems:
-                    reason = "invalid: " + "; ".join(problems[:3])
-                    _log(session, draft, pool, model, False, reason, result)
-                    continue
-                _apply(draft, result.data, result.model, pool, now)
-                _log(session, draft, pool, result.model, True, None, result)
+                _apply(draft, outcome.data, outcome.model, pool, now)
+                session.commit()
                 return pool
+            if out_of_time or capped:
+                break
         if mode == "auto" and not cfg["paid_enabled"] and reason != "paid daily cap reached":
             reason = f"{reason} (paid fallback disabled)"
     if mode != "auto" and draft.content is not None:
@@ -176,3 +188,31 @@ def write_copy(session: Session, draft: Draft, client: Client | None, mode: Mode
     _apply(draft, template_content(product), None, "template", now)
     _log(session, draft, "template", None, False, reason)
     return "template"
+
+
+def _attempt(session: Session, draft: Draft, client: Client, pool: str, model: str, messages: list[dict],
+             at) -> LLMResult | str:
+    """One model call, logged. Returns the result, or the failure reason."""
+    try:
+        result = client.complete(model, messages)
+    except LLMError as exc:
+        if exc.kind == "rate_limit":
+            wait = min(exc.retry_after or DEFAULT_COOLDOWN, MAX_COOLDOWN)
+        else:
+            wait = FAILURE_COOLDOWN.get(exc.kind, 0)
+        if wait:
+            COOLDOWNS[model] = at() + timedelta(seconds=wait)
+        _log(session, draft, pool, model, False, str(exc))
+        return str(exc)
+    except Exception as exc:  # an unexpected client bug must never stop the draft job
+        reason = f"unexpected: {type(exc).__name__}: {exc}"
+        _log(session, draft, pool, model, False, reason)
+        return reason
+    _normalize(result.data)
+    problems = check(result.data)
+    if problems:
+        reason = "invalid: " + "; ".join(problems[:3])
+        _log(session, draft, pool, model, False, reason, result)
+        return reason
+    _log(session, draft, pool, result.model, True, None, result)
+    return result

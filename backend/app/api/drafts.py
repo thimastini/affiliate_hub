@@ -13,7 +13,7 @@ from app.jobs.ingest import latest_offer
 from app.llm.openrouter import OpenRouterClient
 from app.models import Draft, Product
 from app.services import compose
-from app.services.copywriter import CopyUnavailable, write_copy
+from app.services.copywriter import REGENERATE_DEADLINE, CopyUnavailable, write_copy
 from app.services.drafts import approve_draft
 from app.timeutil import now_utc
 
@@ -122,7 +122,7 @@ def regenerate(
 ):
     d = editable_draft(session, draft_id)
     try:
-        write_copy(session, d, llm, mode=body.pool)
+        write_copy(session, d, llm, mode=body.pool, deadline_s=REGENERATE_DEADLINE)
     except CopyUnavailable as exc:
         session.commit()  # keep the logged attempts
         name = "grátis" if body.pool == "free" else "pago"

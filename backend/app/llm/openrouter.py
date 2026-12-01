@@ -115,6 +115,8 @@ class OpenRouterClient:
             payload = {}  # e.g. a body of `null` or a list: treated as an unparseable answer below
         if resp.status_code == 400:
             message = str((payload.get("error") or {}).get("message", "")).lower()
+            if "not a valid model" in message or "model not found" in message or "no endpoints found" in message:
+                raise LLMError("not_found", message)  # a retry with json_object would just fail again
             if "reasoning" in message and reasoning == NO_REASONING:
                 # Some models can't turn reasoning off: keep it short and out of the answer.
                 return self.complete(model, messages, strict_schema, reasoning=LOW_REASONING)
