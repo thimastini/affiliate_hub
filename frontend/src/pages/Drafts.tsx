@@ -250,7 +250,7 @@ function MessageTab({ draft, editable }: { draft: Draft; editable: boolean }) {
             multiline
             maxLength={600}
             toPatch={(v) => (v.trim() ? { text: v } : "O texto não pode ficar vazio.")}
-            hint="O #publi, o preço com data e o link entram sempre, automaticamente."
+            hint="O preço, o link e o #publi entram sempre, automaticamente."
           />
           <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
             <AutoField

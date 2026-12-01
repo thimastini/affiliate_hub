@@ -149,44 +149,64 @@ def test_template_content_cleans_shouting_titles():
     assert [e for e in check(content) if "hashtags" not in e] == []
 
 
-# --- composition -------------------------------------------------------------
+# --- composition (disclosure pattern from the CONAR 2026 guide, pp. 8, 22, 24-25) ----
 
-def test_telegram_html_escapes_model_text_and_uses_override_price_and_date(session, draft):
+def test_telegram_message_layout_publi_last_and_no_price_date(session, draft):
     product = session.get(Product, draft.product_id)
     draft.headline, draft.text = "Kit <3 & cia", 'Tudo "no lugar"'
     draft.price_override, draft.price_set_at = Decimal("19.9"), datetime(2026, 12, 2, 15, tzinfo=UTC)
-    html = compose.telegram_html(draft, product, latest_offer(session, product.id), "https://x?a=1&b=2", "Shopee")
-    lines = html.splitlines()
-    assert lines[0] == "#publi | link de afiliado Shopee"
-    assert "➡️ <b>Kit &lt;3 &amp; cia</b>" in html
-    assert "Tudo &quot;no lugar&quot;" in html
-    assert "✅ R$ 19,90 (preço visto em 02/12)" in html
-    assert "🛒 https://x?a=1&amp;b=2" in html
+    html = compose.telegram_html(draft, product, latest_offer(session, product.id), "https://x?a=1&b=2")
+    assert html.splitlines() == [
+        "➡️ <b>Kit &lt;3 &amp; cia</b>",
+        "Tudo &quot;no lugar&quot;",
+        "",
+        "✅ R$ 19,90",
+        "🛒 https://x?a=1&amp;b=2",
+        "",
+        "#publi",
+    ]
+    assert "visto em" not in html and "link de afiliado" not in html
 
 
-def test_platform_texts_start_with_disclosure_and_whatsapp_has_link_placeholder(session, draft):
+def test_captions_put_publi_at_the_end_of_the_first_sentence(session, draft):
+    draft.content = {**VALID, "meta": {}}
+    product = session.get(Product, draft.product_id)
+    texts = compose.platform_texts(draft, product, latest_offer(session, product.id))
+    assert texts["instagram"].startswith("Esse suporte resolveu meu armário 😮‍💨 Qual cantinho")  # model text first
+    for key in ("instagram", "facebook", "pinterest_description", "video_caption"):
+        first_line = texts[key].splitlines()[0]
+        assert "#publi" in texts[key][:160], key  # inside the visible preview
+        assert texts[key].count("#publi") == 1, key
+    assert texts["pinterest_description"].startswith("Panela, tampa e talher cada um no seu canto. #publi")
+
+
+def test_long_first_sentence_still_gets_publi_inside_the_preview():
+    text = "Uma frase " + "bem " * 60 + "longa sem ponto"
+    out = compose.with_publi(text)
+    assert "#publi" in out[:160] and out.count("#publi") == 1
+
+
+def test_whatsapp_and_video_texts(session, draft):
     draft.content = {**VALID, "meta": {}}
     draft.headline, draft.text = "Organizador *top*", "Fica _tudo_ no lugar"
     product = session.get(Product, draft.product_id)
-    texts = compose.platform_texts(draft, product, latest_offer(session, product.id), "Mercado Livre")
-    disclosure = "#publi | link de afiliado Mercado Livre"
-    for key in ("whatsapp", "pinterest_description", "instagram", "facebook", "video_caption"):
-        assert texts[key].startswith(disclosure), key
-    assert texts["video_hook"].splitlines() == ["#publi", VALID["video"]["on_screen_hook"]]
-    assert "*Organizador top*" in texts["whatsapp"] and "_tudo_" not in texts["whatsapp"]
-    assert texts["whatsapp"].rstrip().endswith("🛒 [cole o link]")
-    assert "#cozinhaorganizada" in texts["pinterest_description"]
+    texts = compose.platform_texts(draft, product, latest_offer(session, product.id))
+    lines = texts["whatsapp"].splitlines()
+    assert lines[0] == "*Organizador top*" and "_tudo_" not in texts["whatsapp"]
+    assert lines[-3:] == ["🛒 [cole o link]", "", "#publi"]
+    assert texts["video_hook"] == VALID["video"]["on_screen_hook"]  # no #publi on screen; the caption covers it
     assert texts["pinterest_title"] == VALID["pinterest"]["title"]
 
 
 def test_compose_falls_back_to_template_when_content_missing(session, draft):
     draft.content, draft.headline = None, None
     product = session.get(Product, draft.product_id)
-    texts = compose.platform_texts(draft, product, latest_offer(session, product.id), "Shopee")
-    assert texts["pinterest_title"] and texts["instagram"].startswith("#publi | link de afiliado Shopee")
+    texts = compose.platform_texts(draft, product, latest_offer(session, product.id))
+    assert texts["pinterest_title"] and "#publi" in texts["instagram"]
 
 
-def test_store_name_by_program():
-    assert compose.store_name("shopee") == "Shopee"
-    assert compose.store_name("fixture") == "Shopee"
-    assert compose.store_name("mercado_livre") == "Mercado Livre"
+def test_legacy_draft_without_copy_does_not_repeat_the_title(session, draft):
+    product = session.get(Product, draft.product_id)
+    draft.content, draft.headline, draft.text = None, None, product.title  # a draft made before AI copy
+    html = compose.telegram_html(draft, product, latest_offer(session, product.id), "https://x")
+    assert html.count(product.title[:20]) <= 1

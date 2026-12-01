@@ -90,9 +90,9 @@ def test_publish_uses_compose_and_override_price(session):
     pub = Pub()
     publish_due(session, FixtureConnector(), {"telegram": pub}, NOW)
     msg = pub.sent[0]
-    assert msg.startswith("#publi | link de afiliado Shopee")
+    assert msg.splitlines()[-1] == "#publi"
     assert "➡️ <b>Meu título</b>" in msg and "Meu texto" in msg
-    assert "✅ R$ 19,90 (preço visto em 01/12)" in msg
+    assert "✅ R$ 19,90" in msg and "visto em" not in msg
 
 
 def test_publish_without_content_uses_template_copy(session):

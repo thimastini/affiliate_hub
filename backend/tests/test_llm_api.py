@@ -67,8 +67,8 @@ def test_regenerate_rejected_on_published(client, session, did):
 
 def test_texts_endpoint(client, did):
     texts = client.get(f"/api/drafts/{did}/texts").json()
-    assert texts["telegram_html"].startswith("#publi | link de afiliado Shopee")
-    assert texts["instagram"].startswith("#publi | link de afiliado Shopee")
+    assert texts["telegram_html"].splitlines()[-1] == "#publi"
+    assert "#publi" in texts["instagram"][:160]
     assert "Parceria paga" in texts["labels"]["instagram"]
 
 

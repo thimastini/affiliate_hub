@@ -11,7 +11,7 @@ from app.config import Settings, get_settings
 from app.db import get_session
 from app.jobs.ingest import latest_offer
 from app.llm.openrouter import OpenRouterClient
-from app.models import Draft, Product, Program
+from app.models import Draft, Product
 from app.services import compose
 from app.services.copywriter import CopyUnavailable, write_copy
 from app.services.drafts import approve_draft
@@ -24,10 +24,6 @@ PREVIEW_LINK = "https://s.shopee.com.br/…"
 
 def get_llm_client(settings: Settings = Depends(get_settings)) -> OpenRouterClient | None:
     return OpenRouterClient(settings.openrouter_api_key) if settings.openrouter_api_key else None
-
-
-def _store(session: Session, product: Product) -> str:
-    return compose.store_name(session.get(Program, product.program_id).name)
 
 
 def draft_dict(session: Session, d: Draft) -> dict:
@@ -158,16 +154,16 @@ def preview(draft_id: int, session: Session = Depends(get_session)):
     d = get_draft(session, draft_id)
     p = session.get(Product, d.product_id)
     link = d.link_override or PREVIEW_LINK
-    return {"html": compose.telegram_html(d, p, latest_offer(session, p.id), link, _store(session, p))}
+    return {"html": compose.telegram_html(d, p, latest_offer(session, p.id), link)}
 
 
 @router.get("/drafts/{draft_id}/texts")
 def texts(draft_id: int, session: Session = Depends(get_session)):
     d = get_draft(session, draft_id)
     p = session.get(Product, d.product_id)
-    offer, store = latest_offer(session, p.id), _store(session, p)
+    offer = latest_offer(session, p.id)
     return {
-        "telegram_html": compose.telegram_html(d, p, offer, d.link_override or PREVIEW_LINK, store),
-        **compose.platform_texts(d, p, offer, store),
+        "telegram_html": compose.telegram_html(d, p, offer, d.link_override or PREVIEW_LINK),
+        **compose.platform_texts(d, p, offer),
         "labels": compose.PLATFORM_LABELS,
     }

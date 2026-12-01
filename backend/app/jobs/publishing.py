@@ -55,7 +55,7 @@ def publish_due(
             sub_ids = [publisher.channel_code, str(post.id)]
             # A link the owner typed wins; it isn't tracked by our sub-ID.
             link = draft.link_override or connector.make_link(product.url, sub_ids)
-            text = compose.telegram_html(draft, product, offer, link, compose.store_name(connector.program))
+            text = compose.telegram_html(draft, product, offer, link)
             external_id = publisher.publish(text, draft.image_url)
         except Exception:
             session.rollback()

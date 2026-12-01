@@ -1,4 +1,10 @@
-"""Final text per platform: code-owned disclosure, price and link around the model's copy."""
+"""Final text per platform: code-owned disclosure, price and link around the model's copy.
+
+Disclosure follows the CONAR 2026 influencer guide: "#publi" is an accepted term (p. 22) and may sit in
+any part of the post, caption included, as long as it's visible without tapping "mais" (pp. 8, 24).
+Telegram/WhatsApp show the whole message, so it goes last; captions get cut after ~2 lines, so it goes
+at the end of the first sentence.
+"""
 
 import re
 from datetime import datetime
@@ -8,10 +14,9 @@ from html import escape
 from app.models import Draft, Offer, Product
 from app.services.copywriter import template_content
 from app.services.drafts import format_brl
-from app.timeutil import to_sp
 
-STORES = {"shopee": "Shopee", "fixture": "Shopee", "mercado_livre": "Mercado Livre", "amazon": "Amazon"}
-VIDEO_DISCLOSURE = "#publi"
+PUBLI = "#publi"
+PREVIEW_CHARS = 140  # roughly what Instagram/TikTok show before "mais"
 WHATSAPP_LINK = "🛒 [cole o link]"
 # Reminders of each platform's own disclosure label, shown in the dashboard next to the copy.
 PLATFORM_LABELS = {
@@ -19,14 +24,18 @@ PLATFORM_LABELS = {
     "facebook": 'Ative "Parceria paga" ao publicar.',
     "video": 'TikTok: ative "Divulgação de conteúdo". YouTube: marque "Inclui promoção paga".',
 }
+_FIRST_SENTENCE = re.compile(r"^(.{1,%d}?[.!?…])(?=\s|$)" % PREVIEW_CHARS, re.S)
 
 
-def store_name(program: str) -> str:
-    return STORES.get(program, program.replace("_", " ").title())
-
-
-def disclosure(store: str) -> str:
-    return f"#publi | link de afiliado {store}"
+def with_publi(text: str) -> str:
+    """Put #publi at the end of the first sentence so it shows in the caption preview."""
+    m = _FIRST_SENTENCE.match(text)
+    if m:
+        return f"{m.group(1)} {PUBLI}{text[m.end():]}"
+    first, sep, rest = text.partition("\n")
+    if len(first) <= PREVIEW_CHARS:
+        return f"{first} {PUBLI}{sep}{rest}"
+    return f"{PUBLI} {text}"
 
 
 def content_of(draft: Draft, product: Product) -> dict:
@@ -40,11 +49,15 @@ def price_and_date(draft: Draft, product: Product, offer: Offer | None) -> tuple
 
 
 def _price_line(draft: Draft, product: Product, offer: Offer | None) -> str:
-    price, seen = price_and_date(draft, product, offer)
-    return f"✅ {format_brl(price)} (preço visto em {to_sp(seen):%d/%m})"
+    # No "(preço visto em …)": real deal channels don't use it, and approved drafts with a price older
+    # than 48 h expire before publishing (services/drafts.PRICE_MAX_AGE).
+    return f"✅ {format_brl(price_and_date(draft, product, offer)[0])}"
 
 
 def _headline_hook(draft: Draft, content: dict) -> tuple[str, str]:
+    if draft.content is None and draft.headline is None:
+        # Drafts made before AI copy keep the full product title in .text: use the template instead.
+        return content["message"]["headline"], content["message"]["hook"]
     return (draft.headline or content["message"]["headline"], draft.text or content["message"]["hook"])
 
 
@@ -52,16 +65,16 @@ def _tags(tags: list[str]) -> str:
     return " ".join(tags)
 
 
-def telegram_html(draft: Draft, product: Product, offer: Offer | None, link: str, store: str) -> str:
+def telegram_html(draft: Draft, product: Product, offer: Offer | None, link: str) -> str:
     headline, hook = _headline_hook(draft, content_of(draft, product))
     return "\n".join([
-        escape(disclosure(store)),
-        "",
         f"➡️ <b>{escape(headline, quote=True)}</b>",
         escape(hook, quote=True),
         "",
         _price_line(draft, product, offer),
         f"🛒 {escape(link, quote=True)}",
+        "",
+        PUBLI,
     ])
 
 
@@ -69,19 +82,19 @@ def _plain_whatsapp(text: str) -> str:
     return re.sub(r"[*_~`]", "", text)
 
 
-def platform_texts(draft: Draft, product: Product, offer: Offer | None, store: str) -> dict[str, str]:
+def platform_texts(draft: Draft, product: Product, offer: Offer | None) -> dict[str, str]:
     c = content_of(draft, product)
     headline, hook = _headline_hook(draft, c)
-    head = disclosure(store)
-    caption = f"{head}\n\n{c['social']['caption']}\n\n{_tags(c['social']['hashtags'])}"
+    caption = f"{with_publi(c['social']['caption'])}\n\n{_tags(c['social']['hashtags'])}"
     return {
-        "whatsapp": "\n".join([head, "", f"*{_plain_whatsapp(headline)}*", _plain_whatsapp(hook), "",
-                               _price_line(draft, product, offer), WHATSAPP_LINK]),
+        "whatsapp": "\n".join([f"*{_plain_whatsapp(headline)}*", _plain_whatsapp(hook), "",
+                               _price_line(draft, product, offer), WHATSAPP_LINK, "", PUBLI]),
         "pinterest_title": c["pinterest"]["title"],
-        "pinterest_description": f"{head}\n\n{c['pinterest']['description']}\n\n{_tags(c['pinterest']['hashtags'])}",
+        "pinterest_description": f"{with_publi(c['pinterest']['description'])}\n\n{_tags(c['pinterest']['hashtags'])}",
         "instagram": caption,
         "facebook": caption,
-        "video_hook": f"{VIDEO_DISCLOSURE}\n{c['video']['on_screen_hook']}",
-        "video_caption": f"{head}\n\n{c['video']['caption']}\n\n{_tags(c['video']['hashtags'])}",
+        # No #publi on screen: the guide accepts it in the description right below the video (p. 25).
+        "video_hook": c["video"]["on_screen_hook"],
+        "video_caption": f"{with_publi(c['video']['caption'])}\n\n{_tags(c['video']['hashtags'])}",
         "shorts_title": c["video"]["shorts_title"],
     }
