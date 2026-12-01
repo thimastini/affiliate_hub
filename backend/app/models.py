@@ -1,17 +1,30 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, ForeignKey, Numeric, String, UniqueConstraint, select
+from sqlalchemy import JSON, DateTime, ForeignKey, Numeric, String, TypeDecorator, UniqueConstraint, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
-from app.timeutil import now_utc
+from app.timeutil import as_utc, now_utc
 
 Money = Numeric(12, 2)
 Rate = Numeric(6, 4)
 
 
+class UTCDateTime(TypeDecorator):
+    """SQLite has no timezone support: store naive UTC, always hand back aware UTC."""
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return as_utc(value).replace(tzinfo=None) if value is not None else None
+
+    def process_result_value(self, value, dialect):
+        return as_utc(value) if value is not None else None
+
+
 class Base(DeclarativeBase):
-    pass
+    type_annotation_map = {datetime: UTCDateTime}
 
 
 class Program(Base):
