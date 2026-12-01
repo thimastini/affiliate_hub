@@ -54,7 +54,7 @@ The owner runs a **faceless affiliate operation in Brazil**, full-time. Shopee B
 - **Shopee Open API** endpoint is `https://open-api.affiliate.shopee.com.br/graphql`. The signature format comes from community SDKs (SHA-256 over `AppId + Timestamp + Payload + Secret`) and is **not yet confirmed** against the official doc. Isolate it in one function and check it on the first live call.
 - The owner may not have API keys yet, so the app must **run end to end without them** using a fixture connector.
 - Telegram Bot API limits: about 20 messages/min per group, about 1 message/s per chat.
-- Single user, single machine. SQLite is enough.
+- Single user, one VPS. SQLite is enough.
 - Repo rules (AGENTS.md): work on `main`, and commit and push every change.
 
 ## Approaches considered
@@ -143,6 +143,23 @@ Every run writes to `job_runs`. Failures show on the dashboard and don't crash t
 - Templates (not an LLM) for captions in version 1.
 - Telegram is the first publisher because it's the only channel that needs no app review.
 - A fixture connector keeps the whole flow usable before Shopee keys exist.
+
+## Deployment (decided by the owner: own VPS + manually triggered CI)
+
+The hub runs on the owner's VPS (Hostinger, São Paulo; see `C:\source\repos\droplets\DROPLET_SETUP.md`) as an **external app**, the same way as `my-bank`:
+
+- **Packaging:** a multi-stage `Dockerfile`. A Node stage builds `frontend/dist`, and a Python stage runs uvicorn serving the API and the SPA with APScheduler in-process. A `docker-compose.yml` in this repo has one service on its own network, **bound to loopback `127.0.0.1:15177`** (next free port after 15173–15176), with `TZ=America/Sao_Paulo`. A **persistent volume** holds the SQLite DB, which survives release worktrees. Secrets come from `/opt/apps/affiliate_hub/.env` (never committed).
+- **Health:** `GET /api/health` returns DB reachable + scheduler running. Registered as `APP_HEALTH_URL=http://127.0.0.1:15177/api/health`.
+- **Access:** `hub.fiders.com.br`, **Tailnet-only** through a Caddy snippet in `droplets/control-center/sites/`. The Tailnet gate is the access control, so **no login screen in version 1**.
+- **Droplets side** (changes in the `droplets` repo): `ops/apps/affiliate_hub.env` manifest, Caddy site snippet, Homepage entry, a clone at `/opt/apps/affiliate_hub` with a read-only deploy key, then `docker-update.sh --init-app affiliate_hub /opt/apps/affiliate_hub`. The updater then builds a release worktree per new commit, health-checks it, and rolls back on failure.
+- **CI (GitHub free tier):** `.github/workflows/deploy.yml`, **`workflow_dispatch` only**, copied from `my-bank`'s pattern:
+  1. Run the backend tests (pytest) and the frontend build. Stop if either fails.
+  2. Join the Tailnet with an ephemeral `tag:ci` pre-auth key.
+  3. SSH as the restricted `deploy` user, whose forced command is `ops/ci-deploy.sh`, which runs the updater.
+
+  It needs a `production` environment with `TS_AUTHKEY`, `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`.
+- **Note:** the nightly updater timer also deploys new commits on `main` automatically. Since AGENTS.md says every change is pushed to `main`, **every push reaches production by the next night**, even without running the workflow. The health check and rollback are the safety net.
+- **Setup I do over SSH** (Tailnet, per the droplets guide): deploy key, clone, `.env`, first build, `--init-app`. Secrets (Shopee keys, bot token) are typed into `.env` by the owner or copied host-to-host, never through chat.
 
 ## Behaviour details (my calls, from the builder check)
 
