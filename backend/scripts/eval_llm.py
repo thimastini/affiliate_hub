@@ -66,7 +66,13 @@ def run(models: list[str], variants: list[str], products: list[Facts], client: O
             for i, facts in enumerate(products):
                 data, error, latency, cost = None, None, None, None
                 try:
-                    res = client.complete(model, build_messages(facts, variant))
+                    try:
+                        res = client.complete(model, build_messages(facts, variant))
+                    except LLMError as exc:
+                        if exc.kind != "rate_limit" or (exc.retry_after or 60) > 90:
+                            raise
+                        time.sleep(exc.retry_after or 60)  # honour the hint once, then give up
+                        res = client.complete(model, build_messages(facts, variant))
                     data, latency, cost = res.data, res.latency_ms, res.cost
                 except LLMError as exc:
                     error = str(exc)
@@ -79,8 +85,7 @@ def run(models: list[str], variants: list[str], products: list[Facts], client: O
                 if out:
                     out.write_text(json.dumps({"summary": summarize(rows), "rows": rows}, ensure_ascii=False, indent=1),
                                    encoding="utf-8")
-                # free models allow ~20 requests/min per key
-                time.sleep(4 if model.endswith(":free") else 1)
+                time.sleep(1)  # the client already paces free models to 20/min
     return rows
 
 

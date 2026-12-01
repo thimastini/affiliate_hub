@@ -1,7 +1,7 @@
 """Writes a draft's copy with the model pools: free (in order) -> paid (only if every free one failed) -> template."""
 
 import re
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from typing import Literal, Protocol
 
 from sqlalchemy import func, select
@@ -15,6 +15,10 @@ from app.timeutil import SP, now_utc, to_sp
 
 Mode = Literal["auto", "free", "paid"]
 DEFAULTS = {"paid_enabled": True, "paid_daily_cap": 100}
+# Rate-limited models rest until the time the response asked for (Retry-After / X-RateLimit-Reset).
+COOLDOWNS: dict[str, datetime] = {}
+DEFAULT_COOLDOWN = 60  # seconds, when a 429 gives no hint
+MAX_COOLDOWN = 24 * 3600
 
 
 class Client(Protocol):
@@ -110,10 +114,17 @@ def write_copy(session: Session, draft: Draft, client: Client | None, mode: Mode
                 if pool == "paid" and _paid_today(session, now) >= cfg["paid_daily_cap"]:
                     reason = "paid daily cap reached"
                     break
+                resting = COOLDOWNS.get(model)
+                if resting and resting > now:
+                    reason = f"{model} cooling down until {to_sp(resting):%H:%M}"
+                    continue
                 try:
                     result = client.complete(model, messages)
                 except LLMError as exc:
                     reason = str(exc)
+                    if exc.kind == "rate_limit":
+                        wait = min(exc.retry_after or DEFAULT_COOLDOWN, MAX_COOLDOWN)
+                        COOLDOWNS[model] = now + timedelta(seconds=wait)
                     _log(session, draft, pool, model, False, reason)
                     continue
                 problems = check(result.data)

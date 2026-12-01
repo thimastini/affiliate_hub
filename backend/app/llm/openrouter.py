@@ -1,6 +1,8 @@
 """Minimal OpenRouter Chat Completions client returning parsed JSON answers."""
 
+import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import httpx
@@ -13,14 +15,20 @@ TIMEOUT = 60.0
 MAX_TOKENS = 4000
 NO_REASONING = {"enabled": False}
 LOW_REASONING = {"effort": "low", "exclude": True}
+# OpenRouter: free models allow 20 requests/minute per account -> space calls just over 3 s apart.
+FREE_MIN_INTERVAL = 3.1
+_last_free_call = [0.0]  # shared by every client in the process
+_free_lock = threading.Lock()
 
 
 class LLMError(Exception):
-    """kind: rate_limit | http | timeout | invalid_json | not_found"""
+    """kind: rate_limit | http | timeout | invalid_json | not_found.
+    retry_after: seconds to wait, from Retry-After / X-RateLimit-Reset when the response gave one."""
 
-    def __init__(self, kind: str, message: str):
+    def __init__(self, kind: str, message: str, retry_after: float | None = None):
         super().__init__(f"{kind}: {message}")
         self.kind = kind
+        self.retry_after = retry_after
 
 
 @dataclass(frozen=True)
@@ -42,9 +50,30 @@ def _kind_for(status: int | None) -> str:
 
 
 class OpenRouterClient:
-    def __init__(self, api_key: str, client: httpx.Client | None = None):
+    def __init__(self, api_key: str, client: httpx.Client | None = None,
+                 clock: Callable[[], float] = time.time, sleep: Callable[[float], None] = time.sleep):
         self.api_key = api_key
         self.client = client or httpx.Client(timeout=TIMEOUT)
+        self.clock = clock
+        self.sleep = sleep
+
+    def _pace(self, model: str) -> None:
+        if not model.endswith(":free"):
+            return  # paid models have no platform request cap
+        with _free_lock:
+            wait = FREE_MIN_INTERVAL - (self.clock() - _last_free_call[0])
+            if wait > 0:
+                self.sleep(wait)
+            _last_free_call[0] = self.clock()
+
+    def _retry_after(self, resp: httpx.Response) -> float | None:
+        value = resp.headers.get("Retry-After")
+        if value and value.strip().replace(".", "", 1).isdigit():
+            return float(value)
+        reset = resp.headers.get("X-RateLimit-Reset")  # epoch milliseconds
+        if reset and reset.isdigit():
+            return max(0.0, int(reset) / 1000 - self.clock())
+        return None
 
     def _post(self, body: dict) -> httpx.Response:
         try:
@@ -71,6 +100,7 @@ class OpenRouterClient:
             "response_format": response_format,
             "usage": {"include": True},
         }
+        self._pace(model)
         started = time.monotonic()
         resp = self._post(body)
         try:
@@ -87,7 +117,9 @@ class OpenRouterClient:
                 return self.complete(model, messages, strict_schema=False, reasoning=reasoning)
         if resp.status_code >= 400:
             message = (payload.get("error") or {}).get("message") or resp.text[:200]
-            raise LLMError(_kind_for(resp.status_code), message)
+            retry_after = self._retry_after(resp) if resp.status_code in (402, 429, 503) else None
+            kind = "rate_limit" if resp.status_code == 503 and retry_after is not None else _kind_for(resp.status_code)
+            raise LLMError(kind, message, retry_after)
         if "error" in payload:
             err = payload["error"] or {}
             raise LLMError(_kind_for(err.get("code")), str(err.get("message", "provider error")))

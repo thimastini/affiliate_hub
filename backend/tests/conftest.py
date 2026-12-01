@@ -9,6 +9,18 @@ from app.main import create_app
 from app.models import Base, seed_defaults
 
 
+@pytest.fixture(autouse=True)
+def _reset_llm_process_state():
+    """Cooldowns and free-call pacing are process-wide; tests must not see each other's."""
+    from app.llm import openrouter
+    from app.services import copywriter
+
+    copywriter.COOLDOWNS.clear()
+    openrouter._last_free_call[0] = 0.0
+    yield
+    copywriter.COOLDOWNS.clear()
+
+
 @pytest.fixture
 def engine():
     eng = create_engine(
