@@ -10,6 +10,9 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      # Always the persistent volume, whatever .env says.
+      DATABASE_URL: sqlite:////data/hub.db
     volumes:
       - affiliate_hub_data:/data
     networks:
