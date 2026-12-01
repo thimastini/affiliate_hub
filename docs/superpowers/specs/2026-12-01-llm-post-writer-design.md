@@ -110,6 +110,21 @@ The owner wants posts that **feel natural, in the language Brazilian deal audien
 - The banner stays until acknowledged, not just for 24 h.
 - The comparison runs on the VPS so the API key never leaves the server, and its report is committed to `docs/`.
 
+## Builder-check answers (my calls)
+
+- **The comparison runs first (plan task 1), done by me over SSH on the VPS.** Its results set the pool defaults before any UI work. The free Gemma id is `google/gemma-4-31b-it:free` (confirmed in the OpenRouter model list on 2026-12-01). I judge naturalness from the outputs, and the owner can override the lists in Ajustes at any time.
+- **WhatsApp link:** the WhatsApp copy ends with `🛒 [cole o link]`. Only Telegram posts get tracked links, created at publish time, and **attribution is unchanged**. Tracked links for manually posted channels are a possible later feature.
+- **Paid spend cap:** `Setting["llm"].paid_daily_cap` defaults to **100 paid calls a day** (about $0.05 at Gemma 31B prices). Past the cap the template is used, and that also raises the banner.
+- **Regenerate:**
+  - Allowed on `pending`, `approved` and `failed` drafts.
+  - It replaces the AI copy, including a hand-edited headline or hook, and the UI says so next to the button. No browser confirm dialog.
+  - Drafts without `content` (made before this feature) show **Gerar texto** instead.
+- **In `build_drafts`:** drafts are committed first, then a second pass generates copy for each new draft, one at a time, with no database lock held during model calls. A template-fallback draft is retried only through the regenerate button.
+- **Banner state:**
+  - `Setting["llm_alert_ack_at"]` (global timestamp).
+  - The banner counts `llm_calls` rows newer than that timestamp with `pool` in (`paid`, `template`).
+  - The no-key and cap-reached cases are logged as `template` rows with the reason in `error`.
+
 ## Left to the builder
 
 The exact prompt wording (iterated in the comparison), sample products for it, scoring weights, UI layout details, and retry and timeout tuning.
