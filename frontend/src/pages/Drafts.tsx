@@ -12,7 +12,7 @@ import {
 } from "../api/hooks";
 import { isHttpsUrl, parsePrice } from "../lib/copy";
 import { formatBRL, formatDateSP, spLocalToISO } from "../lib/format";
-import { Button, Empty, ErrorNote, Loading, PageHeader, PriceTag } from "../ui";
+import { Button, Empty, ErrorNote, FolderTabs, Loading, PageHeader, PriceTag } from "../ui";
 
 const tabs: { status: DraftStatus; label: string }[] = [
   { status: "pending", label: "Para revisar" },
@@ -45,15 +45,10 @@ function TelegramPreview({ draft }: { draft: Draft }) {
   const version = [draft.headline, draft.text, draft.price_override, draft.link_override].join("|");
   const { data } = useDraftPreview(draft.id, version);
   return (
-    <figure className="w-full max-w-sm self-start rounded-2xl rounded-bl-sm bg-telegram p-2 shadow-[0_1px_0_#c9d6e3]">
-      {draft.image_url && (
-        <img src={draft.image_url} alt="" loading="lazy" className="aspect-square w-full rounded-xl object-cover" />
-      )}
-      <figcaption
-        className="whitespace-pre-wrap break-words px-2 pb-1 pt-2 text-[0.93rem] leading-snug [&_b]:font-bold"
-        dangerouslySetInnerHTML={{ __html: data?.html ?? "" }}
-      />
-    </figure>
+    <div
+      className="whitespace-pre-wrap break-words rounded-2xl rounded-bl-sm bg-telegram px-3 py-2.5 text-[0.93rem] leading-snug shadow-[0_1px_0_#c9d6e3] [&_b]:font-bold"
+      dangerouslySetInnerHTML={{ __html: data?.html ?? "" }}
+    />
   );
 }
 
@@ -154,17 +149,6 @@ function Regenerate({ draft }: { draft: Draft }) {
   );
 }
 
-const platforms: { key: keyof Omit<import("../api/client").DraftTexts, "labels" | "telegram_html">; name: string; label?: string }[] = [
-  { key: "whatsapp", name: "WhatsApp" },
-  { key: "pinterest_title", name: "Pinterest: título" },
-  { key: "pinterest_description", name: "Pinterest: descrição" },
-  { key: "instagram", name: "Instagram", label: "instagram" },
-  { key: "facebook", name: "Facebook", label: "facebook" },
-  { key: "video_hook", name: "Vídeo: texto na tela", label: "video" },
-  { key: "video_caption", name: "Vídeo: legenda (TikTok, Reels, Shorts, Kwai)", label: "video" },
-  { key: "shorts_title", name: "YouTube Shorts: título" },
-];
-
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -180,31 +164,148 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-function OtherPlatforms({ draft }: { draft: Draft }) {
-  const [open, setOpen] = useState(false);
-  const { data } = useDraftTexts(draft.id, open);
+/** One piece of copy for a platform: name, copy button, the text, and that platform's own label reminder. */
+function CopyBlock({ name, text, reminder }: { name: string; text: string; reminder?: string }) {
   return (
-    <details onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} className="rounded-lg ring-1 ring-line">
-      <summary className="cursor-pointer px-3 py-2 font-semibold">Outras plataformas</summary>
-      {!data ? (
-        <div className="px-3 pb-3">
-          <Loading />
-        </div>
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold">{name}</h3>
+        <CopyButton text={text} />
+      </div>
+      <p className="whitespace-pre-wrap rounded-md bg-paper px-3 py-2 text-sm">{text}</p>
+      {reminder && <p className="text-sm text-muted">{reminder}</p>}
+    </div>
+  );
+}
+
+type MediaTab = "images" | "videos";
+type CopyTab = "message" | "pinterest" | "social" | "video";
+
+function MediaPanel({ draft }: { draft: Draft }) {
+  const [tab, setTab] = useState<MediaTab>("images");
+  return (
+    <FolderTabs
+      label="Mídia do produto"
+      idPrefix={`media-${draft.id}`}
+      tabs={[
+        { id: "images", label: "Imagens" },
+        { id: "videos", label: "Vídeos" },
+      ]}
+      value={tab}
+      onChange={setTab}
+    >
+      {tab === "images" ? (
+        draft.image_url ? (
+          <img src={draft.image_url} alt={draft.product_title} loading="lazy" className="aspect-square w-full rounded-md object-cover" />
+        ) : (
+          <p className="text-sm text-muted">Este produto não tem imagem.</p>
+        )
       ) : (
-        <ul className="divide-y divide-line">
-          {platforms.map((p) => (
-            <li key={p.key} className="space-y-2 px-3 py-3">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-semibold">{p.name}</span>
-                <CopyButton text={data[p.key]} />
-              </div>
-              <p className="whitespace-pre-wrap rounded-md bg-surface px-3 py-2 text-sm">{data[p.key]}</p>
-              {p.label && data.labels[p.label] && <p className="text-sm text-muted">{data.labels[p.label]}</p>}
-            </li>
-          ))}
-        </ul>
+        <div className="flex aspect-square items-center justify-center rounded-md bg-paper p-6 text-center text-sm text-muted">
+          Ainda não temos vídeo deste produto. Os vídeos que você gravar vão aparecer aqui.
+        </div>
       )}
-    </details>
+    </FolderTabs>
+  );
+}
+
+function MessageTab({ draft, editable }: { draft: Draft; editable: boolean }) {
+  const { data } = useDraftTexts(draft.id, true);
+  const priceText = draft.price_override === null ? "" : formatBRL(draft.price_override).replace("R$ ", "");
+  return (
+    <div className="space-y-4">
+      <TelegramPreview draft={draft} />
+      {editable && (
+        <div className="grid gap-4">
+          <AutoField
+            label="Título"
+            draftId={draft.id}
+            initial={draft.headline ?? ""}
+            maxLength={120}
+            toPatch={(v) => (v.trim() ? { headline: v } : "O título não pode ficar vazio.")}
+          />
+          <AutoField
+            label="Texto"
+            draftId={draft.id}
+            initial={draft.text}
+            multiline
+            maxLength={600}
+            toPatch={(v) => (v.trim() ? { text: v } : "O texto não pode ficar vazio.")}
+            hint="O #publi, o preço com data e o link entram sempre, automaticamente."
+          />
+          <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
+            <AutoField
+              label="Preço"
+              draftId={draft.id}
+              prefix="R$"
+              initial={priceText}
+              placeholder={formatBRL(draft.price).replace("R$ ", "")}
+              toPatch={(v) => {
+                const price = parsePrice(v);
+                if (price === null) return "Use um valor como 29,90.";
+                return { price_override: price ?? null };
+              }}
+              hint="Vazio usa o preço da loja."
+            />
+            <AutoField
+              label="Link"
+              draftId={draft.id}
+              initial={draft.link_override ?? ""}
+              placeholder="Link rastreado automático"
+              toPatch={(v) => {
+                if (!v.trim()) return { link_override: null };
+                return isHttpsUrl(v.trim()) ? { link_override: v.trim() } : "O link precisa começar com https://";
+              }}
+              hint={
+                draft.link_override
+                  ? "Link seu: as vendas deste post não aparecem em Resultados."
+                  : "Vazio cria um link rastreado na hora de publicar."
+              }
+            />
+          </div>
+        </div>
+      )}
+      {data && <CopyBlock name="WhatsApp" text={data.whatsapp} />}
+    </div>
+  );
+}
+
+function CopyPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
+  const [tab, setTab] = useState<CopyTab>("message");
+  const { data } = useDraftTexts(draft.id, tab !== "message");
+  const loading = tab !== "message" && !data;
+  return (
+    <FolderTabs
+      label="Textos por plataforma"
+      idPrefix={`copy-${draft.id}`}
+      tabs={[
+        { id: "message", label: "Mensagem" },
+        { id: "pinterest", label: "Pinterest" },
+        { id: "social", label: "Social" },
+        { id: "video", label: "Vídeo" },
+      ]}
+      value={tab}
+      onChange={setTab}
+    >
+      {tab === "message" && <MessageTab draft={draft} editable={editable} />}
+      {loading && <Loading />}
+      {data && tab === "pinterest" && (
+        <div className="space-y-5">
+          <CopyBlock name="Título" text={data.pinterest_title} />
+          <CopyBlock name="Descrição" text={data.pinterest_description} />
+        </div>
+      )}
+      {data && tab === "social" && (
+        <CopyBlock name="Legenda (Instagram e Facebook)" text={data.instagram} reminder={data.labels.instagram} />
+      )}
+      {data && tab === "video" && (
+        <div className="space-y-5">
+          <CopyBlock name="Texto na tela" text={data.video_hook} />
+          <CopyBlock name="Legenda (TikTok, Reels, Shorts, Kwai)" text={data.video_caption} reminder={data.labels.video} />
+          <CopyBlock name="Título do YouTube Shorts" text={data.shorts_title} />
+        </div>
+      )}
+    </FolderTabs>
   );
 }
 
@@ -213,105 +314,59 @@ function DraftRow({ draft }: { draft: Draft }) {
   const approve = useApproveDraft();
   const reject = useRejectDraft();
   const editable = draft.status === "pending" || draft.status === "approved" || draft.status === "failed";
-  const priceText = draft.price_override === null ? "" : formatBRL(draft.price_override).replace("R$ ", "");
 
   return (
-    <article className="grid gap-6 border-b border-line py-8 md:grid-cols-[minmax(0,22rem)_1fr]">
-      <TelegramPreview draft={draft} />
-      <div className="min-w-0 space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+    <article className="space-y-4 border-b border-line py-8">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="font-display text-xl font-semibold leading-snug">
             <a href={draft.product_url} target="_blank" rel="noreferrer" className="hover:underline">
               {draft.product_title}
             </a>
           </h2>
-          <PriceTag value={draft.effective_price} size="text-3xl" />
+          <p className="text-sm text-muted">
+            Criado em {formatDateSP(draft.created_at)}
+            {draft.scheduled_for && <>. Publicação em {formatDateSP(draft.scheduled_for)}</>}.
+          </p>
         </div>
-        <p className="text-sm text-muted">
-          Criado em {formatDateSP(draft.created_at)}
-          {draft.scheduled_for && <>. Publicação em {formatDateSP(draft.scheduled_for)}</>}.
-        </p>
-        {editable && (
-          <>
-            <div className="grid gap-4">
-              <AutoField
-                label="Título"
-                draftId={draft.id}
-                initial={draft.headline ?? ""}
-                maxLength={120}
-                toPatch={(v) => (v.trim() ? { headline: v } : "O título não pode ficar vazio.")}
-              />
-              <AutoField
-                label="Texto"
-                draftId={draft.id}
-                initial={draft.text}
-                multiline
-                maxLength={600}
-                toPatch={(v) => (v.trim() ? { text: v } : "O texto não pode ficar vazio.")}
-                hint="O #publi, o preço com data e o link entram sempre, automaticamente."
-              />
-              <div className="grid gap-4 sm:grid-cols-[11rem_1fr]">
-                <AutoField
-                  label="Preço"
-                  draftId={draft.id}
-                  prefix="R$"
-                  initial={priceText}
-                  placeholder={formatBRL(draft.price).replace("R$ ", "")}
-                  toPatch={(v) => {
-                    const price = parsePrice(v);
-                    if (price === null) return "Use um valor como 29,90.";
-                    return { price_override: price ?? null };
-                  }}
-                  hint="Vazio usa o preço da loja."
-                />
-                <AutoField
-                  label="Link"
-                  draftId={draft.id}
-                  initial={draft.link_override ?? ""}
-                  placeholder="Link rastreado automático"
-                  toPatch={(v) => {
-                    if (!v.trim()) return { link_override: null };
-                    return isHttpsUrl(v.trim()) ? { link_override: v.trim() } : "O link precisa começar com https://";
-                  }}
-                  hint={
-                    draft.link_override
-                      ? "Link seu: as vendas deste post não aparecem em Resultados."
-                      : "Vazio cria um link rastreado na hora de publicar."
-                  }
-                />
-              </div>
-            </div>
-            <Regenerate draft={draft} />
-            <OtherPlatforms draft={draft} />
-            <div className="flex flex-wrap items-end gap-2 border-t border-line pt-4">
-              <label className="text-sm">
-                <span className="mb-1 block font-semibold">Horário de Brasília (opcional)</span>
-                <input
-                  type="datetime-local"
-                  value={when}
-                  onChange={(e) => setWhen(e.target.value)}
-                  className="rounded-md bg-surface px-2 py-1.5 ring-1 ring-line"
-                />
-              </label>
-              <Button
-                variant="primary"
-                disabled={approve.isPending}
-                onClick={() => approve.mutate({ id: draft.id, scheduledFor: when ? spLocalToISO(when) : undefined })}
-              >
-                {draft.status === "approved" ? "Reagendar" : draft.status === "failed" ? "Aprovar de novo" : "Aprovar"}
-              </Button>
-              <Button variant="danger" onClick={() => reject.mutate(draft.id)} disabled={reject.isPending}>
-                Rejeitar
-              </Button>
-            </div>
-            {!when && draft.status === "pending" && (
-              <p className="text-sm text-muted">Sem horário, o post vai para o próximo horário livre.</p>
-            )}
-            <ErrorNote error={approve.error ?? reject.error} />
-          </>
-        )}
-        {!editable && <OtherPlatforms draft={draft} />}
+        <PriceTag value={draft.effective_price} size="text-3xl" />
       </div>
+
+      <div className="grid gap-5 md:grid-cols-[minmax(0,18rem)_1fr]">
+        <MediaPanel draft={draft} />
+        <CopyPanel draft={draft} editable={editable} />
+      </div>
+
+      {editable && (
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <Regenerate draft={draft} />
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-sm">
+              <span className="mb-1 block font-semibold">Horário de Brasília (opcional)</span>
+              <input
+                type="datetime-local"
+                value={when}
+                onChange={(e) => setWhen(e.target.value)}
+                className="rounded-md bg-surface px-2 py-1.5 ring-1 ring-line"
+              />
+            </label>
+            <Button
+              variant="primary"
+              disabled={approve.isPending}
+              onClick={() => approve.mutate({ id: draft.id, scheduledFor: when ? spLocalToISO(when) : undefined })}
+            >
+              {draft.status === "approved" ? "Reagendar" : draft.status === "failed" ? "Aprovar de novo" : "Aprovar"}
+            </Button>
+            <Button variant="danger" onClick={() => reject.mutate(draft.id)} disabled={reject.isPending}>
+              Rejeitar
+            </Button>
+          </div>
+        </div>
+      )}
+      {editable && !when && draft.status === "pending" && (
+        <p className="text-right text-sm text-muted">Sem horário, o post vai para o próximo horário livre.</p>
+      )}
+      <ErrorNote error={approve.error ?? reject.error} />
     </article>
   );
 }

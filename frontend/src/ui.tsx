@@ -103,5 +103,61 @@ export function Loading() {
   return <p className="text-muted">Carregando…</p>;
 }
 
-export const th = "px-3 py-2 text-left text-sm font-semibold text-muted";
+/** Folder tabs: the active tab joins the panel below it. Arrow keys move between tabs. */
+export function FolderTabs<T extends string>(props: {
+  label: string;
+  tabs: { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
+  idPrefix: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  const index = props.tabs.findIndex((t) => t.id === props.value);
+  const onKey = (e: React.KeyboardEvent) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    const next = props.tabs[(index + step + props.tabs.length) % props.tabs.length];
+    props.onChange(next.id);
+    document.getElementById(`${props.idPrefix}-tab-${next.id}`)?.focus();
+  };
+  return (
+    <div className={`flex min-w-0 flex-col ${props.className ?? ""}`}>
+      <div role="tablist" aria-label={props.label} onKeyDown={onKey} className="-mb-px flex overflow-x-auto">
+        {props.tabs.map((t) => {
+          const active = t.id === props.value;
+          return (
+            <button
+              key={t.id}
+              id={`${props.idPrefix}-tab-${t.id}`}
+              role="tab"
+              type="button"
+              aria-selected={active}
+              aria-controls={`${props.idPrefix}-panel`}
+              tabIndex={active ? 0 : -1}
+              onClick={() => props.onChange(t.id)}
+              className={`whitespace-nowrap rounded-t-md border px-3.5 py-1.5 text-sm font-semibold ${
+                active
+                  ? "relative z-10 border-ink/25 border-b-surface bg-surface text-ink"
+                  : "border-transparent text-muted hover:text-ink"
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+      <div
+        id={`${props.idPrefix}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${props.idPrefix}-tab-${props.value}`}
+        className="flex-1 rounded-b-lg rounded-tr-lg border border-ink/25 bg-surface p-4"
+      >
+        {props.children}
+      </div>
+    </div>
+  );
+}
+
+export const th ="px-3 py-2 text-left text-sm font-semibold text-muted";
 export const td = "px-3 py-2.5 align-top";
