@@ -72,11 +72,25 @@ export interface Product {
 
 export type DraftStatus = "pending" | "approved" | "published" | "rejected" | "expired" | "failed";
 
+export interface DraftMeta {
+  model: string | null;
+  pool: "free" | "paid" | "template";
+  prompt_version: string;
+  generated_at: string;
+}
+
 export interface Draft {
   id: number;
   product_id: number;
   product_title: string;
+  product_url: string;
   price: Money | null;
+  effective_price: Money;
+  price_override: Money | null;
+  link_override: string | null;
+  headline: string | null;
+  has_content: boolean;
+  meta: DraftMeta | null;
   channel: string;
   text: string;
   image_url: string | null;
@@ -130,4 +144,42 @@ export interface SettingsData {
   schedules: Record<string, string>;
   posting_window: PostingWindow;
   connectors: { shopee: "configured" | "fixture"; telegram: "configured" | "missing"; publish_enabled: boolean };
+}
+
+export interface DraftTexts {
+  telegram_html: string;
+  whatsapp: string;
+  pinterest_title: string;
+  pinterest_description: string;
+  instagram: string;
+  facebook: string;
+  video_hook: string;
+  video_caption: string;
+  shorts_title: string;
+  labels: Record<string, string>;
+}
+
+export interface LlmSettings {
+  free: string[];
+  paid: string[];
+  paid_enabled: boolean;
+  paid_daily_cap: number;
+  api_key?: "configured" | "missing";
+}
+
+export interface LlmCall {
+  id: number;
+  draft_id: number | null;
+  model: string | null;
+  pool: "free" | "paid" | "template";
+  ok: boolean;
+  error: string | null;
+  latency_ms: number | null;
+  cost: number | null;
+  created_at: string;
+}
+
+export interface LlmStatus {
+  alert: { count: number; paid: number; template: number; last_error: string | null; since: string | null };
+  recent: LlmCall[];
 }

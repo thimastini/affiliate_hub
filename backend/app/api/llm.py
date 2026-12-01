@@ -2,7 +2,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
@@ -63,7 +63,12 @@ def _call_dict(c: LlmCall) -> dict:
 def status(session: Session = Depends(get_session)):
     ack = session.get(Setting, ACK_KEY)
     since = datetime.fromisoformat(ack.value["at"]) if ack else None
-    stmt = select(LlmCall).where(LlmCall.pool.in_(["paid", "template"])).order_by(LlmCall.id.desc())
+    # Alert on copy actually written by a paid model, or on falling back to the template.
+    stmt = (
+        select(LlmCall)
+        .where(or_(and_(LlmCall.pool == "paid", LlmCall.ok), LlmCall.pool == "template"))
+        .order_by(LlmCall.id.desc())
+    )
     if since:
         stmt = stmt.where(LlmCall.created_at > since)
     events = session.scalars(stmt).all()

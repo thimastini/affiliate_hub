@@ -3,6 +3,9 @@ import {
   api,
   type Draft,
   type DraftStatus,
+  type DraftTexts,
+  type LlmSettings,
+  type LlmStatus,
   type Job,
   type JobRun,
   type Niche,
@@ -38,9 +41,9 @@ export const useProducts = (params: { q: string; nicheId: number | null; sort: s
 export const useDrafts = (status: DraftStatus) =>
   useQuery({ queryKey: ["drafts", status], queryFn: () => api.get<Draft[]>(`/drafts?status=${status}`) });
 
-export const useDraftPreview = (id: number, text: string) =>
+export const useDraftPreview = (id: number, version: string) =>
   useQuery({
-    queryKey: ["preview", id, text],
+    queryKey: ["preview", id, version],
     queryFn: () => api.get<{ html: string }>(`/drafts/${id}/preview`),
   });
 
@@ -77,11 +80,39 @@ export const usePatchProduct = () =>
     return api.patch<Product>(`/products/${id}`, body);
   }, [["products"]]);
 
-export const useSaveDraftText = () =>
-  useInvalidating((v: { id: number; text: string }) => api.patch<Draft>(`/drafts/${v.id}`, { text: v.text }), [
+export type DraftPatch = Partial<{
+  headline: string;
+  text: string;
+  price_override: number | null;
+  link_override: string | null;
+}>;
+
+export const usePatchDraft = () =>
+  useInvalidating((v: { id: number; patch: DraftPatch }) => api.patch<Draft>(`/drafts/${v.id}`, v.patch), [
     ["drafts"],
     ["preview"],
+    ["texts"],
   ]);
+
+export const useRegenerate = () =>
+  useInvalidating(
+    (v: { id: number; pool: "free" | "paid" }) => api.post<Draft>(`/drafts/${v.id}/regenerate`, { pool: v.pool }),
+    [["drafts"], ["preview"], ["texts"], ["llmStatus"]],
+  );
+
+export const useDraftTexts = (id: number, enabled: boolean) =>
+  useQuery({ queryKey: ["texts", id], queryFn: () => api.get<DraftTexts>(`/drafts/${id}/texts`), enabled });
+
+export const useLlmSettings = () =>
+  useQuery({ queryKey: ["llmSettings"], queryFn: () => api.get<LlmSettings>("/settings/llm") });
+
+export const useSaveLlmSettings = () =>
+  useInvalidating((s: LlmSettings) => api.put("/settings/llm", s), [["llmSettings"]]);
+
+export const useLlmStatus = () =>
+  useQuery({ queryKey: ["llmStatus"], queryFn: () => api.get<LlmStatus>("/llm/status"), refetchInterval: 60_000 });
+
+export const useAckLlm = () => useInvalidating(() => api.post("/llm/ack"), [["llmStatus"]]);
 
 export const useApproveDraft = () =>
   useInvalidating(

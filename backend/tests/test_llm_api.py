@@ -97,3 +97,10 @@ def test_status_counts_since_ack(client, session, did):
     assert len(client.get("/api/llm/status").json()["recent"]) >= 3
     client.post("/api/llm/ack")
     assert client.get("/api/llm/status").json()["alert"]["count"] == 0
+
+
+def test_failed_paid_attempts_are_not_counted_as_paid_use(client, session, did):
+    session.add(LlmCall(draft_id=did, model="p1", pool="paid", ok=False, error="rate_limit: x"))
+    session.commit()
+    alert = client.get("/api/llm/status").json()["alert"]
+    assert (alert["count"], alert["paid"]) == (0, 0)

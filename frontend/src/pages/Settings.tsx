@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Niche, PostingWindow } from "../api/client";
 import { useSaveNiches, useSaveSchedules, useSaveWindow, useSettings } from "../api/hooks";
 import { Button, ErrorNote, Loading, PageHeader } from "../ui";
+import { AiModels } from "./AiModels";
 import { jobNames } from "./Jobs";
 
 const input = "rounded-md bg-surface px-3 py-2 ring-1 ring-line";
@@ -159,6 +160,9 @@ export default function Settings() {
             {c.publish_enabled ? "ativa, posts são enviados de verdade." : "desativada, posts só são simulados."}
           </li>
         </ul>
+      </Section>
+      <Section title="Modelos de IA" intro="Quem escreve os textos dos rascunhos. A lista grátis vem primeiro; a paga é o reserva.">
+        <AiModels />
       </Section>
       <Section title="Nichos" intro="A busca de ofertas usa as palavras-chave dos nichos ativos, separadas por vírgula.">
         <NichesEditor initial={data.niches} />

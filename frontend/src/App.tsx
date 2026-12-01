@@ -1,5 +1,6 @@
 import { NavLink, Route, Routes } from "react-router";
-import { useSettings } from "./api/hooks";
+import { useAckLlm, useLlmStatus, useSettings } from "./api/hooks";
+import { formatDateSP } from "./lib/format";
 import Drafts from "./pages/Drafts";
 import Jobs from "./pages/Jobs";
 import Overview from "./pages/Overview";
@@ -33,6 +34,37 @@ function TestModeBanner() {
   );
 }
 
+function AiAlertBanner() {
+  const { data } = useLlmStatus();
+  const ack = useAckLlm();
+  const alert = data?.alert;
+  if (!alert || alert.count === 0) return null;
+  const parts = [
+    alert.paid > 0 && `usou modelos pagos ${alert.paid}×`,
+    alert.template > 0 && `caiu no texto padrão ${alert.template}×`,
+  ].filter(Boolean);
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-ink px-6 py-2.5 text-sm text-white">
+      <p className="min-w-0 flex-1">
+        <strong className="text-tag">A IA {parts.join(" e ")}</strong>
+        {alert.since ? ` desde ${formatDateSP(alert.since)}` : ""}.
+        {alert.last_error && <span className="text-white/75"> Último erro: {alert.last_error.slice(0, 120)}</span>}
+      </p>
+      <a href="/ajustes" className="font-semibold underline underline-offset-4">
+        Ver em Ajustes
+      </a>
+      <button
+        type="button"
+        onClick={() => ack.mutate(undefined)}
+        disabled={ack.isPending}
+        className="rounded-md bg-tag px-3 py-1 font-semibold text-ink"
+      >
+        Entendi
+      </button>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <div className="min-h-screen md:grid md:grid-cols-[13rem_1fr]">
@@ -62,6 +94,7 @@ export default function App() {
         </nav>
       </aside>
       <div className="min-w-0">
+        <AiAlertBanner />
         <TestModeBanner />
         <main className="mx-auto max-w-6xl px-5 py-8 md:px-10">
           <Routes>
