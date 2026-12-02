@@ -323,7 +323,7 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
   const video = draft.media.find((m) => m.kind === "video");
   const ref = useRef<HTMLVideoElement>(null);
   const [speed, setSpeed] = useState("1");
-  const [loop, setLoop] = useState(false);
+  const [loop, setLoop] = useState(true);
   const [duration, setDuration] = useState<number | null>(null);
   const { uploads, start } = useUploads(draft.id);
   const remove = useDeleteMedia();
