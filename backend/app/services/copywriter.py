@@ -7,13 +7,12 @@ from contextlib import nullcontext
 from datetime import datetime, time, timedelta
 from typing import Literal, Protocol
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
-
 from app.llm.brief import DEFAULT_POOLS, PROMPT_VERSION, Facts, build_messages
 from app.llm.openrouter import LLMError, LLMResult
 from app.llm.validate import check, normalize_hashtags
-from app.models import Draft, LlmCall, Niche, Product, Setting
+from app.store import Db, catalog, drafts
+from app.store.records import Draft, LlmCall, Product
+from app.store.users import get_setting
 from app.timeutil import SP, now_utc, to_sp
 
 Mode = Literal["auto", "free", "paid"]
@@ -40,9 +39,8 @@ class Client(Protocol):
     def complete(self, model: str, messages: list[dict], strict_schema: bool = True) -> LLMResult: ...
 
 
-def llm_config(session: Session) -> dict:
-    row = session.get(Setting, "llm")
-    return {**DEFAULT_POOLS, **DEFAULTS, **(row.value if row else {})}
+def llm_config(db: Db) -> dict:
+    return {**DEFAULT_POOLS, **DEFAULTS, **get_setting(db, "llm")}
 
 
 def _short_name(title: str) -> str:
@@ -68,10 +66,10 @@ def template_content(product: Product) -> dict:
     }
 
 
-def free_availability(session: Session, now: datetime | None = None) -> dict:
+def free_availability(db: Db, now: datetime | None = None) -> dict:
     """Is any free model usable right now? If not, when does the first one come back?"""
     now = now or now_utc()
-    cfg = llm_config(session)
+    cfg = llm_config(db)
     models = cfg["free"]
     ends = [COOLDOWNS[m] for m in models if m in COOLDOWNS and COOLDOWNS[m] > now]
     if not cfg["free_enabled"] or not models:
@@ -81,8 +79,8 @@ def free_availability(session: Session, now: datetime | None = None) -> dict:
     return {"enabled": True, "available": False, "available_at": min(ends)}
 
 
-def facts_for(session: Session, product: Product) -> Facts:
-    niche = session.get(Niche, product.niche_id) if product.niche_id else None
+def facts_for(db: Db, product: Product) -> Facts:
+    niche = catalog.get_niche(db, product.niche_id) if product.niche_id else None
     return Facts(
         title=product.title,
         price=product.price or 0,
@@ -94,16 +92,18 @@ def facts_for(session: Session, product: Product) -> Facts:
     )
 
 
-def _log(session: Session, draft: Draft, pool: str, model: str | None, ok: bool, error: str | None = None,
+def _log(db: Db, draft: Draft, pool: str, model: str | None, ok: bool, error: str | None = None,
          result: LLMResult | None = None) -> None:
-    session.add(LlmCall(
-        draft_id=draft.id, model=model, pool=pool, ok=ok, error=error,
+    cost = result.cost if result else None
+    drafts.log_llm_call(db, LlmCall(
+        id="", draft_id=draft.id, model=model, pool=pool, ok=ok, error=error,
         latency_ms=result.latency_ms if result else None,
         prompt_tokens=result.prompt_tokens if result else None,
         completion_tokens=result.completion_tokens if result else None,
-        cost=result.cost if result else None,
+        cost=cost, billed=ok or (error or "").startswith("invalid:"),
     ))
-    session.commit()  # commit each attempt: no write lock is held while the next model call runs
+    if cost and cost > 0:
+        draft.ai_cost = (draft.ai_cost or 0) + cost  # the store added it too; keep the copy we'll save in step
 
 
 def _normalize(data: dict) -> None:
@@ -122,19 +122,12 @@ def _apply(draft: Draft, data: dict, model: str | None, pool: str, now: datetime
     draft.text = data["message"]["hook"]
 
 
-def _paid_today(session: Session, now: datetime) -> int:
+def _paid_today(db: Db, now: datetime) -> int:
     start = datetime.combine(to_sp(now).date(), time(0), tzinfo=SP)
-    return session.scalar(
-        select(func.count(LlmCall.id)).where(
-            LlmCall.pool == "paid",
-            LlmCall.created_at >= start,
-            # Billed attempts only: successes, and answers that came back but failed validation.
-            (LlmCall.ok.is_(True)) | (LlmCall.error.like("invalid:%")),
-        )
-    ) or 0
+    return drafts.paid_calls_since(db, start)  # billed attempts: successes and answers that failed validation
 
 
-def write_copy(session: Session, draft: Draft, client: Client | None, mode: Mode = "auto",
+def write_copy(db: Db, draft: Draft, client: Client | None, mode: Mode = "auto",
                now: datetime | None = None, deadline_s: float | None = None) -> str:
     """Fill draft.content/headline/text. Returns the pool that wrote it: free | paid | template.
 
@@ -143,8 +136,8 @@ def write_copy(session: Session, draft: Draft, client: Client | None, mode: Mode
     """
     now = now or now_utc()
     started = _clock()
-    product = session.get(Product, draft.product_id)
-    cfg = llm_config(session)
+    product = catalog.get_product(db, draft.product_id)
+    cfg = llm_config(db)
     reason = "no api key"
 
     def at() -> datetime:  # "now" moved forward by the time already spent on slow models
@@ -157,7 +150,7 @@ def write_copy(session: Session, draft: Draft, client: Client | None, mode: Mode
         if mode == "paid" or (mode == "auto" and cfg["paid_enabled"]):
             pools.append(("paid", cfg["paid"]))
         reason = "free models are turned off" if mode == "free" else "no models configured"
-        messages = build_messages(facts_for(session, product))
+        messages = build_messages(facts_for(db, product))
         out_of_time = False
         for pool, models in pools:
             capped = False
@@ -170,15 +163,15 @@ def write_copy(session: Session, draft: Draft, client: Client | None, mode: Mode
                     reason = f"{model} cooling down until {to_sp(resting):%H:%M}"
                     continue
                 with _paid_lock if pool == "paid" else nullcontext():
-                    if pool == "paid" and _paid_today(session, now) >= cfg["paid_daily_cap"]:
+                    if pool == "paid" and _paid_today(db, now) >= cfg["paid_daily_cap"]:
                         reason, capped = "paid daily cap reached", True
                         break
-                    outcome = _attempt(session, draft, client, pool, model, messages, at)
+                    outcome = _attempt(db, draft, client, pool, model, messages, at)
                 if isinstance(outcome, str):
                     reason = outcome
                     continue
                 _apply(draft, outcome.data, outcome.model, pool, now)
-                session.commit()
+                drafts.save(db, draft)
                 return pool
             if out_of_time or capped:
                 break
@@ -188,11 +181,12 @@ def write_copy(session: Session, draft: Draft, client: Client | None, mode: Mode
         # An explicit regenerate that found no model keeps the copy (and hand edits) it already had.
         raise CopyUnavailable(reason)
     _apply(draft, template_content(product), None, "template", now)
-    _log(session, draft, "template", None, False, reason)
+    _log(db, draft, "template", None, False, reason)
+    drafts.save(db, draft)
     return "template"
 
 
-def _attempt(session: Session, draft: Draft, client: Client, pool: str, model: str, messages: list[dict],
+def _attempt(db: Db, draft: Draft, client: Client, pool: str, model: str, messages: list[dict],
              at) -> LLMResult | str:
     """One model call, logged. Returns the result, or the failure reason."""
     try:
@@ -204,17 +198,17 @@ def _attempt(session: Session, draft: Draft, client: Client, pool: str, model: s
             wait = FAILURE_COOLDOWN.get(exc.kind, 0)
         if wait:
             COOLDOWNS[model] = at() + timedelta(seconds=wait)
-        _log(session, draft, pool, model, False, str(exc))
+        _log(db, draft, pool, model, False, str(exc))
         return str(exc)
     except Exception as exc:  # an unexpected client bug must never stop the draft job
         reason = f"unexpected: {type(exc).__name__}: {exc}"
-        _log(session, draft, pool, model, False, reason)
+        _log(db, draft, pool, model, False, reason)
         return reason
     _normalize(result.data)
     problems = check(result.data)
     if problems:
         reason = "invalid: " + "; ".join(problems[:3])
-        _log(session, draft, pool, model, False, reason, result)
+        _log(db, draft, pool, model, False, reason, result)
         return reason
-    _log(session, draft, pool, result.model, True, None, result)
+    _log(db, draft, pool, result.model, True, None, result)
     return result

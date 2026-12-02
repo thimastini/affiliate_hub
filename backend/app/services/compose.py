@@ -11,7 +11,7 @@ from datetime import datetime
 from decimal import Decimal
 from html import escape, unescape
 
-from app.models import Draft, Offer, Product
+from app.store.records import Draft, Product
 from app.services.copywriter import template_content
 from app.services.drafts import format_brl
 
@@ -46,16 +46,16 @@ def content_of(draft: Draft, product: Product) -> dict:
     return draft.content or template_content(product)
 
 
-def price_and_date(draft: Draft, product: Product, offer: Offer | None) -> tuple[Decimal, datetime]:
+def price_and_date(draft: Draft, product: Product) -> tuple[Decimal, datetime]:
     if draft.price_override:
         return draft.price_override, draft.price_set_at or draft.created_at
-    return product.price or Decimal(0), offer.seen_at if offer else draft.created_at
+    return product.price or Decimal(0), product.seen_at or draft.created_at
 
 
-def _price_line(draft: Draft, product: Product, offer: Offer | None) -> str:
+def _price_line(draft: Draft, product: Product) -> str:
     # No "(preço visto em …)": real deal channels don't use it, and approved drafts with a price older
     # than 48 h expire before publishing (services/drafts.PRICE_MAX_AGE).
-    return f"✅ {format_brl(price_and_date(draft, product, offer)[0])}"
+    return f"✅ {format_brl(price_and_date(draft, product)[0])}"
 
 
 def _headline_hook(draft: Draft, content: dict) -> tuple[str, str]:
@@ -75,7 +75,7 @@ def _kicker(content: dict) -> list[str]:
     return [kicker.upper()] if kicker else []
 
 
-def telegram_html(draft: Draft, product: Product, offer: Offer | None, link: str) -> str:
+def telegram_html(draft: Draft, product: Product, link: str) -> str:
     content = content_of(draft, product)
     headline, hook = _headline_hook(draft, content)
     return "\n".join([
@@ -83,43 +83,43 @@ def telegram_html(draft: Draft, product: Product, offer: Offer | None, link: str
         f"➡️ <b>{escape(headline, quote=True)}</b>",
         escape(hook, quote=True),
         "",
-        _price_line(draft, product, offer),
+        _price_line(draft, product),
         f"🛒 {escape(link, quote=True)}",
         "",
         PUBLI,
     ])
 
 
-def telegram_text(draft: Draft, product: Product, offer: Offer | None, link: str) -> str:
+def telegram_text(draft: Draft, product: Product, link: str) -> str:
     """The Telegram message as plain text, for posting it by hand."""
-    return unescape(re.sub(r"</?b>", "", telegram_html(draft, product, offer, link)))
+    return unescape(re.sub(r"</?b>", "", telegram_html(draft, product, link)))
 
 
-def for_channel(channel: str, draft: Draft, product: Product, offer: Offer | None, link: str) -> tuple[str, dict]:
+def for_channel(channel: str, draft: Draft, product: Product, link: str) -> tuple[str, dict]:
     """What an automatic channel posts: the main text, plus extra fields that channel needs."""
     if channel == "pinterest":
-        t = platform_texts(draft, product, offer)
+        t = platform_texts(draft, product)
         return t["pinterest_description"], {"title": t["pinterest_title"], "link": link}
     if channel == "instagram":
-        return platform_texts(draft, product, offer)["instagram"], {}
+        return platform_texts(draft, product)["instagram"], {}
     if channel in ("tiktok", "youtube"):
-        t = platform_texts(draft, product, offer)
+        t = platform_texts(draft, product)
         return t["video_caption"], {"title": t["shorts_title"]}
-    return telegram_html(draft, product, offer, link), {}
+    return telegram_html(draft, product, link), {}
 
 
 def _plain_whatsapp(text: str) -> str:
     return re.sub(r"[*_~`]", "", text)
 
 
-def platform_texts(draft: Draft, product: Product, offer: Offer | None) -> dict[str, str]:
+def platform_texts(draft: Draft, product: Product) -> dict[str, str]:
     c = content_of(draft, product)
     headline, hook = _headline_hook(draft, c)
     caption, tags = with_publi(c["social"]["caption"]), _tags(c["social"]["hashtags"])
     link_line = f"🛒 {draft.link_override or LINK_PLACEHOLDER}"
     return {
         "whatsapp": "\n".join([*map(_plain_whatsapp, _kicker(c)), f"*{_plain_whatsapp(headline)}*",
-                               _plain_whatsapp(hook), "", _price_line(draft, product, offer), link_line, "", PUBLI]),
+                               _plain_whatsapp(hook), "", _price_line(draft, product), link_line, "", PUBLI]),
         "pinterest_title": c["pinterest"]["title"],
         "pinterest_description": f"{with_publi(c['pinterest']['description'])}\n\n{_tags(c['pinterest']['hashtags'])}",
         "instagram": f"{caption}\n\n{CTA['instagram']}\n\n{tags}",

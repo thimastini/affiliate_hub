@@ -1,10 +1,9 @@
 from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 
-from sqlalchemy import select, update
-from sqlalchemy.orm import Session
-
-from app.models import Draft, Setting
+from app.store import Db, catalog, drafts
+from app.store.records import Draft
+from app.store.users import get_setting
 from app.timeutil import SP, as_utc, now_utc, to_sp
 
 PRICE_MAX_AGE = timedelta(hours=48)  # an approved draft never goes out with an older price
@@ -19,21 +18,14 @@ def format_brl(value: Decimal) -> str:
 DEFAULT_WINDOW = {"start_hour": 8, "end_hour": 22, "interval_minutes": 60}
 
 
-def posting_window(session: Session) -> dict:
-    row = session.get(Setting, "posting_window")
-    return {**DEFAULT_WINDOW, **(row.value if row else {})}
+def posting_window(db: Db) -> dict:
+    return {**DEFAULT_WINDOW, **get_setting(db, "posting_window")}
 
 
-def next_free_slot(session: Session, channel: str, after: datetime) -> datetime:
-    w = posting_window(session)
-    taken = {
-        as_utc(t)
-        for t in session.scalars(
-            select(Draft.scheduled_for).where(
-                Draft.channel == channel, Draft.status == "approved", Draft.scheduled_for.is_not(None)
-            )
-        )
-    }
+def next_free_slot(db: Db, channel: str, after: datetime) -> datetime:
+    w = posting_window(db)
+    taken = {as_utc(d.scheduled_for) for d in drafts.with_status(db, "approved")
+             if d.channel == channel and d.scheduled_for}
     after = as_utc(after)
     day = to_sp(after).date()
     for _ in range(366):
@@ -48,10 +40,8 @@ def next_free_slot(session: Session, channel: str, after: datetime) -> datetime:
     raise RuntimeError("no free posting slot within a year")
 
 
-def approve_draft(
-    session: Session, draft_id: int, when: datetime | None = None, now: datetime | None = None
-) -> Draft:
-    draft = session.get(Draft, draft_id)
+def approve_draft(db: Db, draft_id: str, when: datetime | None = None, now: datetime | None = None) -> Draft:
+    draft = drafts.get(db, draft_id)
     if draft is None:
         raise LookupError(f"draft {draft_id} not found")
     if draft.status not in ("pending", "approved", "failed"):
@@ -59,24 +49,17 @@ def approve_draft(
     now = now or now_utc()
     draft.status = "approved"
     draft.approved_at = now
-    draft.scheduled_for = when or next_free_slot(session, draft.channel, now)
-    session.commit()
-    return draft
+    draft.scheduled_for = when or next_free_slot(db, draft.channel, now)
+    return drafts.save(db, draft)
 
 
-def expire_stale_drafts(session: Session, now: datetime) -> int:
-    from app.jobs.ingest import latest_offer  # local import: ingest imports nothing from here
-
-    expired = 0
-    for d in session.scalars(select(Draft).where(Draft.status == "approved")).all():
-        offer = latest_offer(session, d.product_id)
-        if offer is None or offer.seen_at < now - PRICE_MAX_AGE:
-            d.status = "expired"
-            expired += 1
-    result = session.execute(
-        update(Draft)
-        .where(Draft.status == "pending", Draft.created_at < now - PENDING_MAX_AGE)
-        .values(status="expired")
-    )
-    session.commit()
-    return expired + result.rowcount
+def expire_stale_drafts(db: Db, now: datetime) -> int:
+    approved = drafts.with_status(db, "approved")
+    products = catalog.get_products(db, list({d.product_id for d in approved}))
+    stale = [d for d in approved
+             if d.product_id not in products or products[d.product_id].seen_at < now - PRICE_MAX_AGE]
+    stale += drafts.older_than(db, "pending", now - PENDING_MAX_AGE)
+    for d in stale:
+        d.status = "expired"
+        drafts.save(db, d)
+    return len(stale)

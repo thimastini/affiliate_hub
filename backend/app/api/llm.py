@@ -2,32 +2,23 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import and_, or_, select
-from sqlalchemy.orm import Session
-
+from app.auth import current_db
 from app.config import Settings, get_settings
-from app.db import get_session
-from app.models import LlmCall, Setting
 from app.services.copywriter import free_availability, llm_config
+from app.store import Db, drafts
+from app.store.records import LlmCall
+from app.store.users import get_setting, put_setting
 from app.timeutil import now_utc
 
 router = APIRouter()
 ACK_KEY = "llm_alert_ack_at"
-
-
-def _save(session: Session, key: str, value: dict) -> None:
-    row = session.get(Setting, key)
-    if row is None:
-        session.add(Setting(key=key, value=value))
-    else:
-        row.value = value
-    session.commit()
+ALERT_WINDOW = 200  # shortcut: the alert counts at most the latest 200 calls since the last ack
 
 
 @router.get("/settings/llm")
-def get_llm_settings(session: Session = Depends(get_session), settings: Settings = Depends(get_settings)):
+def get_llm_settings(db: Db = Depends(current_db), settings: Settings = Depends(get_settings)):
     # Report whether the key is set; never its value.
-    return {**llm_config(session), "api_key": "configured" if settings.openrouter_api_key else "missing"}
+    return {**llm_config(db), "api_key": "configured" if settings.openrouter_api_key else "missing"}
 
 
 class LlmSettings(BaseModel):
@@ -52,10 +43,10 @@ class LlmSettings(BaseModel):
 
 
 @router.put("/settings/llm")
-def put_llm_settings(body: LlmSettings, session: Session = Depends(get_session),
+def put_llm_settings(body: LlmSettings, db: Db = Depends(current_db),
                      settings: Settings = Depends(get_settings)):
-    _save(session, "llm", body.model_dump())
-    return get_llm_settings(session, settings)
+    put_setting(db, "llm", body.model_dump())
+    return get_llm_settings(db, settings)
 
 
 def _call_dict(c: LlmCall) -> dict:
@@ -66,18 +57,14 @@ def _call_dict(c: LlmCall) -> dict:
 
 
 @router.get("/llm/status")
-def status(session: Session = Depends(get_session)):
-    ack = session.get(Setting, ACK_KEY)
-    since = datetime.fromisoformat(ack.value["at"]) if ack else None
+def status(db: Db = Depends(current_db)):
+    ack = get_setting(db, ACK_KEY)
+    since = datetime.fromisoformat(ack["at"]) if ack else None
+    calls = drafts.llm_calls(db, limit=ALERT_WINDOW, since=since)
     # Alert on falling back to the template, and on paid copy while free models are meant to write it.
-    alerting = LlmCall.pool == "template"
-    if llm_config(session)["free_enabled"]:
-        alerting = or_(and_(LlmCall.pool == "paid", LlmCall.ok), alerting)
-    stmt = select(LlmCall).where(alerting).order_by(LlmCall.id.desc())
-    if since:
-        stmt = stmt.where(LlmCall.created_at > since)
-    events = session.scalars(stmt).all()
-    recent = session.scalars(select(LlmCall).order_by(LlmCall.id.desc()).limit(20)).all()
+    free_on = llm_config(db)["free_enabled"]
+    events = [c for c in calls if c.pool == "template" or (free_on and c.pool == "paid" and c.ok)]
+    recent = drafts.llm_calls(db, limit=20)
     return {
         "alert": {
             "count": len(events),
@@ -87,11 +74,11 @@ def status(session: Session = Depends(get_session)):
             "since": since,
         },
         "recent": [_call_dict(c) for c in recent],
-        "free": free_availability(session),
+        "free": free_availability(db),
     }
 
 
 @router.post("/llm/ack")
-def ack(session: Session = Depends(get_session)):
-    _save(session, ACK_KEY, {"at": now_utc().isoformat()})
-    return status(session)
+def ack(db: Db = Depends(current_db)):
+    put_setting(db, ACK_KEY, {"at": now_utc().isoformat()})
+    return status(db)

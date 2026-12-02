@@ -1,27 +1,24 @@
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import select
-
 from app.api.drafts import get_llm_client
 from app.config import Settings, get_settings
-from app.connectors.fixture import FixtureConnector
-from app.jobs.drafting import build_drafts
-from app.jobs.ingest import ingest_offers, score_products
-from app.models import Draft, LlmCall, Setting
+from app.store import drafts
+from app.store.records import LlmCall
+from app.store.users import put_setting
 from app.timeutil import now_utc
-from tests.test_copywriter import FakeClient, set_pools
+from tests.helpers import seeded_draft, set_pools
+from tests.test_copywriter import FakeClient
 from tests.test_llm_core import VALID
 
 
 @pytest.fixture
-def did(session):
-    ingest_offers(session, FixtureConnector())
-    score_products(session)
-    build_drafts(session, per_niche=1)
-    session.query(LlmCall).delete()  # drop the template row build_drafts logged (no client)
-    session.commit()
-    return session.scalar(select(Draft.id))
+def did(client, db):
+    return seeded_draft(db).id
+
+
+def log(db, did, **fields):
+    drafts.log_llm_call(db, LlmCall(id="", draft_id=did, **fields))
 
 
 def test_patch_price_and_link_validation(client, did):
@@ -34,10 +31,9 @@ def test_patch_price_and_link_validation(client, did):
     assert cleared["price_override"] is None and cleared["link_override"] is None
 
 
-def test_price_override_sets_price_set_at(client, session, did):
+def test_price_override_sets_price_set_at(client, db, did):
     client.patch(f"/api/drafts/{did}", json={"price_override": 25})
-    session.expire_all()
-    assert session.get(Draft, did).price_set_at is not None
+    assert drafts.get(db, did).price_set_at is not None
 
 
 def test_patch_headline_and_text_independently(client, did):
@@ -46,8 +42,8 @@ def test_patch_headline_and_text_independently(client, did):
     assert client.patch(f"/api/drafts/{did}", json={"headline": "x" * 121}).status_code == 422
 
 
-def test_regenerate_free_and_paid(client, session, did):
-    set_pools(session)
+def test_regenerate_free_and_paid(client, db, did):
+    set_pools(db)
     fake = FakeClient({"f1:free": VALID, "p1": VALID})
     client.app.dependency_overrides[get_llm_client] = lambda: fake
     body = client.post(f"/api/drafts/{did}/regenerate", json={"pool": "free"}).json()
@@ -58,10 +54,10 @@ def test_regenerate_free_and_paid(client, session, did):
     assert client.post(f"/api/drafts/{did}/regenerate", json={"pool": "x"}).status_code == 422
 
 
-def test_regenerate_rejected_on_published(client, session, did):
-    d = session.get(Draft, did)
+def test_regenerate_rejected_on_published(client, db, did):
+    d = drafts.get(db, did)
     d.status = "published"
-    session.commit()
+    drafts.save(db, d)
     assert client.post(f"/api/drafts/{did}/regenerate", json={"pool": "free"}).status_code == 409
 
 
@@ -84,14 +80,11 @@ def test_llm_settings_roundtrip_and_no_key_leak(client):
     assert client.put("/api/settings/llm", json={**new, "paid_daily_cap": -1}).status_code == 422
 
 
-def test_status_counts_since_ack(client, session, did):
-    session.add(Setting(key="llm", value={"free_enabled": True}))  # paid copy only alerts when free should write
-    session.add_all([
-        LlmCall(draft_id=did, model="p1", pool="paid", ok=True, created_at=now_utc() - timedelta(minutes=5)),
-        LlmCall(draft_id=did, model=None, pool="template", ok=False, error="all failed", created_at=now_utc() - timedelta(minutes=4)),
-        LlmCall(draft_id=did, model="f1:free", pool="free", ok=True, created_at=now_utc() - timedelta(minutes=3)),
-    ])
-    session.commit()
+def test_status_counts_since_ack(client, db, did):
+    put_setting(db, "llm", {"free_enabled": True})  # paid copy only alerts when free should write
+    log(db, did, model="p1", pool="paid", ok=True, created_at=now_utc() - timedelta(minutes=5))
+    log(db, did, model=None, pool="template", ok=False, error="all failed", created_at=now_utc() - timedelta(minutes=4))
+    log(db, did, model="f1:free", pool="free", ok=True, created_at=now_utc() - timedelta(minutes=3))
     alert = client.get("/api/llm/status").json()["alert"]
     assert (alert["count"], alert["paid"], alert["template"]) == (2, 1, 1)
     assert alert["last_error"] == "all failed"
@@ -100,44 +93,34 @@ def test_status_counts_since_ack(client, session, did):
     assert client.get("/api/llm/status").json()["alert"]["count"] == 0
 
 
-def test_failed_paid_attempts_are_not_counted_as_paid_use(client, session, did):
-    session.add(LlmCall(draft_id=did, model="p1", pool="paid", ok=False, error="rate_limit: x"))
-    session.commit()
+def test_failed_paid_attempts_are_not_counted_as_paid_use(client, db, did):
+    log(db, did, model="p1", pool="paid", ok=False, error="rate_limit: x")
     alert = client.get("/api/llm/status").json()["alert"]
     assert (alert["count"], alert["paid"]) == (0, 0)
 
 
-def test_draft_reports_what_its_ai_copy_cost(client, session, did):
+def test_draft_reports_what_its_ai_copy_cost(client, db, did):
     assert client.get("/api/drafts?status=pending").json()[0]["ai_cost"] is None
-    session.add_all([
-        LlmCall(draft_id=did, model="p1", pool="paid", ok=False, error="invalid: x", cost=0.0001),
-        LlmCall(draft_id=did, model="p1", pool="paid", ok=True, cost=0.0002),
-        LlmCall(draft_id=did, model="f1:free", pool="free", ok=True, cost=0),
-    ])
-    session.commit()
+    log(db, did, model="p1", pool="paid", ok=False, error="invalid: x", cost=0.0001)
+    log(db, did, model="p1", pool="paid", ok=True, cost=0.0002)
+    log(db, did, model="f1:free", pool="free", ok=True, cost=0)
     assert client.get("/api/drafts?status=pending").json()[0]["ai_cost"] == pytest.approx(0.0003)
 
 
-def test_published_drafts_say_when_they_went_out(client, session, did):
+def test_published_drafts_say_when_they_went_out(client, db, did):
     from datetime import UTC, datetime
 
-    from app.models import Post
-    from app.services.links import MANUAL
-
-    d = session.get(Draft, did)
-    d.status = "published"
-    session.add_all([
-        Post(draft_id=did, channel="telegram", external_post_id="m1", published_at=datetime(2026, 12, 1, 13, 34, tzinfo=UTC)),
-        Post(draft_id=did, channel="whatsapp", external_post_id=MANUAL, published_at=datetime(2026, 12, 1, 18, tzinfo=UTC)),
-    ])
-    session.commit()
+    d = drafts.get(db, did)
+    d.status, d.last_published_at = "published", datetime(2026, 12, 1, 13, 34, tzinfo=UTC)  # set by the bot's post only
+    drafts.save(db, d)
     got = client.get("/api/drafts?status=published").json()[0]["published_at"]
     assert got.startswith("2026-12-01T13:34")  # the bot's post, not the later hand copy
     assert client.get("/api/drafts?status=pending").json() == []
 
 
-def test_draft_counts_per_status(client, session, did):
-    session.get(Draft, did).status = "approved"
-    session.commit()
+def test_draft_counts_per_status(client, db, did):
+    d = drafts.get(db, did)
+    d.status = "approved"
+    drafts.save(db, d)
     counts = client.get("/api/drafts/counts").json()
     assert counts["approved"] == 1 and "published" not in counts

@@ -1,68 +1,125 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+import pytest
 
 from app.jobs.drafting import build_drafts
-from app.jobs.ingest import ingest_offers, score_products
-from app.models import Draft, Product
-from app.connectors.fixture import FixtureConnector
-from app.services.drafts import expire_stale_drafts, format_brl
+from app.services.drafts import approve_draft, expire_stale_drafts, format_brl
+from app.store import catalog, drafts
+from app.store.records import Draft, Niche, Product
+from app.store.users import ensure_user, update_user
 
-SEEN = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)
+NOW = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)  # 12:00 in São Paulo
 
 
 def test_format_brl_thousands():
     assert format_brl(Decimal("1234.5")) == "R$ 1.234,50"
 
 
-def ingest(session):
-    c = FixtureConnector()
-    ingest_offers(session, c)
-    score_products(session)
+@pytest.fixture
+def person(db):
+    ensure_user(db.client, db.uid, "u1@example.com", "Test")
+    catalog.save_niches(db, [Niche(id=f"n{i}", name=f"N{i}", keywords=["k"]) for i in (1, 2, 3)])
+    return db
 
 
-def test_build_drafts_no_duplicates(session):
-    ingest(session)
-    created = build_drafts(session, per_niche=5)
-    assert created == 5
-    assert build_drafts(session, per_niche=5) == 5  # next-best products, never the same ones
-    drafts = session.scalars(select(Draft)).all()
-    assert len(drafts) == 10
-    assert len({d.product_id for d in drafts}) == 10
-    assert all(d.status == "pending" and d.channel == "telegram" for d in drafts)
+def add_products(db, niche_id, scores, program="fixture"):
+    for i, s in enumerate(scores):
+        catalog.save_product(db, Product(id=f"{program}_{niche_id}_{i}", program=program, external_id=f"{niche_id}_{i}",
+                                         title=f"P {niche_id} {i}", url="https://x", price=Decimal("10"),
+                                         niche_id=niche_id, score=s, seen_at=NOW))
 
 
-def test_build_drafts_picks_highest_scores(session):
-    ingest(session)
-    build_drafts(session, per_niche=3)
-    picked = {d.product_id for d in session.scalars(select(Draft))}
-    top3 = set(session.scalars(select(Product.id).order_by(Product.score.desc()).limit(3)))
-    assert picked == top3
+def per_niche(db):
+    counts = {}
+    for d in drafts.list_drafts(db, None):
+        niche = catalog.get_product(db, d.product_id).niche_id
+        counts[niche] = counts.get(niche, 0) + 1
+    return [counts.get(n, 0) for n in ("n1", "n2", "n3")]
 
 
-def make_draft(session, status, approved_hours_ago):
-    product = session.scalar(select(Product))
-    d = Draft(product_id=product.id, channel="telegram", text="t", status=status,
-              approved_at=SEEN - timedelta(hours=approved_hours_ago),
-              created_at=SEEN - timedelta(hours=approved_hours_ago))
-    session.add(d)
-    session.commit()
-    return d
+def test_drafts_per_day_is_a_total_shared_in_turns(person):
+    for n in ("n1", "n2", "n3"):
+        add_products(person, n, [0.9, 0.8, 0.7, 0.6])
+    assert build_drafts(person, now=NOW) == 5
+    assert per_niche(person) == [2, 2, 1]
 
 
-def test_expire_approved_when_price_older_than_48h(session):
-    from app.models import Offer
+def test_a_niche_with_only_weak_products_passes_its_turn(person):
+    add_products(person, "n1", [0.9, 0.8, 0.7])
+    add_products(person, "n2", [0.2, 0.1])
+    add_products(person, "n3", [0.9, 0.25])
+    assert build_drafts(person, now=NOW) == 4
+    assert per_niche(person) == [3, 0, 1]
 
-    ingest(session)
-    approved = make_draft(session, "approved", 1)
-    pending = make_draft(session, "pending", 49)
-    for o in session.scalars(select(Offer)):
-        o.seen_at = SEEN - timedelta(hours=47)
-    session.commit()
-    assert expire_stale_drafts(session, SEEN) == 0
-    for o in session.scalars(select(Offer)):
-        o.seen_at = SEEN - timedelta(hours=49)
-    session.commit()
-    assert expire_stale_drafts(session, SEEN) == 1
-    assert (approved.status, pending.status) == ("expired", "pending")
+
+def test_the_daily_total_counts_drafts_already_made_today(person):
+    add_products(person, "n1", [0.9, 0.8, 0.7, 0.6, 0.5, 0.45])
+    update_user(person, {"drafts_per_day": 3})
+    assert build_drafts(person, now=NOW) == 3
+    assert build_drafts(person, now=NOW + timedelta(hours=1)) == 0
+    assert build_drafts(person, now=NOW + timedelta(days=1)) == 3  # a new São Paulo day
+
+
+def test_products_drafted_recently_are_not_drafted_again(person):
+    add_products(person, "n1", [0.9, 0.8])
+    update_user(person, {"drafts_per_day": 1})
+    build_drafts(person, now=NOW)
+    build_drafts(person, now=NOW + timedelta(days=1))
+    assert sorted(d.product_id for d in drafts.list_drafts(person, None)) == ["fixture_n1_0", "fixture_n1_1"]
+
+
+def test_only_the_given_programs_products_are_drafted(person):
+    add_products(person, "n1", [0.9], program="shopee")
+    add_products(person, "n1", [0.5], program="fixture")
+    assert build_drafts(person, program="fixture", now=NOW) == 1
+    assert [d.product_id for d in drafts.list_drafts(person, None)] == ["fixture_n1_0"]
+
+
+def test_new_drafts_get_template_copy_without_a_model(person):
+    add_products(person, "n1", [0.9])
+    build_drafts(person, now=NOW)
+    d = drafts.list_drafts(person, None)[0]
+    assert d.status == "pending" and d.channel == "telegram" and d.content
+
+
+def make_draft(db, status, hours_ago, seen_hours_ago):
+    add_products(db, "n1", [0.9])
+    p = catalog.get_product(db, "fixture_n1_0")
+    p.seen_at = NOW - timedelta(hours=seen_hours_ago)
+    catalog.save_product(db, p)
+    return drafts.save(db, Draft(id="", product_id=p.id, channel="telegram", text="t", status=status,
+                                 approved_at=NOW - timedelta(hours=hours_ago),
+                                 created_at=NOW - timedelta(hours=hours_ago)))
+
+
+def test_approved_drafts_expire_when_the_price_is_older_than_48h(person):
+    d = make_draft(person, "approved", 1, seen_hours_ago=47)
+    assert expire_stale_drafts(person, NOW) == 0
+    p = catalog.get_product(person, d.product_id)
+    p.seen_at = NOW - timedelta(hours=49)
+    catalog.save_product(person, p)
+    assert expire_stale_drafts(person, NOW) == 1
+    assert drafts.get(person, d.id).status == "expired"
+
+
+def test_pending_drafts_expire_after_7_days(person):
+    old = make_draft(person, "pending", 24 * 7 + 1, seen_hours_ago=1)
+    new = drafts.save(person, Draft(id="", product_id=old.product_id, channel="telegram", text="t", created_at=NOW))
+    assert expire_stale_drafts(person, NOW) == 1
+    assert (drafts.get(person, old.id).status, drafts.get(person, new.id).status) == ("expired", "pending")
+
+
+def test_approving_takes_the_next_free_slot(person):
+    a = make_draft(person, "pending", 1, seen_hours_ago=1)
+    b = drafts.save(person, Draft(id="", product_id=a.product_id, channel="telegram", text="t", created_at=NOW))
+    first = approve_draft(person, a.id, now=NOW)
+    second = approve_draft(person, b.id, now=NOW)
+    assert first.scheduled_for == NOW  # 12:00 São Paulo is a free slot
+    assert second.scheduled_for == first.scheduled_for + timedelta(hours=1)
+    assert drafts.get(person, a.id).status == "approved"
+
+
+def test_approving_a_missing_draft_raises(person):
+    with pytest.raises(LookupError):
+        approve_draft(person, "nope", now=NOW)

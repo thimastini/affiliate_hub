@@ -38,8 +38,9 @@ def test_recent_product_ids_and_created_since(db):
 
 def test_llm_calls_are_logged_and_add_to_the_drafts_cost(db):
     d = drafts.save(db, _d())
-    drafts.log_llm_call(db, LlmCall(id="", draft_id=d.id, model="m", pool="paid", ok=True, cost=0.002, created_at=NOW))
+    drafts.log_llm_call(db, LlmCall(id="", draft_id=d.id, model="m", pool="paid", ok=True, cost=0.002, created_at=NOW, billed=True))
     drafts.log_llm_call(db, LlmCall(id="", draft_id=d.id, model="m", pool="free", ok=False, created_at=NOW))
+    drafts.log_llm_call(db, LlmCall(id="", draft_id=d.id, model="m", pool="paid", ok=False, created_at=NOW))
     assert drafts.get(db, d.id).ai_cost == 0.002
     assert drafts.paid_calls_since(db, NOW - timedelta(hours=1)) == 1
-    assert sorted(c.pool for c in drafts.llm_calls(db, limit=5)) == ["free", "paid"]
+    assert sorted(c.pool for c in drafts.llm_calls(db, limit=5)) == ["free", "paid", "paid"]

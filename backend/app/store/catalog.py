@@ -27,6 +27,11 @@ def niches(db: Db, enabled_only: bool = False) -> list[Niche]:
     return [n for n in found if n.enabled] if enabled_only else found
 
 
+def get_niche(db: Db, niche_id: str) -> Niche | None:
+    snap = db.col("niches").document(niche_id).get()
+    return load(Niche, snap) if snap.exists else None
+
+
 def save_niches(db: Db, wanted: list[Niche]) -> None:
     """Replace the person's niches with `wanted` (new ones get an ID)."""
     col = db.col("niches")

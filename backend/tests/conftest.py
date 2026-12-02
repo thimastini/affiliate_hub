@@ -89,3 +89,12 @@ def db(fs):
     from app.store import Db
 
     return Db(fs, "u1")
+
+
+@pytest.fixture
+def person(db):
+    """The store of a signed-up person: their user doc and the default niche."""
+    from app.store.users import ensure_user
+
+    ensure_user(db.client, db.uid, "u1@example.com", "Test")
+    return db

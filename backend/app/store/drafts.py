@@ -12,7 +12,7 @@ LIVE = ["pending", "approved", "published"]  # a product with one of these recen
 index("drafts", ("status", "ASCENDING"), ("created_at", "DESCENDING"))
 index("drafts", ("status", "ASCENDING"), ("created_at", "ASCENDING"))
 index("drafts", ("status", "ASCENDING"), ("scheduled_for", "ASCENDING"))
-index("llmCalls", ("pool", "ASCENDING"), ("created_at", "ASCENDING"))
+index("llmCalls", ("pool", "ASCENDING"), ("billed", "ASCENDING"), ("created_at", "ASCENDING"))
 LIST_LIMIT = 100
 
 
@@ -102,6 +102,8 @@ def llm_calls(db: Db, limit: int = 20, since: datetime | None = None) -> list[Ll
 
 
 def paid_calls_since(db: Db, since: datetime) -> int:
+    """Billed paid calls since `since` (the paid daily cap)."""
     query = (db.col("llmCalls").where(filter=FieldFilter("pool", "==", "paid"))
+             .where(filter=FieldFilter("billed", "==", True))
              .where(filter=FieldFilter("created_at", ">=", encode(since))))
     return int(query.count().get()[0][0].value)

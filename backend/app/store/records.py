@@ -119,6 +119,7 @@ class LlmCall:
     completion_tokens: int | None = None
     cost: float | None = None
     created_at: datetime = field(default_factory=now_utc)
+    billed: bool = False  # OpenRouter charged for it: a success, or an answer that failed validation
 
 
 def _key(cls) -> str:

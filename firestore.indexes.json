@@ -107,6 +107,10 @@
           "order": "ASCENDING"
         },
         {
+          "fieldPath": "billed",
+          "order": "ASCENDING"
+        },
+        {
           "fieldPath": "created_at",
           "order": "ASCENDING"
         }
