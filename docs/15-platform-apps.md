@@ -40,6 +40,13 @@ Two settings still carry older names and need renaming in their consoles: the Me
 | Google Cloud (YouTube) | FID Achadinhos Hub | Consent screen "In production", unverified | [14-youtube-setup.md](14-youtube-setup.md) |
 | Firebase | project `fid-affiliate-hub` | Live: Google sign-in for the hub | — |
 
+**What each person sets up in Ajustes → Integrações (since 2026-12-02):** every tab shows numbered steps.
+
+- **Shopee:** the person pastes their own App ID and secret from affiliate.shopee.com.br → Open API. The hub runs one test search before saving, and the secret is never shown again. Commissions go to whoever's keys made the link. Without keys, the person gets sample products. Only the owner (the first email in `ALLOWED_EMAILS`) falls back to `SHOPEE_APP_ID`/`SHOPEE_APP_SECRET` from the server.
+- **Telegram:** one shared hub bot (`TELEGRAM_BOT_TOKEN`). The person adds the bot as an admin of their own channel with "Publicar mensagens", then types the `@canal` or `t.me/…` link. The hub checks the bot can post there before saving, and offers a test message. Only the owner falls back to `TELEGRAM_CHANNEL_ID`.
+- **O que publicar:** for each channel, the person picks the formats it may post (video, album/carousel, photo, text, as the platform allows). Each post uses the first allowed format the draft has. If the draft has none of them, it skips that channel.
+- Pinterest, Instagram, TikTok and YouTube are connected through each platform's own sign-in (sections below). Their app keys stay on the server.
+
 ## Pinterest
 
 Form at <https://developers.pinterest.com/apps/connect/>, submitted 2026-12-02. Denied by email the same day, with no reason given.
