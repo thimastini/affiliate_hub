@@ -2,7 +2,14 @@
 # Development uses docker-compose.dev.yml instead.
 services:
   affiliate_hub:
-    build: .
+    build:
+      context: .
+      # The dashboard's Firebase web config comes from the server's .env; the build stops if one is missing.
+      args:
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:?set it in .env}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:?set it in .env}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:?set it in .env}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:?set it in .env}
     image: affiliate_hub:latest
     ports:
       - "127.0.0.1:15177:8000"

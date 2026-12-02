@@ -5,6 +5,8 @@ WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
+# Firebase web config, passed in by docker-compose.yml from the server's .env (kept out of git).
+ARG VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_APP_ID
 RUN npm run build
 
 FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS app
