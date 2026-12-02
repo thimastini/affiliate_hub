@@ -210,3 +210,16 @@ def test_a_legacy_upload_post_mode_reads_as_direct(session):
     session.add(Setting(key="tiktok", value={"enabled": True, "mode": "upload_post"}))
     session.commit()
     assert tiktok.mode(session) == "direct"
+
+
+def test_a_public_account_gets_a_clear_message(tmp_path):
+    def handler(req):
+        if req.url.path.endswith("creator_info/query/"):
+            return _creator(["PUBLIC_TO_EVERYONE", "SELF_ONLY"])
+        return httpx.Response(403, json={"error": {"code": "unaudited_client_can_only_post_to_private_accounts",
+                                                   "message": "Please review our integration guidelines"}})
+
+    v = tmp_path / "v.mp4"
+    v.write_bytes(MP4)
+    with pytest.raises(RuntimeError, match="set your TikTok account to private"):
+        _direct(handler).publish("x", None, files=[("video", v, "video/mp4")])

@@ -111,6 +111,9 @@ class TikTokInboxPublisher:
         payload = resp.json() if resp.content else {}
         error = payload.get("error") or {}
         if resp.status_code >= 400 or error.get("code") not in (None, "ok"):
-            raise RuntimeError(f"tiktok {path} failed: {error.get('message') or error.get('code') or resp.status_code}")
+            if error.get("code") == "unaudited_client_can_only_post_to_private_accounts":
+                raise RuntimeError("tiktok: set your TikTok account to private; unaudited apps can only post to private accounts")
+            detail = " ".join(str(x) for x in (error.get("code"), error.get("message")) if x) or resp.status_code
+            raise RuntimeError(f"tiktok {path} failed: {detail}")
         return payload["data"]
 
