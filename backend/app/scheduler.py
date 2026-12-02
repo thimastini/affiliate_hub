@@ -99,7 +99,7 @@ def make_context(settings: Settings, session: Session | None = None) -> JobConte
         )
     if session is not None:  # Instagram's and TikTok's logins live in the database
         ig_user = instagram.user_id(session)
-        if (settings.instagram_app_id and ig_user and instagram.connection(session)["connected"]
+        if (instagram.configured(settings) and ig_user and instagram.connection(session)["connected"]
                 and integrations.enabled(session, "instagram")):
             # Instagram posts are public, so sample data stays out (the same guard as Telegram).
             publishers["instagram"] = InstagramPublisher(

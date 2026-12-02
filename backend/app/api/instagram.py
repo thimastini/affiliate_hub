@@ -17,7 +17,7 @@ def get_http() -> httpx.Client:
 def _status(session: Session, settings: Settings) -> dict:
     return {
         "enabled": integrations.enabled(session, "instagram"),
-        "configured": bool(settings.instagram_app_id and settings.instagram_app_secret),
+        "configured": instagram.configured(settings),
         "redirect_uri": instagram.redirect_uri(settings),
         **instagram.connection(session),
     }

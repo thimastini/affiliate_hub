@@ -1,4 +1,4 @@
-"""Instagram: login and token renewal, the publisher (Reel, carousel, single photo), wiring."""
+"""Instagram: Unified Login, the publisher (Reel, carousel, single photo), wiring."""
 
 import time
 from urllib.parse import parse_qs, urlparse
@@ -13,56 +13,59 @@ from app.publishers.instagram import InstagramPublisher
 from app.scheduler import make_context
 from app.services import instagram, integrations
 
-SETTINGS = Settings(instagram_app_id="app", instagram_app_secret="sec", hub_url="https://hub.example")
+SETTINGS = Settings(instagram_app_id="app", instagram_app_secret="sec", instagram_config_id="cfg", hub_url="https://hub.example")
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 50
 
 
-def _connect(session, issued_ago=0):
-    now = time.time()
-    session.add(Setting(key="instagram_tokens", value={"access_token": "lt", "issued_at": now - issued_ago,
-                                                       "expires_at": now + 50 * 86400, "user_id": "17841",
-                                                       "username": "achados"}))
+def _connect(session, expires_at=None):
+    session.add(Setting(key="instagram_tokens", value={"access_token": "lt", "expires_at": expires_at,
+                                                       "user_id": "17841", "username": "achados"}))
     session.commit()
 
 
-def test_login_swaps_the_code_for_a_long_lived_token(session):
+def test_login_uses_the_config_and_keeps_the_shared_account(session):
     url = instagram.start_login(session, SETTINGS)
     q = parse_qs(urlparse(url).query)
-    assert q["client_id"] == ["app"] and "instagram_business_content_publish" in q["scope"][0]
+    assert url.startswith("https://www.facebook.com/v27.0/dialog/oauth?")
+    assert q["client_id"] == ["app"] and q["config_id"] == ["cfg"] and q["response_type"] == ["code"]
     assert q["redirect_uri"] == ["https://hub.example/api/instagram/callback"]
     seen = []
 
     def handler(req):
-        seen.append((req.method, req.url.host, req.url.path, req.content, dict(req.url.params)))
-        if req.url.host == "api.instagram.com":
-            return httpx.Response(200, json={"data": [{"access_token": "st", "user_id": 1, "permissions": "x"}]})
-        if req.url.path == "/access_token":
-            return httpx.Response(200, json={"access_token": "lt", "token_type": "bearer", "expires_in": 5184000})
-        return httpx.Response(200, json={"user_id": "17841", "username": "achados", "id": "1"})
+        seen.append((req.url.path, dict(req.url.params)))
+        if req.url.path.endswith("/oauth/access_token"):
+            return httpx.Response(200, json={"access_token": "suat", "token_type": "bearer"})
+        return httpx.Response(200, json={"data": [{"id": "17841", "username": "achados"}]})
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     with pytest.raises(instagram.InstagramError, match="doesn't match"):
         instagram.finish_login(session, SETTINGS, "c", "forged", client)
     state = parse_qs(urlparse(instagram.start_login(session, SETTINGS)).query)["state"][0]
-    instagram.finish_login(session, SETTINGS, "code123#_", state, client)
-    code_form = parse_qs(seen[0][3].decode())
-    assert code_form["code"] == ["code123"] and code_form["grant_type"] == ["authorization_code"]
-    assert seen[1][4] == {"grant_type": "ig_exchange_token", "client_secret": "sec", "access_token": "st"}
-    assert instagram.connection(session) | {"expires_at": None} == {"connected": True, "username": "achados", "expires_at": None}
-    assert instagram.user_id(session) == "17841" and instagram.access_token(session) == "lt"
+    instagram.finish_login(session, SETTINGS, "code123", state, client)
+    assert seen[0][1] | {} == {"client_id": "app", "client_secret": "sec", "code": "code123",
+                               "redirect_uri": "https://hub.example/api/instagram/callback"}
+    assert seen[1][0] == "/v27.0/me/assigned_instagram_accounts"
+    assert instagram.connection(session) == {"connected": True, "username": "achados", "expires_at": None}
+    assert instagram.user_id(session) == "17841" and instagram.access_token(session) == "suat"
 
 
-def test_token_renews_once_a_day_old_and_keeps_working_if_renewal_fails(session):
-    _connect(session, issued_ago=2 * 86400)
-    ok = httpx.Client(transport=httpx.MockTransport(
-        lambda r: httpx.Response(200, json={"access_token": "lt2", "expires_in": 5184000})))
-    assert instagram.access_token(session, ok) == "lt2"
-    assert session.get(Setting, "instagram_tokens").value["user_id"] == "17841"  # account kept
-    session.get(Setting, "instagram_tokens").value = {**session.get(Setting, "instagram_tokens").value,
-                                                      "issued_at": time.time() - 2 * 86400}
-    session.commit()
-    down = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500, json={"error": {"message": "x"}})))
-    assert instagram.access_token(session, down) == "lt2"
+def test_login_without_a_shared_account_fails_clearly(session):
+    def handler(req):
+        if req.url.path.endswith("/oauth/access_token"):
+            return httpx.Response(200, json={"access_token": "suat"})
+        return httpx.Response(200, json={"data": []})
+
+    state = parse_qs(urlparse(instagram.start_login(session, SETTINGS)).query)["state"][0]
+    with pytest.raises(instagram.InstagramError, match="no Instagram account"):
+        instagram.finish_login(session, SETTINGS, "c", state, httpx.Client(transport=httpx.MockTransport(handler)))
+    assert not instagram.connection(session)["connected"]
+
+
+def test_an_expiring_token_reads_as_disconnected_once_expired(session):
+    _connect(session, expires_at=time.time() - 1)
+    assert not instagram.connection(session)["connected"]
+    with pytest.raises(instagram.InstagramError, match="expired"):
+        instagram.access_token(session)
 
 
 def _publisher(handler, enabled=True):
@@ -136,7 +139,7 @@ def test_processing_errors_and_graph_errors_surface(tmp_path):
 
 
 def test_context_adds_instagram_only_when_connected_and_switched_on(session):
-    s = Settings(instagram_app_id="app", instagram_app_secret="sec", publish_enabled=True)
+    s = Settings(instagram_app_id="app", instagram_app_secret="sec", instagram_config_id="cfg", publish_enabled=True)
     assert "instagram" not in make_context(s, session).publishers
     _connect(session)
     pub = make_context(s, session).publishers["instagram"]

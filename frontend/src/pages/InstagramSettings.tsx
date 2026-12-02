@@ -27,13 +27,13 @@ export function InstagramSettings({ status }: { status: InstagramStatus }) {
         fotos suas (JPEG), post ou carrossel; sem nenhum dos dois, vai a foto do produto.
       </p>
       <Check ok={status.configured}>
-        {status.configured ? "App da Meta configurado no servidor." : "Falta INSTAGRAM_APP_ID e INSTAGRAM_APP_SECRET no servidor."}
+        {status.configured ? "App da Meta configurado no servidor." : "Falta INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET ou INSTAGRAM_CONFIG_ID no servidor."}
       </Check>
       <Check ok={status.connected}>
         {status.connected ? `Conectado como @${status.username}.` : "Conta do Instagram ainda não conectada."}
       </Check>
       <p className="text-xs text-muted">
-        Redirect URI no app da Meta: <code>{status.redirect_uri}</code>. A conta precisa ser profissional (Empresa ou Criador de conteúdo).
+        Redirect URL na configuração de login da Meta: <code>{status.redirect_uri}</code>. A conta precisa ser profissional (Empresa ou Criador de conteúdo).
       </p>
       <div className="flex flex-wrap gap-2">
         {status.configured && (

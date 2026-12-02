@@ -1,4 +1,4 @@
-"""Instagram publisher (our own Meta app, Instagram Login). Posts are public.
+"""Instagram publisher (our own Meta app, Unified Login). Posts are public.
 
 What goes out: the draft's video as a Reel; otherwise its photos (one photo, or a carousel of up to
 20); otherwise the product photo. Meta downloads every file from a public URL, so the owner's uploads
@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 
 from app.publishers.base import SkipChannel
-from app.services.instagram import GRAPH, VERSION
+from app.services.instagram import GRAPH
 
 CAPTION_MAX = 2200
 MAX_ITEMS = 20
@@ -67,7 +67,7 @@ class InstagramPublisher:
     def _wait(self, container: str) -> None:
         """Meta processes uploads in the background; publishing works once the container is FINISHED."""
         for _ in range(self.poll_tries):
-            status = self._check(self.client.get(f"{GRAPH}/{VERSION}/{container}",
+            status = self._check(self.client.get(f"{GRAPH}/{container}",
                                                  params={"fields": "status_code", "access_token": self.token}))
             code = status.get("status_code")
             if code in ("FINISHED", "PUBLISHED"):
@@ -78,7 +78,7 @@ class InstagramPublisher:
         raise RuntimeError("instagram: media still processing after waiting; try publishing again")
 
     def _post(self, path: str, **fields) -> dict:
-        return self._check(self.client.post(f"{GRAPH}/{VERSION}/{path}", data={**fields, "access_token": self.token}))
+        return self._check(self.client.post(f"{GRAPH}/{path}", data={**fields, "access_token": self.token}))
 
     @staticmethod
     def _check(resp: httpx.Response) -> dict:

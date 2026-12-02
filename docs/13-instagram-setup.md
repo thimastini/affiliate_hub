@@ -1,11 +1,12 @@
 ---
 title: Instagram setup (our own Meta app)
-description: How the hub posts to Instagram through our own Meta app with Instagram Login, what it posts, and how to set the app up without App Review.
+description: How the hub posts to Instagram through our own Meta app with Unified Login, what it posts, and how to set the app up without App Review.
 tags: [instagram, meta, api, setup]
 last_verified: 2026-12-02
 confidence: medium
 sources:
-  - https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login (login, 60-day tokens, renewal)
+  - https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started (configuration, login dialog, code exchange, assigned_instagram_accounts)
+  - https://developers.facebook.com/documentation/facebook-login/facebook-login-for-business (system-user tokens never expire by default)
   - https://developers.facebook.com/documentation/instagram-platform/content-publishing (containers, Reels, carousels, status, publish)
   - https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media (JPEG only, 8 MB, Reels specs, public URLs)
   - https://developers.facebook.com/docs/instagram-platform/app-review (Standard Access: no review for accounts with a role on the app)
@@ -13,7 +14,7 @@ sources:
 
 # Instagram setup
 
-The hub talks to Instagram through our own Meta app, using "Instagram API with Instagram Login". A Meta app in development mode (Standard Access) may publish to accounts that have a role on the app, with no App Review. Unlike TikTok, posts go out **public**.
+The hub talks to Instagram through our own Meta app, using "Instagram API with Unified Login": Facebook Login for Business with a login configuration made in the App Dashboard. New Meta apps can't use the older "Instagram Login" setup. A Meta app in development mode (Standard Access) may publish to accounts that have a role on the app, with no App Review. Unlike TikTok, posts go out **public**.
 
 ## What gets posted
 
@@ -33,26 +34,29 @@ The hub talks to Instagram through our own Meta app, using "Instagram API with I
 
 ## Setting up the Meta app
 
-1. **Professional account:** in the Instagram app, switch the account to **Professional** (Creator or Business) if it isn't already. Keep it **public**: Meta's test accounts must be public.
+1. **Professional account:** in the Instagram app, switch the account to **Professional** (Creator or Business) if it isn't already. Keep it **public**.
 2. **Create the app:** at <https://developers.facebook.com/apps/>, create an app with the use case **"Manage messaging & content on Instagram"**.
-3. **Permissions:** in the use case, keep `instagram_business_basic` and add `instagram_business_content_publish`.
-4. **Instagram login:** under **API setup with Instagram login** → **Set up Instagram business login**:
-   - **Redirect URL:** `https://hub.fiders.com.br/api/instagram/callback`.
-   - **Keys:** note the **Instagram app ID** and **Instagram app secret** shown there. They differ from the Meta app ID at the top of the page.
+3. **Business portfolio:** Unified Login needs the app to belong to a business portfolio. Create one from the use case's **API setup with Unified login** page (an unverified portfolio is enough for your own account).
+4. **Login configuration:** on that page, click **Create new configuration**:
+   - **Token:** system-user access token that never expires.
+   - **Assets:** Instagram account.
+   - **Permissions:** keep `instagram_basic` and `instagram_content_publish`.
+   - **Redirect URL:** register `https://hub.fiders.com.br/api/instagram/callback`.
+   - Note the configuration's **ID**.
 5. **Tester role:** in **App roles → Roles**, add your Instagram account as an **Instagram Tester**. Then accept the invite in Instagram: Settings → Website permissions → Apps and websites → Tester invites.
-6. **Keys on the server:** run the command below. It restarts the app.
-7. **Connect:** in Ajustes → Integrações → Instagram, click **Conectar Instagram** and sign in. The hub renews the login (60 days) whenever it's used and at least a day old.
+6. **Keys on the server:** the **Meta app ID** and **app secret** (App settings → Basic) and the configuration ID. Run the command below; it restarts the app.
+7. **Connect:** in Ajustes → Integrações → Instagram, click **Conectar Instagram**, sign in, and share your Instagram account. The token doesn't expire; if you remove the app from the portfolio, connect again.
 
 ## Putting the keys on the server
 
 The command asks for each value without showing it on screen. Press Enter to skip one, and it restarts the app at the end:
 
 ```powershell
-ssh -t root@100.64.0.1 'f=/opt/apps/affiliate_hub/.env; [ -n "$(tail -c1 $f)" ] && echo >> $f; for k in INSTAGRAM_APP_ID INSTAGRAM_APP_SECRET; do read -rsp "$k (Enter pula): " v; echo; [ -z "$v" ] && continue; sed -i "/^$k=/d" $f; printf "%s=%s\n" "$k" "$v" >> $f; echo "  $k salvo"; done; R=$(cat /var/lib/droplets-docker-update/app-affiliate_hub-current-release); cd $R && APP_DATA_DIR=/opt/apps/affiliate_hub docker compose -p affiliate_hub -f docker-compose.yml --env-file .env up -d --force-recreate --wait >/dev/null 2>&1 && echo "App reiniciado"'
+ssh -t root@100.64.0.1 'f=/opt/apps/affiliate_hub/.env; [ -n "$(tail -c1 $f)" ] && echo >> $f; for k in INSTAGRAM_APP_ID INSTAGRAM_APP_SECRET INSTAGRAM_CONFIG_ID; do read -rsp "$k (Enter pula): " v; echo; [ -z "$v" ] && continue; sed -i "/^$k=/d" $f; printf "%s=%s\n" "$k" "$v" >> $f; echo "  $k salvo"; done; R=$(cat /var/lib/droplets-docker-update/app-affiliate_hub-current-release); cd $R && APP_DATA_DIR=/opt/apps/affiliate_hub docker compose -p affiliate_hub -f docker-compose.yml --env-file .env up -d --force-recreate --wait >/dev/null 2>&1 && echo "App reiniciado"'
 ```
 
 ## Safety
 
 - **Tokens stay server-side:** the token is stored in the hub's database and never shown by the API.
 - **Login protection:** the sign-in uses a one-time state value, so a forged callback can't connect someone else's account.
-- **Renewal:** if a renewal fails, the hub keeps using the current token and tries again next time. A token unused for 60 days expires, and you connect again.
+- **Sharing:** the login shares only the Instagram account you pick. The hub checks that an account was shared and stops with a clear message if not.

@@ -1,13 +1,11 @@
-"""Instagram through our own Meta app ("Instagram API with Instagram Login"): login and tokens.
+"""Instagram through our own Meta app ("Instagram API with Unified Login"): login and token.
 
-A Meta app in development mode (Standard Access) may publish to Instagram accounts that have a role
-on the app, without App Review. The account must be professional (Business or Creator).
+New Meta apps use Unified Login: Facebook Login for Business with a login configuration made in the
+App Dashboard. The configuration gives a business system-user token, which by default never
+expires, and shares the chosen Instagram professional account with the app. A Meta app in
+development mode (Standard Access) may publish to accounts with a role on the app, without App Review.
 
-Login gives a 1-hour token that is swapped right away for a 60-day one. A 60-day token can be renewed
-once it is a day old, for another 60 days; the hub renews it when it's used and older than a day.
-shortcut: renewal only happens on use (publishing or opening Ajustes); a daily job would cover
-60 idle days, upgrade if posting ever pauses that long.
-Tokens are kept in the settings table and never returned by the API.
+The token is kept in the settings table and never returned by the API.
 """
 
 import secrets
@@ -20,13 +18,10 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.models import Setting
 
-AUTH_URL = "https://www.instagram.com/oauth/authorize"
-CODE_URL = "https://api.instagram.com/oauth/access_token"
-GRAPH = "https://graph.instagram.com"
 VERSION = "v27.0"
-SCOPES = "instagram_business_basic,instagram_business_content_publish"
+GRAPH = f"https://graph.facebook.com/{VERSION}"
+DIALOG_URL = f"https://www.facebook.com/{VERSION}/dialog/oauth"
 STATE_TTL = 15 * 60
-RENEW_AFTER = 24 * 3600  # Meta only renews tokens at least a day old
 
 
 class InstagramError(Exception):
@@ -50,33 +45,31 @@ def _put(session: Session, key: str, value: dict | None) -> None:
     session.commit()
 
 
+def configured(settings: Settings) -> bool:
+    return bool(settings.instagram_app_id and settings.instagram_app_secret and settings.instagram_config_id)
+
+
 def redirect_uri(settings: Settings) -> str:
     return f"{settings.hub_url.rstrip('/')}/api/instagram/callback"
 
 
 def start_login(session: Session, settings: Settings) -> str:
-    if not settings.instagram_app_id:
-        raise InstagramError("INSTAGRAM_APP_ID is not set")
+    if not configured(settings):
+        raise InstagramError("INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET or INSTAGRAM_CONFIG_ID is not set")
     state = secrets.token_urlsafe(24)
     _put(session, "instagram_oauth", {"state": state, "at": time.time()})
-    query = {"client_id": settings.instagram_app_id, "redirect_uri": redirect_uri(settings),
-             "response_type": "code", "scope": SCOPES, "state": state}
-    return f"{AUTH_URL}?{urlencode(query)}"
+    query = {"client_id": settings.instagram_app_id, "config_id": settings.instagram_config_id,
+             "redirect_uri": redirect_uri(settings), "response_type": "code",
+             "override_default_response_type": "true", "state": state}
+    return f"{DIALOG_URL}?{urlencode(query)}"
 
 
 def _json(resp: httpx.Response) -> dict:
     data = resp.json() if resp.content else {}
-    if resp.status_code >= 400 or "error" in data or "error_type" in data:
-        err = data.get("error")
-        msg = err.get("message") if isinstance(err, dict) else data.get("error_message") or err
-        raise InstagramError(f"instagram request failed: {msg or resp.status_code}")
+    if resp.status_code >= 400 or "error" in data:
+        err = data.get("error") or {}
+        raise InstagramError(f"instagram request failed: {err.get('message') if isinstance(err, dict) else err or resp.status_code}")
     return data
-
-
-def _save(session: Session, token: str, expires_in: int, account: dict) -> None:
-    now = time.time()
-    _put(session, "instagram_tokens", {"access_token": token, "issued_at": now, "expires_at": now + int(expires_in),
-                                       "user_id": str(account["user_id"]), "username": account.get("username")})
 
 
 def finish_login(session: Session, settings: Settings, code: str, state: str, client: httpx.Client) -> None:
@@ -86,47 +79,37 @@ def finish_login(session: Session, settings: Settings, code: str, state: str, cl
         raise InstagramError("login state doesn't match; start the connection again from Ajustes")
     if time.time() - saved.get("at", 0) > STATE_TTL:
         raise InstagramError("login took too long; start the connection again from Ajustes")
-    short = _json(client.post(CODE_URL, data={
+    token = _json(client.get(f"{GRAPH}/oauth/access_token", params={
         "client_id": settings.instagram_app_id, "client_secret": settings.instagram_app_secret,
-        "grant_type": "authorization_code", "redirect_uri": redirect_uri(settings),
-        "code": code.removesuffix("#_"),
+        "redirect_uri": redirect_uri(settings), "code": code,
     }))
-    short = short["data"][0] if isinstance(short.get("data"), list) else short
-    long = _json(client.get(f"{GRAPH}/access_token", params={
-        "grant_type": "ig_exchange_token", "client_secret": settings.instagram_app_secret,
-        "access_token": short["access_token"],
-    }))
-    account = _json(client.get(f"{GRAPH}/{VERSION}/me", params={
-        "fields": "user_id,username", "access_token": long["access_token"]}))
-    _save(session, long["access_token"], long.get("expires_in", 0), account)
+    accounts = _json(client.get(f"{GRAPH}/me/assigned_instagram_accounts", params={
+        "fields": "id,username", "access_token": token["access_token"]})).get("data") or []
+    if not accounts:
+        raise InstagramError("no Instagram account was shared in the login; connect again and pick the account")
+    expires_in = int(token.get("expires_in") or 0)  # 0: the token never expires
+    _put(session, "instagram_tokens", {
+        "access_token": token["access_token"], "expires_at": time.time() + expires_in if expires_in else None,
+        "user_id": str(accounts[0]["id"]), "username": accounts[0].get("username"),
+    })
 
 
-def access_token(session: Session, client: httpx.Client | None = None) -> str:
-    """A valid long-lived token, renewed first when it's older than a day."""
+def access_token(session: Session) -> str:
     tokens = _get(session, "instagram_tokens")
     if not tokens:
         raise InstagramError("Instagram isn't connected; connect it in Ajustes")
-    now = time.time()
-    if now >= tokens["expires_at"]:
+    if tokens.get("expires_at") and time.time() >= tokens["expires_at"]:
         raise InstagramError("the Instagram connection expired; connect it again in Ajustes")
-    if now - tokens.get("issued_at", now) < RENEW_AFTER:
-        return tokens["access_token"]
-    try:
-        with (client or httpx.Client(timeout=30)) as c:
-            data = _json(c.get(f"{GRAPH}/refresh_access_token", params={
-                "grant_type": "ig_refresh_token", "access_token": tokens["access_token"]}))
-    except (InstagramError, httpx.HTTPError):
-        return tokens["access_token"]  # still valid; renewal is retried next time
-    _save(session, data["access_token"], data.get("expires_in", 0), tokens)
-    return data["access_token"]
+    return tokens["access_token"]
 
 
 def connection(session: Session) -> dict:
     tokens = _get(session, "instagram_tokens")
     if not tokens:
         return {"connected": False, "username": None, "expires_at": None}
-    return {"connected": time.time() < tokens.get("expires_at", 0), "username": tokens.get("username"),
-            "expires_at": tokens.get("expires_at")}
+    expires_at = tokens.get("expires_at")
+    return {"connected": not expires_at or time.time() < expires_at, "username": tokens.get("username"),
+            "expires_at": expires_at}
 
 
 def user_id(session: Session) -> str | None:
