@@ -7,7 +7,7 @@ from app.connectors.base import Connector
 from app.jobs.ingest import latest_offer
 from app.models import Draft, Post, Product, Program
 from app.publishers.base import Publisher
-from app.services import compose
+from app.services import compose, media
 from app.services.drafts import expire_stale_drafts, posting_window
 from app.services.links import MANUAL
 from app.timeutil import as_utc, to_sp
@@ -62,7 +62,10 @@ def publish_due(
             # A link the owner typed wins; it isn't tracked by our sub-ID.
             link = draft.link_override or connector.make_link(product.url, sub_ids)
             text = compose.telegram_html(draft, product, offer, link)
-            external_id = publisher.publish(text, draft.image_url)
+            files = media.publishable(session, draft.id)
+            external_id = (
+                publisher.publish(text, draft.image_url, files=files) if files else publisher.publish(text, draft.image_url)
+            )
         except Exception:
             session.rollback()
             session.delete(post)

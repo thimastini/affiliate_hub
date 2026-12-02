@@ -142,6 +142,21 @@ class LlmCall(Base):
     created_at: Mapped[datetime] = mapped_column(default=now_utc, index=True)
 
 
+class DraftMedia(Base):
+    """A photo or video the owner uploaded for a draft. Files live under MEDIA_DIR, never in the database."""
+
+    __tablename__ = "draft_media"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    draft_id: Mapped[int] = mapped_column(ForeignKey("drafts.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # image | video
+    content_type: Mapped[str] = mapped_column(String(50))
+    size: Mapped[int]
+    stored_name: Mapped[str] = mapped_column(String(80))  # random, server-chosen: <draft_id>/<hex>.<ext>
+    original_name: Mapped[str] = mapped_column(String(120))
+    position: Mapped[int] = mapped_column(default=0)  # photo order; the first one is the cover
+    created_at: Mapped[datetime] = mapped_column(default=now_utc)
+
+
 class Setting(Base):
     __tablename__ = "settings"
     key: Mapped[str] = mapped_column(String(100), primary_key=True)

@@ -4,6 +4,7 @@ import {
   type Draft,
   type DraftStatus,
   type BioSettings,
+  type DraftMediaItem,
   type DraftTexts,
   type LlmSettings,
   type LlmStatus,
@@ -104,6 +105,14 @@ export const useCopyLink = () =>
     (v: { id: number; channel: LinkChannel }) =>
       api.post<{ link: string; sub_id: string | null; number: number }>(`/drafts/${v.id}/links`, { channel: v.channel }),
     [["posts"]],
+  );
+
+export const useDeleteMedia = () => useInvalidating((id: number) => api.delete(`/media/${id}`), [["drafts"]]);
+
+export const useReorderMedia = () =>
+  useInvalidating(
+    (v: { draftId: number; ids: number[] }) => api.put<DraftMediaItem[]>(`/drafts/${v.draftId}/media/order`, { ids: v.ids }),
+    [["drafts"]],
   );
 
 export const useDraftTexts = (id: number, enabled: boolean) =>

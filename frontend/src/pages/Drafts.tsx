@@ -14,7 +14,6 @@ import {
   Sparkles,
   TriangleAlert,
   Undo2,
-  Video,
   X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -49,6 +48,7 @@ import { isHttpsUrl, parsePrice } from "../lib/copy";
 import { formatBRL, formatDateSP, formatUSD, spLocalToISO } from "../lib/format";
 import { type Pool, regenPool } from "../lib/pool";
 import { cn } from "../lib/utils";
+import { DraftMediaPanel } from "./DraftMedia";
 import { CopyButton, Empty, ErrorNote, Loading, PageHeader, PriceTag } from "../ui";
 
 const statuses: { status: DraftStatus; label: string }[] = [
@@ -426,33 +426,7 @@ function MediaPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
   const priceText = draft.price_override === null ? "" : formatBRL(draft.price_override).replace("R$ ", "");
   return (
     <div className="space-y-5">
-      <Tabs defaultValue="images">
-        <TabsList aria-label="Mídia do produto" className="mb-3">
-          <TabsTrigger value="images">
-            <ImageIcon /> Imagens
-          </TabsTrigger>
-          <TabsTrigger value="videos">
-            <Video /> Vídeos
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="images">
-          {draft.image_url ? (
-            <a href={draft.image_url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg ring-1 ring-line">
-              <img src={draft.image_url} alt={draft.product_title} loading="lazy" className="aspect-square w-full object-cover transition-transform duration-300 hover:scale-[1.03]" />
-            </a>
-          ) : (
-            <div className="grid aspect-square place-items-center rounded-lg bg-bg text-sm text-muted ring-1 ring-line">Sem imagem</div>
-          )}
-        </TabsContent>
-        <TabsContent value="videos">
-          <div className="grid aspect-square place-items-center rounded-lg bg-bg p-6 text-center text-sm text-muted ring-1 ring-dashed ring-line">
-            <span>
-              <Video className="mx-auto mb-2 size-6" />
-              Os vídeos que você gravar deste produto vão aparecer aqui.
-            </span>
-          </div>
-        </TabsContent>
-      </Tabs>
+      <DraftMediaPanel draft={draft} editable={editable} />
       {editable && (
         <div className="grid gap-4">
           <AutoField

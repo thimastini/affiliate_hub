@@ -16,7 +16,7 @@ from app.llm.brief import SECTION_SCHEMAS
 from app.llm.validate import normalize_hashtags
 from app.llm.openrouter import OpenRouterClient
 from app.models import Draft, LlmCall, Post, Product
-from app.services import bio, compose
+from app.services import bio, compose, media
 from app.services.copywriter import REGENERATE_DEADLINE, CopyUnavailable, write_copy
 from app.services.drafts import approve_draft
 from app.services.links import CHANNEL_CODES, MANUAL, LinkUnavailable, manual_link
@@ -57,6 +57,7 @@ def draft_dict(session: Session, d: Draft) -> dict:
         # What OpenRouter billed for this draft's copy, every attempt included (US$). None: nothing billed.
         "ai_cost": session.scalar(select(func.sum(LlmCall.cost)).where(LlmCall.draft_id == d.id, LlmCall.cost > 0)),
         "image_url": d.image_url,
+        "media": [media.as_dict(m) for m in media.for_draft(session, d.id)],
         "status": d.status,
         "scheduled_for": d.scheduled_for,
         "approved_at": d.approved_at,

@@ -15,6 +15,8 @@ services:
       DATABASE_URL: sqlite:////data/hub.db
       # Public link-in-bio page: static files Caddy serves read-only (docs/10-bio-page-security.md).
       BIO_DIR: /bio
+      # Photos and videos uploaded for drafts live in the persistent volume.
+      MEDIA_DIR: /data/media
     volumes:
       - affiliate_hub_data:/data
       # Outside the per-commit release folder, so it survives deploys. The updater sets APP_DATA_DIR to

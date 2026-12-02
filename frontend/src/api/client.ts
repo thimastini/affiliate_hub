@@ -30,6 +30,9 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
   patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, body),
   put: <T>(path: string, body: unknown) => request<T>("PUT", path, body),
+  delete: (path: string) => fetch(`/api${path}`, { method: "DELETE" }).then((r) => {
+    if (!r.ok) throw new ApiError(r.status, r.statusText);
+  }),
 };
 
 export type Money = number;
@@ -79,6 +82,15 @@ export interface DraftMeta {
   generated_at: string;
 }
 
+export interface DraftMediaItem {
+  id: number;
+  kind: "image" | "video";
+  url: string;
+  size: number;
+  name: string;
+  content_type: string;
+}
+
 export interface DraftContent {
   message: { kicker?: string; headline: string; hook: string };
   pinterest: { title: string; description: string; hashtags: string[] };
@@ -103,6 +115,7 @@ export interface Draft {
   channel: string;
   text: string;
   image_url: string | null;
+  media: DraftMediaItem[];
   status: DraftStatus;
   scheduled_for: string | null;
   published_at: string | null;

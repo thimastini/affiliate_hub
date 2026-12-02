@@ -1,0 +1,451 @@
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Film,
+  ImagePlus,
+  Images,
+  Maximize2,
+  Repeat,
+  Star,
+  Trash2,
+  TriangleAlert,
+  Upload,
+  X,
+} from "lucide-react";
+import { Dialog } from "radix-ui";
+import { type DragEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import type { Draft, DraftMediaItem } from "../api/client";
+import { useDeleteMedia, useReorderMedia } from "../api/hooks";
+import { Button } from "../components/ui/button";
+import { Segmented, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from "../components/ui/controls";
+import { cn } from "../lib/utils";
+
+const PHOTO_TYPES = "image/jpeg,image/png,image/webp";
+const VIDEO_TYPES = "video/mp4,video/quicktime,video/webm";
+const TELEGRAM_VIDEO_MAX = 50 * 1024 * 1024; // services/media.TELEGRAM_VIDEO_MAX
+
+const mb = (bytes: number) => `${(bytes / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+type Upload = { key: string; name: string; progress: number };
+
+/** Uploads files one by one (raw body, like the API expects) with progress for each. */
+function useUploads(draftId: number) {
+  const qc = useQueryClient();
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const send = (file: File, key: string) =>
+    new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `/api/drafts/${draftId}/media`);
+      xhr.setRequestHeader("X-Filename", encodeURIComponent(file.name));
+      xhr.upload.onprogress = (e) =>
+        e.lengthComputable &&
+        setUploads((u) => u.map((x) => (x.key === key ? { ...x, progress: e.loaded / e.total } : x)));
+      xhr.onload = () => {
+        if (xhr.status < 300) return resolve();
+        let detail = xhr.statusText;
+        try {
+          detail = JSON.parse(xhr.responseText).detail ?? detail;
+        } catch {
+          /* keep statusText */
+        }
+        reject(new Error(detail));
+      };
+      xhr.onerror = () => reject(new Error("Sem conexão com o servidor."));
+      xhr.send(file);
+    });
+  const start = async (files: File[]) => {
+    const batch = files.map((f, i) => ({ file: f, key: `${Date.now()}-${i}`, name: f.name, progress: 0 }));
+    setUploads((u) => [...u, ...batch.map(({ key, name }) => ({ key, name, progress: 0 }))]);
+    for (const b of batch) {
+      try {
+        await send(b.file, b.key);
+      } catch (e) {
+        toast.error(`${b.name}: ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        setUploads((u) => u.filter((x) => x.key !== b.key));
+        await qc.invalidateQueries({ queryKey: ["drafts"] });
+      }
+    }
+  };
+  return { uploads, start };
+}
+
+/** A drop target that is also a button (keyboard and touch pick files the usual way). */
+function DropZone(props: {
+  accept: string;
+  multiple?: boolean;
+  onFiles: (files: File[]) => void;
+  className?: string;
+  children: ReactNode;
+  label: string;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    setOver(false);
+    const files = Array.from(e.dataTransfer.files).filter((f) => props.accept.split(",").includes(f.type));
+    if (files.length) props.onFiles(props.multiple ? files : files.slice(0, 1));
+    else toast.error("Esse tipo de arquivo não vale aqui.");
+  };
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={props.label}
+        onClick={() => input.current?.click()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={onDrop}
+        className={cn(
+          "grid place-items-center rounded-lg border-2 border-dashed border-line text-center text-sm text-muted transition-colors hover:border-primary/60 hover:text-ink",
+          over && "border-primary bg-primary/10 text-ink",
+          props.className,
+        )}
+      >
+        {props.children}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept={props.accept}
+        multiple={props.multiple}
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          if (files.length) props.onFiles(files);
+        }}
+      />
+    </>
+  );
+}
+
+function UploadBars({ uploads }: { uploads: Upload[] }) {
+  if (!uploads.length) return null;
+  return (
+    <ul className="space-y-1.5" aria-live="polite">
+      {uploads.map((u) => (
+        <li key={u.key} className="text-xs">
+          <div className="mb-0.5 flex justify-between gap-2 text-muted">
+            <span className="truncate">{u.name}</span>
+            <span className="nums">{Math.round(u.progress * 100)}%</span>
+          </div>
+          <div className="h-1 overflow-hidden rounded-full bg-raised">
+            <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${u.progress * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Full-screen viewer: arrows, swipe-free keyboard (←/→), Esc closes. */
+function Lightbox(props: { photos: DraftMediaItem[]; index: number | null; onIndex: (i: number | null) => void }) {
+  const { photos, index } = props;
+  const open = index !== null && photos[index] !== undefined;
+  const go = (step: number) => index !== null && props.onIndex((index + step + photos.length) % photos.length);
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "ArrowRight") go(1);
+    if (e.key === "ArrowLeft") go(-1);
+  };
+  const photo = open ? photos[index] : null;
+  return (
+    <Dialog.Root open={open} onOpenChange={(o) => !o && props.onIndex(null)}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/90" />
+        <Dialog.Content
+          onKeyDown={onKey}
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 p-4 focus-visible:outline-none"
+          aria-describedby={undefined}
+        >
+          {photo && (
+            <>
+              <Dialog.Title className="sr-only">
+                Foto {index! + 1} de {photos.length}
+              </Dialog.Title>
+              <img src={photo.url} alt="" className="max-h-[82vh] max-w-full rounded-md object-contain" />
+              <div className="flex items-center gap-2 text-sm text-white/80">
+                <span className="nums">
+                  {index! + 1} de {photos.length}
+                </span>
+                {index === 0 && <span className="rounded-full bg-tag px-2 py-0.5 text-xs font-bold text-tag-ink">Capa</span>}
+                <span className="max-w-60 truncate">{photo.name}</span>
+                <a href={photo.url} download={photo.name} className="inline-flex items-center gap-1 rounded-md px-2 py-1 hover:bg-white/10">
+                  <Download className="size-4" /> Baixar
+                </a>
+              </div>
+              {photos.length > 1 && (
+                <>
+                  <button type="button" aria-label="Foto anterior" onClick={() => go(-1)} className="fixed left-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
+                    <ChevronLeft />
+                  </button>
+                  <button type="button" aria-label="Próxima foto" onClick={() => go(1)} className="fixed right-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
+                    <ChevronRight />
+                  </button>
+                </>
+              )}
+              <Dialog.Close aria-label="Fechar" className="fixed right-3 top-3 grid size-10 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
+                <X />
+              </Dialog.Close>
+            </>
+          )}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+function Photos({ draft, editable }: { draft: Draft; editable: boolean }) {
+  const photos = draft.media.filter((m) => m.kind === "image");
+  const [selected, setSelected] = useState(0);
+  const [lightbox, setLightbox] = useState<number | null>(null);
+  const { uploads, start } = useUploads(draft.id);
+  const remove = useDeleteMedia();
+  const reorder = useReorderMedia();
+  useEffect(() => {
+    if (selected >= photos.length) setSelected(Math.max(0, photos.length - 1));
+  }, [photos.length, selected]);
+  const move = (from: number, to: number) => {
+    const ids = photos.map((p) => p.id);
+    const [id] = ids.splice(from, 1);
+    ids.splice(to, 0, id);
+    reorder.mutate({ draftId: draft.id, ids }, { onError: (e) => toast.error(e.message) });
+    setSelected(to);
+  };
+  const main = photos[selected];
+
+  if (!photos.length) {
+    return (
+      <div className="space-y-3">
+        {editable ? (
+          <DropZone accept={PHOTO_TYPES} multiple onFiles={start} label="Enviar fotos" className="aspect-square w-full p-6">
+            <span>
+              <ImagePlus className="mx-auto mb-2 size-7" />
+              <strong className="block text-ink">Arraste suas fotos aqui</strong>
+              ou toque para escolher. JPG, PNG ou WebP, até 10 MB cada.
+            </span>
+          </DropZone>
+        ) : (
+          <div className="grid aspect-square place-items-center rounded-lg bg-bg text-sm text-muted ring-1 ring-line">Sem fotos</div>
+        )}
+        <UploadBars uploads={uploads} />
+        {draft.image_url && (
+          <a href={draft.image_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs text-muted hover:text-ink">
+            <img src={draft.image_url} alt="" className="size-8 rounded object-cover ring-1 ring-line" /> Ver a foto da loja (referência)
+          </a>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <button
+        type="button"
+        onClick={() => setLightbox(selected)}
+        aria-label="Ver foto em tela cheia"
+        className="group relative block aspect-square w-full overflow-hidden rounded-lg bg-bg ring-1 ring-line"
+      >
+        {main && <img src={main.url} alt={`Foto ${selected + 1}`} className="size-full object-contain" />}
+        {selected === 0 && (
+          <span className="absolute left-2 top-2 rounded-full bg-tag px-2 py-0.5 text-xs font-bold text-tag-ink">Capa</span>
+        )}
+        <span className="absolute right-2 top-2 grid size-8 place-items-center rounded-md bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <Maximize2 className="size-4" />
+        </span>
+      </button>
+
+      {editable && main && (
+        <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label={`Foto ${selected + 1}`}>
+          <Button size="icon" variant="ghost" aria-label="Mover para a esquerda" disabled={selected === 0} onClick={() => move(selected, selected - 1)}>
+            <ArrowLeft />
+          </Button>
+          <Button size="icon" variant="ghost" aria-label="Mover para a direita" disabled={selected === photos.length - 1} onClick={() => move(selected, selected + 1)}>
+            <ArrowRight />
+          </Button>
+          <Button size="sm" variant="ghost" disabled={selected === 0} onClick={() => move(selected, 0)}>
+            <Star /> {selected === 0 ? "É a capa" : "Tornar capa"}
+          </Button>
+          <Tooltip content="Remover esta foto">
+            <Button size="icon" variant="ghost" aria-label="Remover esta foto" className="ml-auto hover:text-fail" onClick={() => remove.mutate(main.id, { onSuccess: () => toast("Foto removida"), onError: (e) => toast.error(e.message) })}>
+              <Trash2 />
+            </Button>
+          </Tooltip>
+        </div>
+      )}
+
+      <ol className="grid grid-cols-4 gap-2" aria-label="Fotos, a primeira é a capa">
+        {photos.map((p, i) => (
+          <li key={p.id} className="group relative">
+            <button
+              type="button"
+              onClick={() => setSelected(i)}
+              aria-label={`Foto ${i + 1}${i === 0 ? ", capa" : ""}`}
+              aria-current={i === selected}
+              className={cn(
+                "block aspect-square w-full overflow-hidden rounded-md ring-1 ring-line",
+                i === selected && "ring-2 ring-primary",
+              )}
+            >
+              <img src={p.url} alt="" loading="lazy" className="size-full object-cover" />
+            </button>
+            {i === 0 && <Star className="pointer-events-none absolute left-1 top-1 size-3.5 fill-tag text-tag drop-shadow" aria-hidden />}
+          </li>
+        ))}
+        {editable && (
+          <li>
+            <DropZone accept={PHOTO_TYPES} multiple onFiles={start} label="Adicionar fotos" className="aspect-square w-full">
+              <ImagePlus className="size-5" />
+            </DropZone>
+          </li>
+        )}
+      </ol>
+      <UploadBars uploads={uploads} />
+      {editable && <p className="text-xs text-muted">A capa (★) é a foto que o Telegram publica. Com mais fotos, sai um álbum.</p>}
+      <Lightbox photos={photos} index={lightbox} onIndex={setLightbox} />
+    </div>
+  );
+}
+
+function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
+  const video = draft.media.find((m) => m.kind === "video");
+  const ref = useRef<HTMLVideoElement>(null);
+  const [speed, setSpeed] = useState("1");
+  const [loop, setLoop] = useState(false);
+  const [duration, setDuration] = useState<number | null>(null);
+  const { uploads, start } = useUploads(draft.id);
+  const remove = useDeleteMedia();
+  const replace = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.playbackRate = Number(speed);
+  }, [speed, video?.id]);
+
+  if (!video) {
+    return (
+      <div className="space-y-3">
+        {editable ? (
+          <DropZone accept={VIDEO_TYPES} onFiles={start} label="Enviar vídeo" className="aspect-[4/5] w-full p-6">
+            <span>
+              <Film className="mx-auto mb-2 size-7" />
+              <strong className="block text-ink">Arraste o vídeo aqui</strong>
+              ou toque para escolher. MP4, MOV ou WebM, até 300 MB.
+            </span>
+          </DropZone>
+        ) : (
+          <div className="grid aspect-[4/5] place-items-center rounded-lg bg-bg text-sm text-muted ring-1 ring-line">Sem vídeo</div>
+        )}
+        <UploadBars uploads={uploads} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <video
+        key={video.id}
+        ref={ref}
+        src={video.url}
+        controls
+        playsInline
+        preload="metadata"
+        loop={loop}
+        onLoadedMetadata={(e) => {
+          setDuration(e.currentTarget.duration);
+          e.currentTarget.playbackRate = Number(speed);
+        }}
+        className="aspect-[4/5] w-full rounded-lg bg-black object-contain"
+      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Segmented
+          size="sm"
+          label="Velocidade"
+          value={speed}
+          onChange={setSpeed}
+          options={["0.5", "1", "1.5", "2"].map((s) => ({ value: s, label: `${s.replace(".", ",")}×` }))}
+        />
+        <label className="flex items-center gap-2 text-xs font-semibold">
+          <Switch checked={loop} onCheckedChange={setLoop} />
+          <Repeat className="size-3.5" /> Repetir
+        </label>
+      </div>
+      <p className="nums truncate text-xs text-muted">
+        {video.name}, {mb(video.size)}
+        {duration ? `, ${clock(duration)}` : ""}
+      </p>
+      {video.size > TELEGRAM_VIDEO_MAX && (
+        <p className="flex items-start gap-1.5 rounded-md bg-warn/10 px-2 py-1.5 text-xs text-warn">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" /> Acima de 50 MB o Telegram não aceita vídeo de bot: lá o post sai com as fotos.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-1">
+        <Button size="sm" variant="ghost" asChild>
+          <a href={video.url} download={video.name}>
+            <Download /> Baixar
+          </a>
+        </Button>
+        {editable && (
+          <>
+            <Button size="sm" variant="ghost" onClick={() => replace.current?.click()}>
+              <Upload /> Substituir
+            </Button>
+            <Tooltip content="Apaga o arquivo do servidor.">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="hover:text-fail"
+                onClick={() => remove.mutate(video.id, { onSuccess: () => toast("Vídeo removido"), onError: (e) => toast.error(e.message) })}
+              >
+                <Trash2 /> Remover
+              </Button>
+            </Tooltip>
+            <input
+              ref={replace}
+              type="file"
+              hidden
+              accept={VIDEO_TYPES}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) start([f]);
+              }}
+            />
+          </>
+        )}
+      </div>
+      <UploadBars uploads={uploads} />
+    </div>
+  );
+}
+
+export function DraftMediaPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
+  const photos = draft.media.filter((m) => m.kind === "image").length;
+  const hasVideo = draft.media.some((m) => m.kind === "video");
+  return (
+    <Tabs defaultValue="photos">
+      <TabsList aria-label="Mídia do rascunho" className="mb-3">
+        <TabsTrigger value="photos">
+          <Images /> Fotos{photos ? <span className="nums text-xs text-muted">{photos}</span> : null}
+        </TabsTrigger>
+        <TabsTrigger value="video">
+          <Film /> Vídeo{hasVideo ? <span className="size-1.5 rounded-full bg-earned" aria-label="tem vídeo" /> : null}
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="photos">
+        <Photos draft={draft} editable={editable} />
+      </TabsContent>
+      <TabsContent value="video">
+        <VideoPlayer draft={draft} editable={editable} />
+      </TabsContent>
+    </Tabs>
+  );
+}
