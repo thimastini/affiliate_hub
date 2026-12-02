@@ -178,6 +178,16 @@ html {
   }
 }
 
+/* Theme switch (lib/theme.ts): no crossfade, just the circle clip; the dark snapshot sits on top. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+[data-theme-to="light"]::view-transition-old(root) {
+  z-index: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

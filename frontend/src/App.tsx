@@ -74,7 +74,7 @@ function ThemeToggle() {
   const { theme, toggle } = useTheme();
   const dark = theme === "dark";
   return (
-    <Button variant="ghost" size="sm" onClick={toggle} aria-label={dark ? "Usar tema claro" : "Usar tema escuro"}>
+    <Button variant="ghost" size="sm" onClick={(e) => toggle(e.currentTarget)} aria-label={dark ? "Usar tema claro" : "Usar tema escuro"}>
       {dark ? <Sun /> : <Moon />}
       <span className="hidden md:inline">{dark ? "Tema claro" : "Tema escuro"}</span>
     </Button>
