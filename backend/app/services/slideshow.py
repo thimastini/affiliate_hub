@@ -34,7 +34,7 @@ def command(photos: list[Path], out: Path) -> list[str]:
     args = [FFMPEG, "-hide_banner", "-loglevel", "error", "-y"]
     for p in photos:
         args += ["-i", str(p)]
-    args += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
+    args += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
     graph = []
     for i in range(n):
         graph.append(
@@ -61,7 +61,7 @@ def command(photos: list[Path], out: Path) -> list[str]:
         label, length = nxt, length + part_len - overlap
     return args + ["-filter_complex", ";".join(graph), "-map", "[out]", "-map", f"{n}:a",
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-r", str(FPS), "-pix_fmt", "yuv420p",
-                   "-c:a", "aac", "-b:a", "64k", "-t", f"{length / FPS:.4f}", "-movflags", "+faststart", str(out)]
+                   "-c:a", "aac", "-ar", "48000", "-b:a", "64k", "-t", f"{length / FPS:.4f}", "-movflags", "+faststart", str(out)]
 
 
 def render(photos: list[Path], out: Path) -> None:

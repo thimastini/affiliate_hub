@@ -68,11 +68,13 @@ def test_render_makes_a_vertical_mp4_from_photos_of_any_shape(tmp_path):
         subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"testsrc=s={size}", "-frames:v", "1", str(photos[-1])], check=True)
     out = tmp_path / "v.mp4"
     slideshow.render(photos, out)
-    probe = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height:format=duration",
+    probe = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height,sample_rate:format=duration",
                                        "-of", "json", str(out)], capture_output=True, check=True).stdout)
     video = next(s for s in probe["streams"] if s["codec_type"] == "video")
     assert (video["width"], video["height"]) == (1080, 1920)
     assert abs(float(probe["format"]["duration"]) - 3 * (slideshow.SECONDS - slideshow.FADE)) < 0.2
+    audio = next(s for s in probe["streams"] if s["codec_type"] == "audio")
+    assert audio["sample_rate"] == "48000"  # what Meta and YouTube recommend
     assert media.sniff(out.read_bytes()[:16]).kind == "video"
 
 
