@@ -375,19 +375,27 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <p>As fotos dos produtos são carregadas dos servidores da loja (como a Shopee), que recebe dados técnicos da sua conexão para exibi-las. Ao clicar em um achado, você vai para o site ou aplicativo da loja, que usa cookies próprios para identificar a compra feita pelo link de afiliado. A partir daí vale a política de privacidade da loja.</p>
 
 <h2>No app {APP_NAME}</h2>
-<p>O {APP_NAME} é a ferramenta em que criadores de conteúdo preparam e publicam os próprios posts de achadinhos. Ele sugere produtos, escreve rascunhos de texto com ajuda de IA e, depois que a pessoa revisa e aprova cada post, publica esse post nas contas dela que ela mesma conectou. Nada é publicado sem a aprovação da pessoa.</p>
-<p><strong>Login.</strong> Você entra com a sua conta Google (pelo Firebase Authentication, do Google). Recebemos seu nome, seu e-mail e o identificador da conta, usados só para abrir a sua conta no app e manter seus dados separados dos de outras pessoas. No momento, o acesso é limitado a criadores aprovados.</p>
+<p>O {APP_NAME} é a ferramenta em que criadores de conteúdo preparam e publicam os próprios posts de achadinhos. Ele sugere produtos, escreve rascunhos de texto com ajuda de IA e, depois que a pessoa revisa e aprova cada post, publica esse post nas contas dela que ela mesma conectou. Nada é publicado sem a aprovação da pessoa. No momento, o acesso é limitado a criadores aprovados.</p>
+<p><strong>Login.</strong> Você entra com a sua conta Google (pelo Firebase Authentication, do Google). Recebemos seu nome, seu e-mail e o identificador da conta, usados só para abrir a sua conta no app e manter seus dados separados dos de outras pessoas.</p>
 <p><strong>O que você cria no app.</strong> Seus rascunhos, textos, ajustes, fotos e vídeos enviados e o histórico de publicações ficam no Google Cloud Firestore (região de São Paulo) e no nosso servidor. Para escrever um rascunho, enviamos a modelos de IA (pelo OpenRouter) apenas os dados do produto, como nome, preço e avaliações, e nunca dados pessoais.</p>
-<p><strong>Contas que você conecta.</strong> Cada pessoa conecta as próprias contas, pela tela oficial de autorização de cada plataforma (OAuth). O app nunca vê a sua senha. Guardamos as chaves de acesso que a plataforma entrega, no nosso banco de dados, sem nunca exibi-las, e as usamos só para o que está abaixo:</p>
+
+<h2>Contas que você conecta</h2>
+<p>Cada pessoa conecta só as próprias contas. Nas redes sociais, isso é feito na tela oficial de autorização de cada plataforma, e o app nunca vê a sua senha. Guardamos as chaves de acesso que você nos dá ou que a plataforma entrega, sem nunca exibi-las, e usamos cada conta só para o que está abaixo:</p>
 <ul>
-<li><strong>Pinterest</strong> (permissões <code>boards:read</code>, <code>pins:read</code>, <code>pins:write</code>, <code>user_accounts:read</code>): mostrar o nome da sua conta conectada, listar as suas pastas para você escolher onde os pins vão e criar, nessa pasta, os pins que você aprovou. Guardamos apenas o nome da conta, a pasta escolhida e os identificadores dos pins criados.</li>
-<li><strong>Instagram</strong> (<code>instagram_basic</code>, <code>instagram_content_publish</code>): identificar a conta que você compartilhou e publicar nela os posts que você aprovou.</li>
-<li><strong>TikTok</strong> (<code>user.info.basic</code>, <code>video.upload</code>, <code>video.publish</code>): identificar a sua conta e enviar o vídeo ou as fotos que você aprovou, como rascunho no app ou como post privado.</li>
-<li><strong>YouTube</strong> (envio de vídeos e leitura do canal): mostrar o nome do seu canal e publicar nele os vídeos que você aprovou.</li>
+<li><strong>Shopee (programa de afiliados):</strong> o ID e a chave do seu app de afiliado, que você cola no app. Servem para buscar ofertas, criar os seus links de afiliado e mostrar as suas comissões.</li>
+<li><strong>Telegram:</strong> o canal que você informa. O bot do app publica nele os posts que você aprovou.</li>
+<li><strong>Pinterest:</strong> ver o nome da sua conta e as suas pastas, para você escolher onde os pins vão, e criar nessa pasta os pins que você aprovou. Guardamos só o nome da conta, a pasta escolhida e os identificadores dos pins criados.</li>
+<li><strong>Instagram e Facebook</strong> (um login da Meta): identificar a conta profissional do Instagram e a Página do Facebook que você escolheu no login e publicar nelas os posts que você aprovou.</li>
+<li><strong>Threads:</strong> identificar o seu perfil e publicar nele os posts que você aprovou.</li>
+<li><strong>TikTok:</strong> identificar a sua conta e enviar o vídeo ou as fotos que você aprovou, como rascunho no app ou como post privado.</li>
+<li><strong>YouTube:</strong> o app usa os Serviços de API do YouTube (YouTube API Services) para mostrar o nome do seu canal e publicar nele os vídeos que você aprovou. O Google trata esses dados conforme a <a href="https://policies.google.com/privacy">Política de Privacidade do Google</a>.</li>
 </ul>
-<p>Não lemos, guardamos nem usamos outros dados dessas contas, como seguidores, mensagens ou posts de outras pessoas.</p>
-<p><strong>Como remover o acesso.</strong> Em Ajustes → Integrações, o botão Desconectar apaga na hora as chaves de acesso daquela conta. Você também pode revogar o acesso nas configurações de segurança de cada plataforma.</p>
-<p><strong>Por quanto tempo guardamos.</strong> Rascunhos recusados ou vencidos são apagados depois de 90 dias. Registros de rotinas e de uso de IA são apagados depois de 30 dias. Cópias públicas de fotos e vídeos, que as plataformas baixam para publicar, são apagadas depois de 2 dias. O restante fica enquanto você usa o app. Se você pedir, apagamos a sua conta e todos os seus dados.</p>
+<p>Não lemos, guardamos nem usamos outros dados dessas contas, como seguidores, mensagens, estatísticas ou posts de outras pessoas.</p>
+
+<h2>Como remover o acesso e apagar seus dados</h2>
+<p>Em Ajustes → Integrações, o botão Desconectar apaga na hora as chaves de acesso daquela conta. Você também pode revogar o acesso nas configurações de cada plataforma. Para o YouTube e o login com Google, use a <a href="https://security.google.com/settings/security/permissions">página de permissões da sua conta Google</a>.</p>
+<p>Para apagar a sua conta no app e todos os seus dados, escreva {contact}. Apagamos em até 7 dias e confirmamos por e-mail.</p>
+<p><strong>Por quanto tempo guardamos.</strong> Rascunhos recusados ou vencidos são apagados depois de 90 dias. Registros de rotinas e de uso de IA são apagados depois de 30 dias. Cópias públicas de fotos e vídeos, que as plataformas baixam para publicar, são apagadas depois de 2 dias. O restante fica enquanto você usa o app.</p>
 
 <h2>Compartilhamento</h2>
 <p>Não vendemos dados e não os usamos para publicidade. Eles passam só pelos provedores que mantêm o serviço no ar (Google Firebase e Cloud Firestore, hospedagem, Cloudflare e, no caso dos dados de produto, OpenRouter) e pelas plataformas que você mesmo conectou, que recebem apenas os posts que você aprovou.</p>
@@ -411,18 +419,42 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <li>Questions: <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></li>
 </ul>
 </aside>
-<p><strong>Who we are.</strong> The deals page ({title}) and the {APP_NAME} app are run by {owner}, the data controller under Brazil's data protection law (LGPD). On connected platforms the app appears as {PLATFORM_APP_NAME}.</p>
-<p><strong>Deals page.</strong> It lists products with affiliate links. It asks for and stores no personal data: no sign-up, forms, cookies, analytics or tracking. The server and Cloudflare keep technical visit logs (IP address, time, browser) for security only, for a limited time.</p>
-<p><strong>{APP_NAME}.</strong> An app where content creators prepare and publish their own product-deal posts. It suggests products, drafts post copy with AI, and publishes a post to the creator's own connected accounts only after the creator reviews and approves that post. Nothing is published without the creator's approval.</p>
+<h2>Who we are</h2>
+<p>The deals page ({title}) and the {APP_NAME} app are run by {owner}, the data controller under Brazil's data protection law (LGPD, Law 13.709/2018). On connected platforms the app appears as {PLATFORM_APP_NAME}.</p>
+
+<h2>The deals page</h2>
+<p>It lists products we recommend, each with an affiliate link. If you buy through one, the store may pay us a commission at no extra cost to you.</p>
+<p>The page asks for and stores no personal data: no sign-up, forms, cookies, analytics or tracking. Our server and Cloudflare, which protects and delivers it, log technical visit data such as IP address, time and browser, for security and abuse prevention only, and keep it for a limited time. Product photos load from the store's servers (such as Shopee). Clicking a deal takes you to the store, whose own cookies and privacy policy apply from there.</p>
+
+<h2>The {APP_NAME} app</h2>
+<p>{APP_NAME} is where content creators prepare and publish their own product-deal posts. It suggests products, drafts post copy with AI, and publishes a post to the creator's own connected accounts only after the creator reviews and approves that post. Nothing is published without the creator's approval. Access is currently limited to approved creators.</p>
+<p><strong>Sign-in.</strong> You sign in with Google (Firebase Authentication). We receive your name, e-mail and account ID, used only to run your account and keep your data separate from other people's.</p>
+<p><strong>What you create.</strong> Your drafts, copy, settings, uploaded photos and videos and your publishing history are stored in Google Cloud Firestore (São Paulo region) and on our server. To draft copy we send AI models (via OpenRouter) only product data such as name, price and ratings, never personal data.</p>
+
+<h2>Accounts you connect</h2>
+<p>Each creator connects only their own accounts. Social accounts are connected through each platform's official authorization screen, so the app never sees your password. We store the access keys you give us or the platform issues, never display them, and use each account only for the following:</p>
 <ul>
-<li><strong>Sign-in:</strong> with Google (Firebase Authentication). We receive your name, e-mail and account ID, used only to run your account and keep your data separate. Access is currently limited to approved creators.</li>
-<li><strong>Your content:</strong> drafts, settings, uploaded photos and videos and your publishing history are stored in Google Cloud Firestore (São Paulo region) and on our server. To draft copy we send AI models (via OpenRouter) only product data such as name, price and ratings, never personal data.</li>
-<li><strong>Connected accounts:</strong> each creator connects their own accounts through each platform's official authorization screen (OAuth); we never see your password. We store the access tokens on our server, never display them, and use them only to: Pinterest (<code>boards:read</code>, <code>pins:read</code>, <code>pins:write</code>, <code>user_accounts:read</code>), show your account name, list your boards so you can pick one, and create the pins you approved on that board, keeping only the account name, the chosen board and the IDs of pins we created; Instagram, TikTok and YouTube, identify your account or channel and publish the posts you approved. We do not read, store or use any other data from these accounts.</li>
-<li><strong>Removing access:</strong> "Desconectar" in Ajustes → Integrações deletes that account's tokens immediately. You can also revoke access in each platform's security settings.</li>
-<li><strong>Retention:</strong> rejected or expired drafts are deleted after 90 days, job and AI logs after 30 days, and public copies of media after 2 days. The rest is kept while you use the app. On request, we delete your account and all your data.</li>
+<li><strong>Shopee (affiliate program):</strong> the ID and key of your affiliate app, which you paste into the app. They are used to find deals, create your affiliate links and show your commissions.</li>
+<li><strong>Telegram:</strong> the channel you name. The app's bot posts there the posts you approved.</li>
+<li><strong>Pinterest:</strong> see your account name and your boards, so you can pick where Pins go, and create on that board the Pins you approved. We keep only the account name, the chosen board and the IDs of the Pins created.</li>
+<li><strong>Instagram and Facebook</strong> (one Meta login): identify the Instagram professional account and the Facebook Page you picked in the login, and publish there the posts you approved.</li>
+<li><strong>Threads:</strong> identify your profile and publish there the posts you approved.</li>
+<li><strong>TikTok:</strong> identify your account and send the video or photos you approved, as a draft in the app or as a private post.</li>
+<li><strong>YouTube:</strong> the app uses YouTube API Services to show your channel name and publish there the videos you approved. Google handles this data under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>
 </ul>
-<p><strong>Sharing.</strong> We never sell data or use it for advertising. Data passes only through the providers that run the service (Google Firebase and Cloud Firestore, hosting, Cloudflare, and OpenRouter for product data) and through the platforms you connected, which receive only the posts you approved.</p>
-<p><strong>Your rights and contact.</strong> You may ask for access, correction, deletion or information about your data. Contact us {contact_en}.</p>
+<p>We do not read, store or use any other data from these accounts, such as followers, messages, analytics or other people's posts.</p>
+
+<h2>Removing access and deleting your data</h2>
+<p>In Ajustes → Integrações, the Desconectar (disconnect) button deletes that account's access keys immediately. You can also revoke access in each platform's settings. For YouTube and Google sign-in, use your <a href="https://security.google.com/settings/security/permissions">Google Account permissions page</a>.</p>
+<p>To delete your app account and all your data, write to us {contact_en}. We delete it within 7 days and confirm by e-mail.</p>
+<p><strong>How long we keep data.</strong> Rejected or expired drafts are deleted after 90 days, job and AI logs after 30 days, and public copies of photos and videos, which platforms download to publish, after 2 days. The rest is kept while you use the app.</p>
+
+<h2>Sharing</h2>
+<p>We never sell data or use it for advertising. Data passes only through the providers that run the service (Google Firebase and Cloud Firestore, hosting, Cloudflare, and OpenRouter for product data) and through the platforms you connected, which receive only the posts you approved.</p>
+<h2>Your rights</h2>
+<p>Under the LGPD (art. 18) you may ask us to confirm whether we process your data, and for access, correction, anonymization or deletion, and information about sharing. Contact us {contact_en}.</p>
+<h2>Changes</h2>
+<p>If this policy changes, the new version is published here with the update date at the top.</p>
 </section>""")
 
 
@@ -455,8 +487,8 @@ def render_terms(cfg: dict, now: datetime) -> str:
 <p>O {APP_NAME} ajuda criadores de conteúdo a preparar e publicar os próprios posts de achadinhos. No momento, o acesso é limitado a criadores aprovados e pode ser encerrado a qualquer momento.</p>
 <ul>
 <li><strong>Você aprova cada post.</strong> O app sugere produtos e escreve rascunhos com ajuda de IA, mas só publica um post depois que você o revisa e aprova, no horário que você escolheu. Revise os textos: textos de IA podem ter erros.</li>
-<li><strong>Suas contas, suas publicações.</strong> Você conecta só contas que são suas (Pinterest, Instagram, TikTok, YouTube) e responde pelo que publica nelas.</li>
-<li><strong>Regras das plataformas.</strong> Você segue as regras de cada plataforma, incluindo as diretrizes do Pinterest. Cada post é identificado como publicidade (#publi) e leva o seu próprio link de afiliado. Não use o app para spam, conteúdo enganoso ou publicações em massa.</li>
+<li><strong>Suas contas, suas publicações.</strong> Você conecta só contas que são suas (Shopee, Telegram, Pinterest, Instagram, Facebook, Threads, TikTok, YouTube) e responde pelo que publica nelas.</li>
+<li><strong>Regras das plataformas.</strong> Ao conectar uma conta, você continua sujeito aos termos daquela plataforma, como os <a href="https://policy.pinterest.com/pt-br/terms-of-service">do Pinterest</a>, <a href="https://www.facebook.com/legal/terms">da Meta</a>, <a href="https://www.tiktok.com/legal/page/row/terms-of-service/pt-BR">do TikTok</a> e <a href="https://www.youtube.com/t/terms">do YouTube</a>. Ao conectar o YouTube, você concorda com os Termos de Serviço do YouTube. Cada post é identificado como publicidade (#publi) e leva o seu próprio link de afiliado. Não use o app para spam, conteúdo enganoso ou publicações em massa.</li>
 <li><strong>Desconectar.</strong> Você pode desconectar qualquer conta a qualquer momento em Ajustes → Integrações.</li>
 <li><strong>Sem garantia.</strong> O app é oferecido como está, sem garantia de funcionamento contínuo. As plataformas podem mudar ou limitar o acesso a qualquer momento.</li>
 </ul>
@@ -484,8 +516,8 @@ def render_terms(cfg: dict, now: datetime) -> str:
 <p><strong>{APP_NAME}</strong> helps content creators prepare and publish their own product-deal posts. Access is currently limited to approved creators and may be ended at any time.</p>
 <ul>
 <li>The app suggests products and drafts copy with AI, but it publishes a post only after you review and approve each post, at the time you chose. Review the copy; AI text can contain mistakes.</li>
-<li>Connect only accounts you own (Pinterest, Instagram, TikTok, YouTube). You are responsible for what you publish.</li>
-<li>Follow each platform's rules, including Pinterest's guidelines. Every post is marked as an ad (#publi) and carries your own affiliate link. Do not use the app for spam, misleading content or bulk posting.</li>
+<li>Connect only accounts you own (Shopee, Telegram, Pinterest, Instagram, Facebook, Threads, TikTok, YouTube). You are responsible for what you publish.</li>
+<li>Connecting an account keeps you bound by that platform's terms, such as <a href="https://policy.pinterest.com/en/terms-of-service">Pinterest's</a>, <a href="https://www.facebook.com/legal/terms">Meta's</a>, <a href="https://www.tiktok.com/legal/page/row/terms-of-service/en">TikTok's</a> and <a href="https://www.youtube.com/t/terms">YouTube's</a>. By connecting YouTube, you agree to be bound by the YouTube Terms of Service. Every post is marked as an ad (#publi) and carries your own affiliate link. Do not use the app for spam, misleading content or bulk posting.</li>
 <li>You can disconnect any account at any time in Ajustes → Integrações.</li>
 <li>The app is provided as is, without warranty; platforms may change or limit access at any time.</li>
 </ul>

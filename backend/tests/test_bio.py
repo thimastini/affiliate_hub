@@ -177,20 +177,38 @@ def test_automatic_posts_land_on_their_platform_page(client, db, did):  # noqa: 
 def test_privacy_covers_the_hub_app_and_its_connected_accounts():
     """Pinterest denies apps whose policy doesn't describe them (re-application, Dec 2026)."""
     html = bio.render_privacy(bio.DEFAULTS, datetime(2026, 12, 2, tzinfo=UTC))
-    for must in ("Achadinhos Hub", "FID Achadinhos Hub", "FID Game Studio", "Google", "Firestore",  # who signs in, where data lives
-                 "Pinterest", "pins:write", "Instagram", "TikTok", "YouTube",  # connected accounts and permissions
-                 "Desconectar", "90 dias",  # how to remove access, how long things are kept
-                 'lang="en"', "Privacy policy", "We never sell", "mailto:support@fiders.com.br"):
-        assert must in html, must
     pt, en = html.split('<section id="en"')
-    assert "mailto:support@fiders.com.br" in pt and "mailto:support@fiders.com.br" in en  # both languages give the contact
+    for section in (pt, en):  # reviewers read the English, so it covers everything the Portuguese does
+        for must in ("Achadinhos Hub", "FID Achadinhos Hub", "FID Game Studio", "Google", "Firestore",
+                     "Shopee", "Telegram", "Pinterest", "Instagram", "Facebook", "Threads", "TikTok", "YouTube",
+                     "Desconectar", "90", "mailto:support@fiders.com.br"):
+            assert must in section, must
+    assert "Privacy policy" in en and "We never sell" in en
+
+
+def test_privacy_describes_access_in_plain_words_not_scope_names():
+    html = bio.render_privacy(bio.DEFAULTS, datetime(2026, 12, 2, tzinfo=UTC))
+    for scope in ("pins:write", "boards:read", "instagram_content_publish", "video.publish", "<code>"):
+        assert scope not in html, scope
+
+
+def test_privacy_has_what_youtube_and_google_require():
+    """YouTube Developer Policies III.A.2: say the app uses YouTube API Services, link Google's privacy
+    policy, and say where to revoke access."""
+    html = bio.render_privacy(bio.DEFAULTS, datetime(2026, 12, 2, tzinfo=UTC))
+    for section in html.split('<section id="en"'):
+        assert "YouTube API Services" in section
+        assert 'href="https://policies.google.com/privacy"' in section
+        assert 'href="https://security.google.com/settings/security/permissions"' in section
 
 
 def test_terms_cover_the_hub_app():
     html = bio.render_terms(bio.DEFAULTS, datetime(2026, 12, 2, tzinfo=UTC))
-    for must in ("Achadinhos Hub", "FID Game Studio", "aprova", "Pinterest", "#publi", 'lang="en"', "Terms of use",
-                 "approve each post"):
+    for must in ("Achadinhos Hub", "FID Game Studio", "aprova", "Pinterest", "Facebook", "Threads", "#publi",
+                 'lang="en"', "Terms of use", "approve each post"):
         assert must in html, must
+    for section in html.split('<section id="en"'):  # YouTube Developer Policies III.A.1
+        assert 'href="https://www.youtube.com/t/terms"' in section
 
 
 def test_legal_pages_switch_language_in_tabs_and_never_link_the_private_hub():
