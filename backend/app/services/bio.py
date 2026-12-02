@@ -50,7 +50,7 @@ DEFAULTS = {
     "public_url": "https://achados.fiders.com.br",
 }
 # Who runs the page and the hub (the LGPD controller), named in the privacy policy and terms.
-OWNER = "FID Game Studio"
+OWNER = "FID Achadinhos Hub"
 CONTACT_EMAIL = "support@fiders.com.br"
 FONTS = {"display.woff2": "bricolage-grotesque-latin-wght-normal-", "body.woff2": "figtree-latin-wght-normal-"}
 
@@ -407,7 +407,7 @@ def render_terms(cfg: dict, now: datetime) -> str:
 <p>Indicamos produtos de boa-fé, mas não somos vendedores nem fabricantes e não respondemos pelo produto, pela entrega ou pelo atendimento da loja. Imagens de produtos pertencem às lojas e marcas.</p>
 
 <h2>O app {APP_NAME}</h2>
-<p>O {APP_NAME} (<a href="{hub}">{hub}</a>), mantido por {owner}, ajuda criadores de conteúdo convidados a preparar e publicar os próprios posts de achadinhos. O acesso é só por convite e pode ser encerrado a qualquer momento.</p>
+<p>O {APP_NAME} (<a href="{hub}">{hub}</a>) ajuda criadores de conteúdo convidados a preparar e publicar os próprios posts de achadinhos. O acesso é só por convite e pode ser encerrado a qualquer momento.</p>
 <ul>
 <li><strong>Você aprova cada post.</strong> O app sugere produtos e escreve rascunhos com ajuda de IA, mas só publica um post depois que você o revisa e aprova, no horário que você escolheu. Revise os textos: textos de IA podem ter erros.</li>
 <li><strong>Suas contas, suas publicações.</strong> Você conecta só contas que são suas (Pinterest, Instagram, TikTok, YouTube) e responde pelo que publica nelas.</li>
@@ -425,7 +425,7 @@ def render_terms(cfg: dict, now: datetime) -> str:
 <h1>Terms of use (English)</h1>
 <p class="sub">{title} and {APP_NAME}. Updated {updated_en}.</p>
 <p><strong>Deals page.</strong> A free list of products recommended by {owner}, with affiliate links: if you buy, the store may pay us a commission at no extra cost to you. Purchases, delivery, returns and prices are handled by the store under its own terms. We are not the seller or maker of any product.</p>
-<p><strong>{APP_NAME}</strong> (<a href="{hub}">{hub}</a>), run by {owner}, helps invited content creators prepare and publish their own product-deal posts. Access is by invitation only and may be ended at any time.</p>
+<p><strong>{APP_NAME}</strong> (<a href="{hub}">{hub}</a>) helps invited content creators prepare and publish their own product-deal posts. Access is by invitation only and may be ended at any time.</p>
 <ul>
 <li>The app suggests products and drafts copy with AI, but it publishes a post only after you review and approve each post, at the time you chose. Review the copy; AI text can contain mistakes.</li>
 <li>Connect only accounts you own (Pinterest, Instagram, TikTok, YouTube). You are responsible for what you publish.</li>

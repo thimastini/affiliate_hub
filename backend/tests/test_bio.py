@@ -137,19 +137,19 @@ def test_legal_pages_are_written_with_the_fixed_owner_and_contact(tmp_path):
     page = (tmp_path / "privacidade" / "index.html").read_text(encoding="utf-8")
     terms = (tmp_path / "termos" / "index.html").read_text(encoding="utf-8")
     assert "Política de privacidade" in page and "LGPD" in page and "Termos de uso" in terms
+    assert "mantidos por FID Achadinhos Hub" in page and "indicados por FID Achadinhos Hub" in terms
     for html in (page, terms):
-        assert "mantidos por FID Game Studio" in html or "mantido por FID Game Studio" in html
         assert "mailto:support@fiders.com.br" in html
 
 
 def test_owner_and_contact_are_no_longer_settings(client):
-    """Fixed in code (FID Game Studio); old saved values or old clients sending them change nothing."""
+    """Fixed in code (FID Achadinhos Hub); old saved values or old clients sending them change nothing."""
     body = {"title": "A", "subtitle": "", "whatsapp_url": "", "telegram_url": "", "public_url": "https://a.b",
             "owner": "<b>x</b>", "contact_email": "nope"}
     saved = client.put("/api/settings/bio", json=body)
     assert saved.status_code == 200 and "owner" not in saved.json() and "contact_email" not in saved.json()
     html = bio.render_privacy(bio.DEFAULTS | {"owner": "Outro", "contact_email": "x@y.com"}, datetime(2026, 12, 2, tzinfo=UTC))
-    assert "Outro" not in html and "x@y.com" not in html and "FID Game Studio" in html
+    assert "Outro" not in html and "x@y.com" not in html and "FID Achadinhos Hub" in html
 
 
 def test_automatic_posts_land_on_their_platform_page(client, db, did):  # noqa: F811
