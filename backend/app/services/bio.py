@@ -310,6 +310,14 @@ def _contact() -> tuple[str, str]:
     return f"pelo e-mail {link}", f"by e-mail at {link}"
 
 
+# Language tabs: plain links, so they work under the page's strict CSP (no scripts); CSS shows one section at a
+# time (bio.css, .legal:has(#en:target)) and /privacidade/#en opens English directly.
+TABS = """<nav class="lang-tabs" aria-label="Idioma / Language">
+<a href="#pt" class="tab-pt" hreflang="pt-BR">Português</a>
+<a href="#en" class="tab-en" hreflang="en" lang="en">English</a>
+</nav>"""
+
+
 def _legal_page(kind: str, title: str, body: str) -> str:
     return f"""<!doctype html>
 <html lang="pt-BR">
@@ -336,14 +344,15 @@ def render_privacy(cfg: dict, now: datetime) -> str:
     Google) require a public policy that describes them."""
     title = _e(cfg["title"])
     owner = _e(OWNER)
-    hub = _e(get_settings().hub_url.rstrip("/"))
     contact, contact_en = _contact()
     updated = to_sp(now).strftime("%d/%m/%Y")
     updated_en = to_sp(now).strftime("%Y-%m-%d")
-    return _legal_page("Política de privacidade", title, f"""<h1>Política de privacidade</h1>
-<p class="sub">{title} e {APP_NAME}. Atualizada em {updated}. <a href="#en">English below.</a></p>
+    return _legal_page("Política de privacidade", title, f"""{TABS}
+<section id="pt">
+<h1>Política de privacidade</h1>
+<p class="sub">{title} e {APP_NAME}. Atualizada em {updated}.</p>
 <h2>Quem é o responsável</h2>
-<p>A página de achadinhos ({title}) e o app {APP_NAME} (<a href="{hub}">{hub}</a>) são mantidos por {owner}, responsável (controlador) pelos dados tratados aqui, nos termos da Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD).</p>
+<p>A página de achadinhos ({title}) e o app {APP_NAME} são mantidos por {owner}, responsável (controlador) pelos dados tratados aqui, nos termos da Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD).</p>
 
 <h2>Na página de achadinhos</h2>
 <p>Ela reúne produtos que indicamos, cada um com um link de afiliado. Quando você compra por um desses links, a loja pode nos pagar uma comissão, sem custo extra para você.</p>
@@ -372,10 +381,12 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <h2>Mudanças nesta política</h2>
 <p>Se esta política mudar, a nova versão será publicada aqui, com a data de atualização no topo.</p>
 
-<section lang="en" id="en">
-<h1>Privacy policy (English)</h1>
+</section>
+
+<section id="en" lang="en">
+<h1>Privacy policy</h1>
 <p class="sub">{title} and {APP_NAME}. Updated {updated_en}.</p>
-<p><strong>Who we are.</strong> The deals page ({title}) and the {APP_NAME} app (<a href="{hub}">{hub}</a>) are run by {owner}, the data controller under Brazil's data protection law (LGPD).</p>
+<p><strong>Who we are.</strong> The deals page ({title}) and the {APP_NAME} app are run by {owner}, the data controller under Brazil's data protection law (LGPD).</p>
 <p><strong>Deals page.</strong> It lists products with affiliate links. It asks for and stores no personal data: no sign-up, forms, cookies, analytics or tracking. The server and Cloudflare keep technical visit logs (IP address, time, browser) for security only, for a limited time.</p>
 <p><strong>{APP_NAME}.</strong> An app where content creators prepare and publish their own product-deal posts. It suggests products, drafts post copy with AI, and publishes a post to the creator's own connected accounts only after the creator reviews and approves that post. Nothing is published without the creator's approval.</p>
 <ul>
@@ -394,12 +405,13 @@ def render_terms(cfg: dict, now: datetime) -> str:
     """Terms of use for the link page and the hub app, linked from the page and from the platform app forms."""
     title = _e(cfg["title"])
     owner = _e(OWNER)
-    hub = _e(get_settings().hub_url.rstrip("/"))
     contact, contact_en = _contact()
     updated = to_sp(now).strftime("%d/%m/%Y")
     updated_en = to_sp(now).strftime("%Y-%m-%d")
-    return _legal_page("Termos de uso", title, f"""<h1>Termos de uso</h1>
-<p class="sub">{title} e {APP_NAME}. Atualizados em {updated}. <a href="#en">English below.</a></p>
+    return _legal_page("Termos de uso", title, f"""{TABS}
+<section id="pt">
+<h1>Termos de uso</h1>
+<p class="sub">{title} e {APP_NAME}. Atualizados em {updated}.</p>
 
 <h2>A página de achadinhos</h2>
 <p>Uma lista de produtos indicados por {owner}, publicada também em contas em redes sociais. Usar a página é gratuito e não exige cadastro.</p>
@@ -407,7 +419,7 @@ def render_terms(cfg: dict, now: datetime) -> str:
 <p>Indicamos produtos de boa-fé, mas não somos vendedores nem fabricantes e não respondemos pelo produto, pela entrega ou pelo atendimento da loja. Imagens de produtos pertencem às lojas e marcas.</p>
 
 <h2>O app {APP_NAME}</h2>
-<p>O {APP_NAME} (<a href="{hub}">{hub}</a>) ajuda criadores de conteúdo a preparar e publicar os próprios posts de achadinhos. No momento, o acesso é limitado a criadores aprovados e pode ser encerrado a qualquer momento.</p>
+<p>O {APP_NAME} ajuda criadores de conteúdo a preparar e publicar os próprios posts de achadinhos. No momento, o acesso é limitado a criadores aprovados e pode ser encerrado a qualquer momento.</p>
 <ul>
 <li><strong>Você aprova cada post.</strong> O app sugere produtos e escreve rascunhos com ajuda de IA, mas só publica um post depois que você o revisa e aprova, no horário que você escolheu. Revise os textos: textos de IA podem ter erros.</li>
 <li><strong>Suas contas, suas publicações.</strong> Você conecta só contas que são suas (Pinterest, Instagram, TikTok, YouTube) e responde pelo que publica nelas.</li>
@@ -421,11 +433,13 @@ def render_terms(cfg: dict, now: datetime) -> str:
 <h2>Contato e mudanças</h2>
 <p>Fale conosco {contact}. Se estes termos mudarem, a nova versão será publicada aqui, com a data de atualização no topo. Vale a lei brasileira.</p>
 
-<section lang="en" id="en">
-<h1>Terms of use (English)</h1>
+</section>
+
+<section id="en" lang="en">
+<h1>Terms of use</h1>
 <p class="sub">{title} and {APP_NAME}. Updated {updated_en}.</p>
 <p><strong>Deals page.</strong> A free list of products recommended by {owner}, with affiliate links: if you buy, the store may pay us a commission at no extra cost to you. Purchases, delivery, returns and prices are handled by the store under its own terms. We are not the seller or maker of any product.</p>
-<p><strong>{APP_NAME}</strong> (<a href="{hub}">{hub}</a>) helps content creators prepare and publish their own product-deal posts. Access is currently limited to approved creators and may be ended at any time.</p>
+<p><strong>{APP_NAME}</strong> helps content creators prepare and publish their own product-deal posts. Access is currently limited to approved creators and may be ended at any time.</p>
 <ul>
 <li>The app suggests products and drafts copy with AI, but it publishes a post only after you review and approve each post, at the time you chose. Review the copy; AI text can contain mistakes.</li>
 <li>Connect only accounts you own (Pinterest, Instagram, TikTok, YouTube). You are responsible for what you publish.</li>

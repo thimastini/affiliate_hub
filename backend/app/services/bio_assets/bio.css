@@ -375,6 +375,37 @@ footer p {
 .legal li {
   margin: 0.4rem 0;
 }
-.legal section {
-  margin-top: 3rem;
+.lang-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-top: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.lang-tabs a {
+  padding: 0.5rem 0.9rem;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.lang-tabs a:hover {
+  color: var(--text);
+}
+/* One language at a time: Portuguese unless the address ends in #en. */
+.legal #en,
+.legal:has(#en:target) #pt {
+  display: none;
+}
+.legal:has(#en:target) #en {
+  display: block;
+}
+.legal .tab-pt,
+.legal:has(#en:target) .tab-en {
+  color: var(--coral-text);
+  border-bottom-color: var(--coral);
+}
+.legal:has(#en:target) .tab-pt {
+  color: var(--muted);
+  border-bottom-color: transparent;
 }

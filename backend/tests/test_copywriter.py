@@ -110,7 +110,8 @@ def test_every_attempt_logged_with_pool(db, draft):
     set_pools(db)
     client = FakeClient({})  # every model unknown
     write_copy(db, draft, client, now=NOW)
-    assert [c[1] for c in calls(db)] == ["free", "free", "paid", "paid", "template"]
+    # sorted: calls made within one clock tick share a timestamp, so their stored order can tie (Windows)
+    assert sorted(c[1] for c in calls(db)) == ["free", "free", "paid", "paid", "template"]
     assert not any(c.billed for c in llm_rows(db))  # unknown models answer nothing, so nothing is billed
 
 

@@ -176,16 +176,26 @@ def test_automatic_posts_land_on_their_platform_page(client, db, did):  # noqa: 
 def test_privacy_covers_the_hub_app_and_its_connected_accounts():
     """Pinterest denies apps whose policy doesn't describe them (re-application, Dec 2026)."""
     html = bio.render_privacy(bio.DEFAULTS, datetime(2026, 12, 2, tzinfo=UTC))
-    for must in ("FID Achadinhos Hub", get_settings().hub_url, "Google", "Firestore",  # who signs in, where data lives
+    for must in ("FID Achadinhos Hub", "Google", "Firestore",  # who signs in, where data lives
                  "Pinterest", "pins:write", "Instagram", "TikTok", "YouTube",  # connected accounts and permissions
                  "Desconectar", "90 dias",  # how to remove access, how long things are kept
-                 'lang="en"', "Privacy policy (English)", "We never sell", "mailto:support@fiders.com.br"):
+                 'lang="en"', "Privacy policy", "We never sell", "mailto:support@fiders.com.br"):
         assert must in html, must
     assert html.count("mailto:support@fiders.com.br") == 2  # Portuguese and English both give the contact
 
 
 def test_terms_cover_the_hub_app():
     html = bio.render_terms(bio.DEFAULTS, datetime(2026, 12, 2, tzinfo=UTC))
-    for must in ("FID Achadinhos Hub", "aprova", "Pinterest", "#publi", 'lang="en"', "Terms of use (English)",
+    for must in ("FID Achadinhos Hub", "aprova", "Pinterest", "#publi", 'lang="en"', "Terms of use",
                  "approve each post"):
         assert must in html, must
+
+
+def test_legal_pages_switch_language_in_tabs_and_never_link_the_private_hub():
+    """The hub is reachable only inside the Tailnet: a public link to it would look broken to reviewers."""
+    when = datetime(2026, 12, 2, tzinfo=UTC)
+    for html in (bio.render_privacy(bio.DEFAULTS, when), bio.render_terms(bio.DEFAULTS, when)):
+        assert get_settings().hub_url not in html and "hub.fiders.com.br" not in html
+        assert '<a href="#pt"' in html and '<a href="#en"' in html  # the tabs; #en opens English directly
+        assert '<section id="pt"' in html and '<section id="en" lang="en"' in html
+        assert "English below" not in html and "<script" not in html  # tabs work with CSS only (strict CSP)
