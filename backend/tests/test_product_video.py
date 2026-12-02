@@ -72,5 +72,37 @@ def test_render_makes_a_vertical_mp4_from_photos_of_any_shape(tmp_path):
                                        "-of", "json", str(out)], capture_output=True, check=True).stdout)
     video = next(s for s in probe["streams"] if s["codec_type"] == "video")
     assert (video["width"], video["height"]) == (1080, 1920)
-    assert abs(float(probe["format"]["duration"]) - 3 * slideshow.SECONDS) < 0.5
+    assert abs(float(probe["format"]["duration"]) - 3 * (slideshow.SECONDS - slideshow.FADE)) < 0.2
     assert media.sniff(out.read_bytes()[:16]).kind == "video"
+
+
+def _photo(tmp_path, name="p.jpg", size="800x800"):
+    path = tmp_path / name
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"testsrc=s={size}", "-frames:v", "1", str(path)], check=True)
+    return path
+
+
+def _duration(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                         capture_output=True, check=True, text=True).stdout
+    return float(out)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed here (it is in the Docker image)")
+@pytest.mark.parametrize("count", [1, 2])
+def test_few_photos_still_make_a_video_long_enough_for_every_platform(tmp_path, count):
+    out = tmp_path / "v.mp4"
+    slideshow.render([_photo(tmp_path, f"{i}.jpg") for i in range(count)], out)
+    assert _duration(out) >= slideshow.MIN_SECONDS - 0.05  # Pinterest needs 4 s, Reels 3 s
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed here (it is in the Docker image)")
+def test_the_last_frame_leads_back_into_the_first_so_replays_loop_seamlessly(tmp_path):
+    out = tmp_path / "v.mp4"
+    slideshow.render([_photo(tmp_path, "a.jpg", "800x800"), _photo(tmp_path, "b.jpg", "1200x500")], out)
+    first, last = tmp_path / "first.png", tmp_path / "last.png"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(out), "-frames:v", "1", str(first)], check=True)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-sseof", "-0.1", "-i", str(out), "-update", "1", str(last)], check=True)
+    psnr = subprocess.run(["ffmpeg", "-i", str(first), "-i", str(last), "-lavfi", "psnr", "-f", "null", "-"],
+                          capture_output=True, text=True).stderr
+    assert float(psnr.split("average:")[1].split()[0]) > 25  # near-identical frames; a hard cut scores ~10
