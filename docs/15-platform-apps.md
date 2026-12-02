@@ -10,7 +10,7 @@ confidence: high
 
 This repo is public. Keep secrets (keys, tokens, client secrets) and personal data (names, emails) out of this file. IDs and public URLs are fine.
 
-**What the hub is now:** since 2026-12-02 the hub is a multi-user service, not a personal tool. Each person signs in with Google and gets their own separate drafts, settings and connected accounts. Today that's three invited people (the owner and two family members); opening it to the public may come later. Every form filled in before this date described a personal tool ("only I use it"). Re-applications must describe the multi-user service and how each person connects their own account.
+**What the hub is now:** since 2026-12-02 the hub is a multi-user service, not a personal tool. Each person signs in with Google and gets their own separate drafts, settings and connected accounts. Today that's three approved creators (the owner and two family members); opening it to the public may come later. Every form filled in before this date described a personal tool ("only I use it"). Re-applications must describe the multi-user service and how each person connects their own account.
 
 **Shared links used in every form:**
 
@@ -54,7 +54,7 @@ Form at <https://developers.pinterest.com/apps/connect/>, submitted 2026-12-02. 
 **Before re-applying:**
 
 - **Per-person Pinterest login (done in code, 2026-12-02):** each person clicks "Conectar Pinterest" in Ajustes, signs in with their own account (OAuth) and picks a board. Before it works, register the redirect URI `https://hub.fiders.com.br/api/pinterest/callback` on the app and put `PINTEREST_APP_ID`/`PINTEREST_APP_SECRET` on the server ([11-pinterest-setup.md](11-pinterest-setup.md)). Scopes requested: `boards:read`, `pins:read`, `pins:write`, `user_accounts:read`. Pinterest's Standard access requires a demo video of exactly this sign-in.
-- **Form answers:** describe the multi-user service, not "Personal API access". Who gets access: creators invited to the hub (three today, possibly the public later), each connecting and posting only to their own Pinterest account.
+- **Form answers:** describe the multi-user service, not "Personal API access". Who gets access: approved creators (access is currently limited to them, three today; possibly the public later), each connecting and posting only to their own Pinterest account.
 - **Privacy policy:** add a section for the hub app, in English or bilingual. It should:
   - name FID Achadinhos Hub and who runs it;
   - cover the hub's users: Google sign-in (name and email), and their drafts and settings stored in Google Firestore (São Paulo region);

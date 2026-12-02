@@ -351,8 +351,8 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <p>As fotos dos produtos são carregadas dos servidores da loja (como a Shopee), que recebe dados técnicos da sua conexão para exibi-las. Ao clicar em um achado, você vai para o site ou aplicativo da loja, que usa cookies próprios para identificar a compra feita pelo link de afiliado. A partir daí vale a política de privacidade da loja.</p>
 
 <h2>No app {APP_NAME}</h2>
-<p>O {APP_NAME} é a ferramenta em que criadores de conteúdo convidados preparam e publicam os próprios posts de achadinhos. Ele sugere produtos, escreve rascunhos de texto com ajuda de IA e, depois que a pessoa revisa e aprova cada post, publica esse post nas contas dela que ela mesma conectou. Nada é publicado sem a aprovação da pessoa.</p>
-<p><strong>Login.</strong> Você entra com a sua conta Google (pelo Firebase Authentication, do Google). Recebemos seu nome, seu e-mail e o identificador da conta, usados só para abrir a sua conta no app e manter seus dados separados dos de outras pessoas. Só entram e-mails convidados.</p>
+<p>O {APP_NAME} é a ferramenta em que criadores de conteúdo preparam e publicam os próprios posts de achadinhos. Ele sugere produtos, escreve rascunhos de texto com ajuda de IA e, depois que a pessoa revisa e aprova cada post, publica esse post nas contas dela que ela mesma conectou. Nada é publicado sem a aprovação da pessoa.</p>
+<p><strong>Login.</strong> Você entra com a sua conta Google (pelo Firebase Authentication, do Google). Recebemos seu nome, seu e-mail e o identificador da conta, usados só para abrir a sua conta no app e manter seus dados separados dos de outras pessoas. No momento, o acesso é limitado a criadores aprovados.</p>
 <p><strong>O que você cria no app.</strong> Seus rascunhos, textos, ajustes, fotos e vídeos enviados e o histórico de publicações ficam no Google Cloud Firestore (região de São Paulo) e no nosso servidor. Para escrever um rascunho, enviamos a modelos de IA (pelo OpenRouter) apenas os dados do produto, como nome, preço e avaliações, e nunca dados pessoais.</p>
 <p><strong>Contas que você conecta.</strong> Cada pessoa conecta as próprias contas, pela tela oficial de autorização de cada plataforma (OAuth). O app nunca vê a sua senha. Guardamos as chaves de acesso que a plataforma entrega, no nosso banco de dados, sem nunca exibi-las, e as usamos só para o que está abaixo:</p>
 <ul>
@@ -377,9 +377,9 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <p class="sub">{title} and {APP_NAME}. Updated {updated_en}.</p>
 <p><strong>Who we are.</strong> The deals page ({title}) and the {APP_NAME} app (<a href="{hub}">{hub}</a>) are run by {owner}, the data controller under Brazil's data protection law (LGPD).</p>
 <p><strong>Deals page.</strong> It lists products with affiliate links. It asks for and stores no personal data: no sign-up, forms, cookies, analytics or tracking. The server and Cloudflare keep technical visit logs (IP address, time, browser) for security only, for a limited time.</p>
-<p><strong>{APP_NAME}.</strong> An app where invited content creators prepare and publish their own product-deal posts. It suggests products, drafts post copy with AI, and publishes a post to the creator's own connected accounts only after the creator reviews and approves that post. Nothing is published without the creator's approval.</p>
+<p><strong>{APP_NAME}.</strong> An app where content creators prepare and publish their own product-deal posts. It suggests products, drafts post copy with AI, and publishes a post to the creator's own connected accounts only after the creator reviews and approves that post. Nothing is published without the creator's approval.</p>
 <ul>
-<li><strong>Sign-in:</strong> with Google (Firebase Authentication). We receive your name, e-mail and account ID, used only to run your account and keep your data separate. Only invited e-mails can sign in.</li>
+<li><strong>Sign-in:</strong> with Google (Firebase Authentication). We receive your name, e-mail and account ID, used only to run your account and keep your data separate. Access is currently limited to approved creators.</li>
 <li><strong>Your content:</strong> drafts, settings, uploaded photos and videos and your publishing history are stored in Google Cloud Firestore (São Paulo region) and on our server. To draft copy we send AI models (via OpenRouter) only product data such as name, price and ratings, never personal data.</li>
 <li><strong>Connected accounts:</strong> each creator connects their own accounts through each platform's official authorization screen (OAuth); we never see your password. We store the access tokens on our server, never display them, and use them only to: Pinterest (<code>boards:read</code>, <code>pins:read</code>, <code>pins:write</code>, <code>user_accounts:read</code>), show your account name, list your boards so you can pick one, and create the pins you approved on that board, keeping only the account name, the chosen board and the IDs of pins we created; Instagram, TikTok and YouTube, identify your account or channel and publish the posts you approved. We do not read, store or use any other data from these accounts.</li>
 <li><strong>Removing access:</strong> "Desconectar" in Ajustes → Integrações deletes that account's tokens immediately. You can also revoke access in each platform's security settings.</li>
@@ -407,7 +407,7 @@ def render_terms(cfg: dict, now: datetime) -> str:
 <p>Indicamos produtos de boa-fé, mas não somos vendedores nem fabricantes e não respondemos pelo produto, pela entrega ou pelo atendimento da loja. Imagens de produtos pertencem às lojas e marcas.</p>
 
 <h2>O app {APP_NAME}</h2>
-<p>O {APP_NAME} (<a href="{hub}">{hub}</a>) ajuda criadores de conteúdo convidados a preparar e publicar os próprios posts de achadinhos. O acesso é só por convite e pode ser encerrado a qualquer momento.</p>
+<p>O {APP_NAME} (<a href="{hub}">{hub}</a>) ajuda criadores de conteúdo a preparar e publicar os próprios posts de achadinhos. No momento, o acesso é limitado a criadores aprovados e pode ser encerrado a qualquer momento.</p>
 <ul>
 <li><strong>Você aprova cada post.</strong> O app sugere produtos e escreve rascunhos com ajuda de IA, mas só publica um post depois que você o revisa e aprova, no horário que você escolheu. Revise os textos: textos de IA podem ter erros.</li>
 <li><strong>Suas contas, suas publicações.</strong> Você conecta só contas que são suas (Pinterest, Instagram, TikTok, YouTube) e responde pelo que publica nelas.</li>
@@ -425,7 +425,7 @@ def render_terms(cfg: dict, now: datetime) -> str:
 <h1>Terms of use (English)</h1>
 <p class="sub">{title} and {APP_NAME}. Updated {updated_en}.</p>
 <p><strong>Deals page.</strong> A free list of products recommended by {owner}, with affiliate links: if you buy, the store may pay us a commission at no extra cost to you. Purchases, delivery, returns and prices are handled by the store under its own terms. We are not the seller or maker of any product.</p>
-<p><strong>{APP_NAME}</strong> (<a href="{hub}">{hub}</a>) helps invited content creators prepare and publish their own product-deal posts. Access is by invitation only and may be ended at any time.</p>
+<p><strong>{APP_NAME}</strong> (<a href="{hub}">{hub}</a>) helps content creators prepare and publish their own product-deal posts. Access is currently limited to approved creators and may be ended at any time.</p>
 <ul>
 <li>The app suggests products and drafts copy with AI, but it publishes a post only after you review and approve each post, at the time you chose. Review the copy; AI text can contain mistakes.</li>
 <li>Connect only accounts you own (Pinterest, Instagram, TikTok, YouTube). You are responsible for what you publish.</li>
