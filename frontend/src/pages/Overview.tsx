@@ -5,7 +5,7 @@ import { useOverview } from "../api/hooks";
 import { Segmented, SwitchRow } from "../components/ui/controls";
 import { channelNames } from "../lib/channels";
 import { fillDays, formatBRL, formatDay } from "../lib/format";
-import { Empty, ErrorNote, Loading, PageHeader, Panel, PriceTag, Skeleton } from "../ui";
+import { Empty, ErrorNote, Loading, Page, PageHeader, Panel, PriceTag, Skeleton } from "../ui";
 
 const programNames: Record<string, string> = { shopee: "Shopee", fixture: "Dados de exemplo" };
 
@@ -74,7 +74,7 @@ export default function Overview() {
   const { data, isLoading, error } = useOverview(Number(days), fixture);
 
   return (
-    <>
+    <Page>
       <PageHeader title="Resultados">
         <SwitchRow checked={fixture} onCheckedChange={setFixture} label="Dados de exemplo" />
         <Segmented
@@ -101,15 +101,14 @@ export default function Overview() {
               <Stat label="pedidos" value={data.orders} />
               <Stat label="por pedido, em média" value={data.orders ? formatBRL(Number(data.total) / data.orders) : "—"} />
               {Number(data.unattributed) > 0 && (
-                <Stat label="de links sem post identificado" value={formatBRL(data.unattributed)} />
+                <Stat label="sem post identificado" value={formatBRL(data.unattributed)} />
               )}
             </div>
           </section>
 
           {data.orders === 0 && data.by_day.length === 0 ? (
             <Empty title={`Nenhuma venda nos últimos ${days} dias`} icon={<ChartArea />}>
-              As comissões, o gráfico e os rankings aparecem aqui depois que a rotina "Importar comissões" encontra
-              pedidos dos seus links. Ligue "Dados de exemplo" para ver como fica.
+              Aparecem quando "Importar comissões" encontrar pedidos dos seus links. Ligue "Dados de exemplo" para ver um exemplo.
             </Empty>
           ) : (
             <>
@@ -119,10 +118,10 @@ export default function Overview() {
                 </h2>
                 {data.by_day.length === 0 ? (
                   <Empty title="Nenhuma venda no período">
-                    As comissões aparecem aqui depois que a rotina "Importar comissões" encontra pedidos dos seus links.
+                    Aparecem quando "Importar comissões" encontrar pedidos dos seus links.
                   </Empty>
                 ) : (
-                  <div className="h-64">
+                  <div className="h-64 2xl:h-80">
                     <ResponsiveContainer>
                       <AreaChart data={fillDays(data.start, data.end, data.by_day)} margin={{ left: 0, right: 8, top: 8 }}>
                         <defs>
@@ -149,7 +148,7 @@ export default function Overview() {
                 )}
               </Panel>
 
-              <div className="grid gap-5 md:grid-cols-2">
+              <div className="grid gap-5 md:grid-cols-2 3xl:grid-cols-4">
                 <Ranking
                   title="Posts que mais renderam"
                   icon={<Send />}
@@ -179,6 +178,6 @@ export default function Overview() {
           )}
         </div>
       )}
-    </>
+    </Page>
   );
 }

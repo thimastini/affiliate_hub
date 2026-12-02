@@ -36,12 +36,19 @@ export function BrandMark({ className, hole = "var(--surface)" }: { className?: 
   );
 }
 
+const widths = { wide: "max-w-[140rem]", medium: "max-w-[100rem]", narrow: "max-w-6xl" };
+
+/** A page's width: wide for lists and the review desk, medium for settings panels, narrow for a single column. */
+export function Page({ width = "wide", children }: { width?: keyof typeof widths; children: ReactNode }) {
+  return <div className={cn("mx-auto w-full", widths[width])}>{children}</div>;
+}
+
 export function PageHeader({ title, intro, children }: { title: string; intro?: string; children?: ReactNode }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-2xl">
         <h1 className="font-display text-3xl font-bold tracking-tight">{title}</h1>
-        {intro && <p className="mt-1.5 text-muted">{intro}</p>}
+        {intro && <p className="mt-1 text-muted">{intro}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-3">{children}</div>}
     </header>

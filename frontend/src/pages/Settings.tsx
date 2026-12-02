@@ -8,7 +8,7 @@ import { Switch } from "../components/ui/controls";
 import { Field, Input, Select } from "../components/ui/field";
 import { ALL_DAYS, DAY_NAMES, EVERY_HOURS, EVERY_MINUTES, type Schedule, describeSchedule, fromCron, toCron } from "../lib/schedule";
 import { cn } from "../lib/utils";
-import { ErrorNote, Loading, PageHeader, Panel } from "../ui";
+import { ErrorNote, Loading, Page, PageHeader, Panel } from "../ui";
 import { AccountSettings } from "./AccountSettings";
 import { AiModels } from "./AiModels";
 import { BioSettings } from "./BioSettings";
@@ -260,7 +260,7 @@ function WindowEditor({ initial }: { initial: PostingWindow }) {
         {field("interval_minutes", "Intervalo (minutos)", 1440, 5)}
       </div>
       <p className="text-sm text-muted">
-        Hoje: um post a cada {w.interval_minutes} min, das {String(w.start_hour).padStart(2, "0")}:00 às {String(w.end_hour).padStart(2, "0")}:00.
+        Um post a cada {w.interval_minutes} min, das {String(w.start_hour).padStart(2, "0")}:00 às {String(w.end_hour).padStart(2, "0")}:00.
       </p>
       <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate(w, saved("Horários"))}>
         <Save /> Salvar horários
@@ -275,13 +275,13 @@ export default function Settings() {
   const { data, isLoading, error } = useSettings();
   if (error || isLoading || !data)
     return (
-      <>
+      <Page width="medium">
         <PageHeader title="Ajustes" />
         {error ? <ErrorNote error={error} /> : <Loading rows={5} />}
-      </>
+      </Page>
     );
   return (
-    <>
+    <Page width="medium">
       <PageHeader title="Ajustes" />
       <div className="grid gap-10 lg:grid-cols-[11rem_1fr]">
         <nav aria-label="Seções" className="hidden lg:block">
@@ -296,25 +296,25 @@ export default function Settings() {
           </ul>
         </nav>
         <div className="min-w-0 space-y-12">
-          <Section id="integracoes" title="Integrações" intro="Conecte as suas contas e escolha o que cada uma publica. Chaves e senhas não aparecem de novo depois de salvas.">
+          <Section id="integracoes" title="Integrações" intro="Conecte suas contas e escolha o que cada uma publica.">
             <Integrations />
           </Section>
           <Section id="ia" title="Modelos de IA" intro="Quem escreve os textos dos rascunhos.">
             <AiModels />
           </Section>
-          <Section id="bio" title="Página de links" intro="A página pública do link na bio, com cada achado, seu número e seu link.">
+          <Section id="bio" title="Página de links" intro="Sua página pública de achados, para o link na bio.">
             <BioSettings />
           </Section>
-          <Section id="rascunhos" title="Rascunhos por dia" intro="Quantos rascunhos a rotina cria por dia, somando todos os nichos; os nichos ativos se revezam.">
+          <Section id="rascunhos" title="Rascunhos por dia" intro="Total por dia; os nichos ativos se revezam.">
             <DraftsPerDayEditor initial={data.drafts_per_day} />
           </Section>
-          <Section id="nichos" title="Nichos" intro="A busca de ofertas usa as palavras-chave dos nichos ativos, separadas por vírgula.">
+          <Section id="nichos" title="Nichos" intro="Palavras-chave separadas por vírgula.">
             <NichesEditor initial={data.niches} />
           </Section>
-          <Section id="horarios" title="Horários de publicação" intro="Os posts aprovados ocupam o próximo horário livre dentro desta janela.">
+          <Section id="horarios" title="Horários de publicação" intro="Aprovados ocupam o próximo horário livre desta janela.">
             <WindowEditor initial={data.posting_window} />
           </Section>
-          <Section id="agenda" title="Agenda das rotinas" intro="Horário de São Paulo.">
+          <Section id="agenda" title="Agenda das rotinas" intro="Horário de Brasília.">
             <SchedulesEditor initial={data.schedules} />
           </Section>
           <Section id="conta" title="Sua conta">
@@ -322,6 +322,6 @@ export default function Settings() {
           </Section>
         </div>
       </div>
-    </>
+    </Page>
   );
 }

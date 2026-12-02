@@ -19,9 +19,9 @@ const what = { instagram: "a sua conta do Instagram", facebook: "a sua Página d
 
 const intro = {
   instagram:
-    "No horário do post, ele sai público no seu perfil com a legenda da aba Social, terminando em “Link na bio”. Com vídeo seu, vira Reel; com fotos suas (JPEG), post ou carrossel; sem nenhum dos dois, vai a foto do produto.",
+    "Sai público com a legenda da aba Social e “Link na bio”. Com vídeo: Reel. Com fotos (JPEG): post ou carrossel. Sem mídia: a foto do produto.",
   facebook:
-    "No horário do post, ele sai público na sua Página com a legenda da aba Social e o link do produto. Com vídeo seu, vira Reel; sem vídeo, post com foto; se você ligar “Só texto com link”, também sai sem foto.",
+    "Sai público na sua Página com a legenda da aba Social e o link. Com vídeo: Reel. Sem vídeo: post com foto, ou só texto com link se ligado.",
 };
 
 /** One line per channel: what the shared login got for it, in the person's words. */
@@ -116,7 +116,7 @@ export function MetaSettings({ channel, s }: { channel: MetaChannel; s: Integrat
             {
               children: (
                 <>
-                  <p>Na janela da Meta, escolha a sua conta do Instagram e a sua Página, e deixe todas as permissões ligadas.</p>
+                  <p>Na janela da Meta, escolha sua conta do Instagram e sua Página, com todas as permissões ligadas.</p>
                   {connectButton}
                 </>
               ),

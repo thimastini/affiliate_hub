@@ -94,7 +94,7 @@ function DropZone(props: {
     setOver(false);
     const files = Array.from(e.dataTransfer.files).filter((f) => props.accept.split(",").includes(f.type));
     if (files.length) props.onFiles(props.multiple ? files : files.slice(0, 1));
-    else toast.error("Esse tipo de arquivo não vale aqui.");
+    else toast.error("Tipo de arquivo não aceito.");
   };
   return (
     <>
@@ -313,7 +313,7 @@ function Photos({ draft, editable }: { draft: Draft; editable: boolean }) {
         )}
       </ol>
       <UploadBars uploads={uploads} />
-      {editable && <p className="text-xs text-muted">A capa (★) é a foto que o Telegram publica. Com mais fotos, sai um álbum.</p>}
+      {editable && <p className="text-xs text-muted">★ Capa: a foto do Telegram. Mais fotos viram álbum.</p>}
       <Lightbox photos={photos} index={lightbox} onIndex={setLightbox} />
     </div>
   );
@@ -448,7 +448,7 @@ function FromProduct({ draft }: { draft: Draft }) {
       { draftId: draft.id, photos, video },
       {
         onSuccess: () => {
-          toast.success(video.length ? "Vídeo criado. Ele está na aba Vídeo." : "Fotos adicionadas");
+          toast.success(video.length ? "Vídeo criado" : "Fotos adicionadas");
           setPhotos([]);
           setVideo([]);
           setOpen(false);
@@ -468,9 +468,8 @@ function FromProduct({ draft }: { draft: Draft }) {
   return (
     <section className="mt-3 space-y-3 rounded-lg border border-line p-3" aria-label="Fotos do produto">
       <p className="text-sm text-muted">
-        Marque o que vai para as fotos do post e o que entra no vídeo. O vídeo mostra as fotos na ordem em que você marcar, cada uma por 3
-        segundos com um zoom leve, sem texto e sem música.
-        {hasVideo && " Ele substitui o vídeo atual."}
+        O vídeo segue a ordem marcada: 3 s por foto, zoom leve, sem texto nem música.
+        {hasVideo && " Substitui o vídeo atual."}
       </p>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {choices.map((c) => {

@@ -26,7 +26,7 @@ export function TelegramSettings({ status }: { status: TelegramStatus }) {
       <Check ok={!!ch}>
         {ch
           ? `Publicando em ${ch.title}${ch.username ? ` (@${ch.username})` : ""}${ch.source === "server" ? ", o canal do servidor" : ""}.`
-          : "Nenhum canal conectado: os posts não vão para o Telegram."}
+          : "Nenhum canal conectado."}
       </Check>
       <SetupSteps
         steps={[

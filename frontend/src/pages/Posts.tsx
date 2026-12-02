@@ -5,16 +5,16 @@ import { SwitchRow } from "../components/ui/controls";
 import { channelNames } from "../lib/channels";
 import { formatBRL, formatDateSP } from "../lib/format";
 import { cn } from "../lib/utils";
-import { Empty, ErrorNote, Loading, PageHeader, Panel, tableHead, td, th } from "../ui";
+import { Empty, ErrorNote, Loading, Page, PageHeader, Panel, tableHead, td, th } from "../ui";
 
 export default function Posts() {
   const [fixture, setFixture] = useState(false);
   const { data, isLoading, error } = usePosts(fixture);
   return (
-    <>
+    <Page>
       <PageHeader
         title="Publicados"
-        intro="Cada post tem um código de rastreio próprio, então a comissão de cada venda volta para o post que a gerou."
+        intro="Cada post tem rastreio próprio: a comissão volta para ele."
       >
         <SwitchRow checked={fixture} onCheckedChange={setFixture} label="Comissões de exemplo" />
       </PageHeader>
@@ -23,11 +23,11 @@ export default function Posts() {
         <Loading rows={5} />
       ) : data.length === 0 ? (
         <Empty title="Nada publicado ainda" icon={<Send />}>
-          Aprove rascunhos e eles serão publicados no horário agendado.
+          Rascunhos aprovados aparecem aqui quando saem.
         </Empty>
       ) : (
         <Panel className="overflow-hidden">
-          <div className="max-h-[75vh] overflow-auto">
+          <div className="max-h-[calc(100vh-14rem)] overflow-auto">
             <table className="nums w-full text-sm">
               <thead className={tableHead}>
                 <tr>
@@ -45,11 +45,11 @@ export default function Posts() {
                     <td className={`${td} whitespace-nowrap text-muted`}>{formatDateSP(p.published_at)}</td>
                     <td className={td}>
                       {p.link ? (
-                        <a href={p.link} target="_blank" rel="noreferrer" className="line-clamp-2 max-w-md hover:text-primary-text">
+                        <a href={p.link} target="_blank" rel="noreferrer" className="line-clamp-2 max-w-md hover:text-primary-text 2xl:max-w-3xl">
                           {p.product_title}
                         </a>
                       ) : (
-                        <span className="line-clamp-2 max-w-md">{p.product_title}</span>
+                        <span className="line-clamp-2 max-w-md 2xl:max-w-3xl">{p.product_title}</span>
                       )}
                     </td>
                     <td className={td}>
@@ -81,6 +81,6 @@ export default function Posts() {
           </div>
         </Panel>
       )}
-    </>
+    </Page>
   );
 }

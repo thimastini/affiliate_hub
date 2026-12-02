@@ -35,7 +35,7 @@ export function SignInScreen(props: {
     props.status === 403
       ? "Este e-mail não tem acesso ao hub."
       : props.status !== 401
-        ? "Não foi possível falar com o servidor. Tente de novo."
+        ? "Sem conexão com o servidor. Tente de novo."
         : null;
   return (
     <main className="grid min-h-screen place-items-center px-5">

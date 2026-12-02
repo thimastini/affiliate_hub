@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 export type Theme = "dark" | "light";
 
 const listeners = new Set<() => void>();
+let switches = 0;
 
 function read(): Theme {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
@@ -20,7 +21,11 @@ export function useTheme() {
     () => "dark" as Theme,
   );
   const setTheme = useCallback((next: Theme) => {
-    document.documentElement.classList.toggle("dark", next === "dark");
+    const root = document.documentElement;
+    // Colors switch at once: transitions on buttons would otherwise fade them over the reveal (a flicker).
+    root.classList.add("theme-switching");
+    root.classList.toggle("dark", next === "dark");
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching")));
     localStorage.setItem("theme", next);
     listeners.forEach((cb) => cb());
   }, []);
@@ -36,20 +41,18 @@ export function useTheme() {
     const y = box.top + box.height / 2;
     const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
     const root = document.documentElement;
-    root.dataset.themeTo = next; // CSS puts the dark snapshot on top either way
+    // The reveal runs in CSS from the first frame; started from JS it began a frame late and flashed the new theme.
+    root.style.setProperty("--vt-x", `${x}px`);
+    root.style.setProperty("--vt-y", `${y}px`);
+    root.style.setProperty("--vt-r", `${r}px`);
+    root.dataset.themeTo = next;
+    const id = ++switches;
     const t = document.startViewTransition(() => flushSync(() => setTheme(next)));
-    t.ready.then(() => {
-      const circle = [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`];
-      root.animate(
-        { clipPath: next === "dark" ? circle : circle.reverse() },
-        {
-          duration: 650,
-          easing: "cubic-bezier(0.65, 0, 0.35, 1)",
-          pseudoElement: next === "dark" ? "::view-transition-new(root)" : "::view-transition-old(root)",
-        },
-      );
-    });
-    t.finished.finally(() => delete root.dataset.themeTo);
+    // A quick second click starts a new switch: the earlier one's cleanup must not remove the newer flag.
+    const done = () => {
+      if (id === switches) delete root.dataset.themeTo;
+    };
+    t.finished.then(done, done); // settles even when the transition is skipped
   };
   return { theme, setTheme, toggle };
 }

@@ -8,7 +8,7 @@ import { SetupSteps } from "./SetupSteps";
 import { Check } from "./TikTokSettings";
 
 const intro =
-  "No horário do post, ele sai público no seu perfil do Threads com a legenda da aba Social e o link do produto, cortada para caber nos 500 caracteres. Com vídeo seu, vai o vídeo; com fotos suas, carrossel ou foto; sem nenhum dos dois, a foto do produto.";
+  "Sai público com a legenda da aba Social e o link, em até 500 caracteres. Com vídeo: vídeo. Com fotos: carrossel ou foto. Sem mídia: a foto do produto.";
 
 /** Threads' own login (not the Meta one) and its state. The on/off switch lives in the tab header. */
 export function ThreadsSettings({ status }: { status: ThreadsStatus }) {

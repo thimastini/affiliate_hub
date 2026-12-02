@@ -10,9 +10,9 @@ import { SetupSteps } from "./SetupSteps";
 import { Check } from "./TikTokSettings";
 
 const sourceText = {
-  own: (appId: string | null) => `Usando as suas chaves (App ID ${appId}). Os links e as comissões são da sua conta de afiliado.`,
-  server: () => "Usando as chaves do servidor. Salve as suas para trocar.",
-  none: () => "Sem chaves: os produtos são de exemplo e os links não rendem comissão.",
+  own: (appId: string | null) => `Suas chaves (App ID ${appId}): links e comissões da sua conta.`,
+  server: () => "Chaves do servidor. Salve as suas para trocar.",
+  none: () => "Sem chaves: produtos de exemplo, links sem comissão.",
 };
 
 /** Each person's own Shopee affiliate keys: the commissions go to whoever's keys made the link. */
@@ -59,7 +59,7 @@ export function ShopeeSettings({ status }: { status: ShopeeStatus }) {
                   );
                 }}
               >
-                <p>Cole as duas aqui. O hub faz uma busca de teste antes de salvar, e a chave secreta nunca aparece de novo.</p>
+                <p>Testamos as chaves antes de salvar. A chave secreta não é exibida de novo.</p>
                 <div className="grid max-w-xl gap-3 sm:grid-cols-2">
                   <Field label="App ID">
                     <Input value={appId} onChange={(e) => setAppId(e.target.value)} placeholder={app_id ?? "Ex.: 18012345678"} autoComplete="off" />

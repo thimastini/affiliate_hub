@@ -7,7 +7,7 @@ import { Tooltip } from "../components/ui/controls";
 import { Input, Select } from "../components/ui/field";
 import { formatBRL, formatPercent } from "../lib/format";
 import { cn } from "../lib/utils";
-import { Empty, ErrorNote, Loading, PageHeader, Panel, tableHead, td, th } from "../ui";
+import { Empty, ErrorNote, Loading, Page, PageHeader, Panel, tableHead, td, th } from "../ui";
 
 const sorts = [
   { value: "score", label: "Melhor pontuação" },
@@ -49,10 +49,10 @@ export default function Products() {
     );
 
   return (
-    <>
+    <Page>
       <PageHeader
         title="Produtos"
-        intro="Ofertas encontradas pela rotina de busca. Fixe um produto para ele virar rascunho primeiro, ou exclua para nunca usá-lo."
+        intro="Ofertas dos seus nichos. Fixe para priorizar; exclua para nunca usar."
       />
       <div className="mb-5 flex flex-wrap gap-3">
         <label className="relative min-w-60 flex-1">
@@ -87,11 +87,11 @@ export default function Products() {
         <Loading rows={6} />
       ) : data.items.length === 0 ? (
         <Empty title="Nenhum produto encontrado">
-          {q ? "Tente outro termo de busca." : 'Rode "Buscar ofertas" em Rotinas para trazer produtos dos seus nichos.'}
+          {q ? "Tente outro termo." : 'Rode "Buscar ofertas" em Rotinas.'}
         </Empty>
       ) : (
         <Panel className="overflow-hidden">
-          <div className="max-h-[70vh] overflow-auto">
+          <div className="max-h-[calc(100vh-15rem)] overflow-auto">
             <table className="nums w-full text-sm">
               <thead className={tableHead}>
                 <tr>
@@ -116,7 +116,7 @@ export default function Products() {
                         ) : (
                           <span className="size-11 shrink-0 rounded-md bg-raised" />
                         )}
-                        <a href={p.url} target="_blank" rel="noreferrer" className="line-clamp-2 max-w-md hover:text-primary-text">
+                        <a href={p.url} target="_blank" rel="noreferrer" className="line-clamp-2 max-w-md hover:text-primary-text 2xl:max-w-3xl">
                           {p.title}
                         </a>
                       </div>
@@ -174,6 +174,6 @@ export default function Products() {
           </div>
         </Panel>
       )}
-    </>
+    </Page>
   );
 }

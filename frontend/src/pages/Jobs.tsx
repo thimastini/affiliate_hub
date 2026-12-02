@@ -5,14 +5,14 @@ import { useJobRuns, useJobs, useRunJob } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { formatDateSP } from "../lib/format";
 import { cn } from "../lib/utils";
-import { ErrorNote, Loading, PageHeader, Panel, Status } from "../ui";
+import { ErrorNote, Loading, Page, PageHeader, Panel, Status } from "../ui";
 
 export const jobNames: Record<string, { label: string; does: string; icon?: ReactNode }> = {
   ingest_offers: { label: "Buscar ofertas", does: "Busca produtos nos nichos ativos e recalcula a pontuação.", icon: <Search /> },
   build_drafts: { label: "Criar rascunhos", does: "Cria rascunhos de post para os produtos mais bem pontuados.", icon: <WandSparkles /> },
   publish_due: { label: "Publicar aprovados", does: "Publica o próximo rascunho aprovado cujo horário chegou.", icon: <Send /> },
   import_conversions: { label: "Importar comissões", does: "Traz os pedidos e comissões dos últimos 30 dias.", icon: <Download /> },
-  cleanup: { label: "Limpar antigos", does: "Apaga rascunhos recusados ou vencidos há mais de 90 dias e registros com mais de 30.", icon: <Eraser /> },
+  cleanup: { label: "Limpar antigos", does: "Apaga rascunhos recusados ou vencidos (90 dias) e registros antigos (30 dias).", icon: <Eraser /> },
 };
 
 function Runs({ name, lastRunAt }: { name: string; lastRunAt: string | null | undefined }) {
@@ -47,8 +47,8 @@ export default function Jobs() {
   const [open, setOpen] = useState<string | null>(null);
 
   return (
-    <>
-      <PageHeader title="Rotinas" intro="Tarefas que rodam sozinhas no horário de São Paulo. Você pode rodar qualquer uma agora." />
+    <Page width="narrow">
+      <PageHeader title="Rotinas" intro="Rodam sozinhas no horário de Brasília." />
       <ErrorNote error={error} />
       {isLoading || !data ? (
         <Loading rows={4} />
@@ -114,6 +114,6 @@ export default function Jobs() {
           })}
         </Panel>
       )}
-    </>
+    </Page>
   );
 }

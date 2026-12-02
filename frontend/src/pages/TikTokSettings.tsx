@@ -8,9 +8,9 @@ import { Segmented } from "../components/ui/controls";
 
 const explain = {
   direct:
-    "No horário do post, o vídeo (ou as fotos) é publicado no seu perfil como “Só eu”: o TikTok só deixa apps não auditados postarem assim. Depois, no app do TikTok, mude o post para público e ligue “Divulgação de conteúdo”. Sua conta do TikTok precisa estar privada.",
+    "Sai no seu perfil como “Só eu” (exigência do TikTok para apps em revisão). Depois, no app, deixe público e ligue “Divulgação de conteúdo”. A conta precisa estar privada.",
   inbox:
-    "No horário do post, o vídeo (ou as fotos) vai como rascunho para a caixa de entrada do seu TikTok. Você abre a notificação, cola a legenda da aba Vídeo, liga “Divulgação de conteúdo” e publica.",
+    "Vai como rascunho para a caixa de entrada do TikTok. Abra a notificação, cole a legenda da aba Vídeo, ligue “Divulgação de conteúdo” e publique.",
 };
 
 export function Check({ ok, children }: { ok: boolean; children: React.ReactNode }) {
@@ -77,7 +77,7 @@ export function TikTokSettings({ status }: { status: TikTokStatus }) {
           )}
         </div>
       </div>
-      <p className="text-xs text-muted">Rascunhos sem vídeo vão como carrossel de fotos. Sem vídeo e sem fotos suas, o TikTok fica de fora daquele post.</p>
+      <p className="text-xs text-muted">Sem vídeo: carrossel de fotos. Sem vídeo nem fotos: o post não vai para o TikTok.</p>
     </div>
   );
 }

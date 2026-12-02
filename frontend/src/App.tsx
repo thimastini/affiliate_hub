@@ -154,7 +154,7 @@ export default function App() {
         <Sidebar />
         <div className="min-w-0">
           <AiAlertBanner />
-          <main className="mx-auto max-w-6xl px-5 pt-8 pb-28 md:px-10 md:py-10">
+          <main className="w-full px-5 pt-8 pb-28 md:px-10 md:py-10 2xl:px-12">
             <Routes>
               <Route path="/" element={<Overview />} />
               <Route path="/rascunhos" element={<Drafts />} />

@@ -16,25 +16,25 @@ import { TikTokSettings } from "./TikTokSettings";
 import { YouTubeSettings } from "./YouTubeSettings";
 
 const tabs: { name: IntegrationName; label: string; icon: ReactNode; does: string }[] = [
-  { name: "shopee", label: "Shopee", icon: <Store />, does: "De onde vêm os produtos, os links de afiliado e as comissões." },
-  { name: "telegram", label: "Telegram", icon: <Send />, does: "Cada post aprovado sai no seu canal, com o nome do canal." },
-  { name: "pinterest", label: "Pinterest", icon: <Pin />, does: "Cada post aprovado vira um pin, com foto e link rastreado." },
-  { name: "instagram", label: "Instagram", icon: <Camera />, does: "Cada post aprovado vai para o seu Instagram como Reels, carrossel ou foto." },
-  { name: "facebook", label: "Facebook", icon: <Clapperboard />, does: "Cada post aprovado vai para a sua Página do Facebook como Reel, foto ou texto com link." },
-  { name: "threads", label: "Threads", icon: <AtSign />, does: "Cada post aprovado vai para o seu Threads com o link do produto." },
-  { name: "tiktok", label: "TikTok", icon: <Film />, does: "O vídeo (ou as fotos) de cada post vai para o seu TikTok." },
-  { name: "youtube", label: "YouTube", icon: <MonitorPlay />, does: "O vídeo de cada post vira um Short público no seu canal." },
+  { name: "shopee", label: "Shopee", icon: <Store />, does: "Produtos, links de afiliado e comissões." },
+  { name: "telegram", label: "Telegram", icon: <Send />, does: "Posts aprovados saem no seu canal." },
+  { name: "pinterest", label: "Pinterest", icon: <Pin />, does: "Posts aprovados viram pins com link rastreado." },
+  { name: "instagram", label: "Instagram", icon: <Camera />, does: "Posts aprovados saem como Reels, carrossel ou foto." },
+  { name: "facebook", label: "Facebook", icon: <Clapperboard />, does: "Posts aprovados saem na sua Página como Reel, foto ou link." },
+  { name: "threads", label: "Threads", icon: <AtSign />, does: "Posts aprovados saem com o link do produto." },
+  { name: "tiktok", label: "TikTok", icon: <Film />, does: "O vídeo ou as fotos de cada post." },
+  { name: "youtube", label: "YouTube", icon: <MonitorPlay />, does: "O vídeo de cada post vira um Short público." },
 ];
 
 const offMeans: Record<IntegrationName, string> = {
-  shopee: "Desligada, a busca de ofertas e a importação de comissões ficam pausadas.",
-  telegram: "Desligado, os posts não vão para o Telegram.",
-  pinterest: "Desligado, os posts não viram pins.",
-  instagram: "Desligado, nada vai para o Instagram. A legenda continua na aba Social para postar à mão.",
-  facebook: "Desligado, nada vai para o Facebook. O Instagram continua conectado.",
-  threads: "Desligado, nada vai para o Threads.",
-  tiktok: "Desligado, nada vai para o TikTok. A legenda continua na aba Vídeo para postar à mão.",
-  youtube: "Desligado, nada vai para o YouTube. Título e descrição continuam na aba Vídeo para postar à mão.",
+  shopee: "Desligada: busca de ofertas e importação de comissões pausadas.",
+  telegram: "Desligado: nada sai no Telegram.",
+  pinterest: "Desligado: nada vira pin.",
+  instagram: "Desligado: a legenda fica na aba Social para postar à mão.",
+  facebook: "Desligado: nada sai no Facebook. O Instagram segue conectado.",
+  threads: "Desligado: nada sai no Threads.",
+  tiktok: "Desligado: a legenda fica na aba Vídeo para postar à mão.",
+  youtube: "Desligado: título e legenda ficam na aba Vídeo para postar à mão.",
 };
 
 type Tone = "ok" | "todo" | "off";
@@ -166,7 +166,7 @@ function FormatPicker({ channel, s }: { channel: PublishingChannel; s: Integrati
             })}
           </div>
           <p className="max-w-2xl text-sm text-muted">
-            Cada post usa o primeiro formato ligado que o rascunho tiver, nesta ordem. Sem nenhum deles, o post não vai para este canal.
+            Vale o primeiro formato ligado que o rascunho tiver, nesta ordem.
           </p>
         </>
       )}

@@ -26,8 +26,7 @@ export function PinterestSettings({ status }: { status: PinterestStatus }) {
   return (
     <div className="space-y-3">
       <p className="max-w-2xl text-sm text-muted">
-        No horário do post, ele vira um pin na pasta que você escolher, com o título e a descrição da aba Pinterest, a sua foto de capa e o seu
-        link de afiliado.
+        Vira um pin na pasta escolhida, com título e descrição da aba Pinterest, sua foto de capa e seu link.
       </p>
       <Check ok={status.configured}>
         {status.configured ? "App do Pinterest configurado no servidor." : "Falta PINTEREST_APP_ID ou PINTEREST_APP_SECRET no servidor."}
@@ -69,8 +68,7 @@ export function PinterestSettings({ status }: { status: PinterestStatus }) {
       )}
       {boards.error && <p className="text-sm text-fail">{boards.error.message}</p>}
       <p className="max-w-2xl text-sm text-muted">
-        Dica: o Pinterest também liga sua conta de afiliado da Shopee direto no app dele, e aí você pode marcar produtos da Shopee nos seus
-        próprios pins.{" "}
+        Dica: ligue sua conta de afiliado da Shopee no próprio Pinterest para marcar produtos nos seus pins.{" "}
         <a
           className="underline"
           href="https://create.pinterest.com/pt-br/blog/shopee-affiliate-linking/"
