@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 
 import httpx
 
-from app.config import Settings
+from app.config import NAME_TIMEOUT, Settings
 from app.store import Db
 from app.store.users import get_secret, put_oauth_state, put_secret, take_oauth_state
 
@@ -29,7 +29,6 @@ REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 # YouTube's policies allow keeping data from the person's account for 30 days at most, so the channel name
 # is read live (cached a few minutes in memory) instead of stored.
 NAME_TTL = 600
-NAME_TIMEOUT = 5  # seconds; a name that slow shows as unknown rather than holding up Ajustes
 _names: dict[str, tuple[float, dict]] = {}
 log = logging.getLogger(__name__)
 

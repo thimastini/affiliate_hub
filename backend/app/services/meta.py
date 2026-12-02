@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 
 import httpx
 
-from app.config import Settings
+from app.config import NAME_TIMEOUT, Settings
 from app.store import Db
 from app.store.users import get_secret, put_oauth_state, put_secret, take_oauth_state
 
@@ -28,7 +28,6 @@ SECRET = "meta_tokens"
 # The permission that lets the hub post on each channel's account.
 log = logging.getLogger(__name__)
 NAME_TTL = 600
-NAME_TIMEOUT = 5  # seconds; a name that slow shows as unknown rather than holding up Ajustes
 _names: dict[tuple[str, str], tuple[float, dict]] = {}
 PUBLISH_SCOPE = {"instagram": "instagram_content_publish", "facebook": "pages_manage_posts"}
 

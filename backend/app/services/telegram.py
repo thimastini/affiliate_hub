@@ -9,7 +9,7 @@ import time
 
 import httpx
 
-from app.config import Settings
+from app.config import NAME_TIMEOUT, Settings
 from app.connectors.registry import shares_keys
 from app.store import Db
 from app.store.users import get_setting, put_setting
@@ -38,10 +38,11 @@ def normalize(typed: str) -> str:
     raise TelegramError("Use o @nome do canal (por exemplo @achados_da_ana) ou o link t.me/…")
 
 
-def _call(settings: Settings, client: httpx.Client, method: str, **params) -> dict:
+def _call(settings: Settings, client: httpx.Client, method: str, http_timeout: float | None = None, **params) -> dict:
     if not settings.telegram_bot_token:
         raise TelegramError("O bot do hub não está configurado no servidor (TELEGRAM_BOT_TOKEN).")
-    resp = client.post(f"https://api.telegram.org/bot{settings.telegram_bot_token}/{method}", json=params)
+    resp = client.post(f"https://api.telegram.org/bot{settings.telegram_bot_token}/{method}", json=params,
+                       **({"timeout": http_timeout} if http_timeout else {}))  # None would mean "wait forever"
     body = resp.json()
     if not body.get("ok"):
         raise TelegramError(body.get("description") or f"Telegram {method} failed")
@@ -54,7 +55,7 @@ def bot_username(settings: Settings, client: httpx.Client) -> str | None:
         return None
     if token not in _bots:
         try:
-            _bots[token] = _call(settings, client, "getMe")["username"]
+            _bots[token] = _call(settings, client, "getMe", NAME_TIMEOUT)["username"]
         except (TelegramError, httpx.HTTPError):
             return None  # shown as "the hub's bot" until Telegram answers
     return _bots[token]
@@ -95,7 +96,7 @@ def names(channel: dict, settings: Settings, client: httpx.Client) -> dict:
     if hit and time.time() - hit[0] < NAME_TTL:
         return hit[1]
     try:
-        chat = _call(settings, client, "getChat", chat_id=chat_id)
+        chat = _call(settings, client, "getChat", NAME_TIMEOUT, chat_id=chat_id)
     except (TelegramError, httpx.HTTPError, ValueError):
         return {"title": chat_id, "username": None}
     out = {"title": chat.get("title") or chat_id, "username": chat.get("username")}

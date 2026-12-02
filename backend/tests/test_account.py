@@ -183,3 +183,19 @@ def test_a_renewal_leaves_the_callers_client_open(db):
     c = Calls(body={"access_token": "new", "refresh_token": "tr2", "expires_in": 86400, "refresh_expires_in": 9e5}).client()
     assert tiktok.access_token(db, Settings(tiktok_client_key="ck", tiktok_client_secret="cs"), c) == "new"
     assert not c.is_closed
+
+
+def test_every_name_read_gives_up_after_the_same_few_seconds(db):
+    from app.config import NAME_TIMEOUT
+    from app.services import telegram
+    seen = []
+
+    def handler(req):
+        seen.append(req.extensions["timeout"]["read"])
+        return httpx.Response(200, json={"ok": True, "result": {"id": -1, "title": "Canal", "username": "bot"}})
+
+    c = httpx.Client(timeout=30, transport=httpx.MockTransport(handler))
+    s = Settings(telegram_bot_token="BOT")
+    telegram.names({"chat_id": "-1"}, s, c)
+    telegram.bot_username(s, c)
+    assert seen == [NAME_TIMEOUT, NAME_TIMEOUT] == [5, 5]

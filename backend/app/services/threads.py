@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 
 import httpx
 
-from app.config import Settings
+from app.config import NAME_TIMEOUT, Settings
 from app.store import Db
 from app.store.users import get_secret, put_oauth_state, put_secret, take_oauth_state
 
@@ -25,7 +25,6 @@ SCOPES = "threads_basic,threads_content_publish"
 SECRET = "threads_tokens"
 RENEW_AFTER = 7 * 86400
 NAME_TTL = 600
-NAME_TIMEOUT = 5  # seconds; a name that slow shows as unknown rather than holding up Ajustes
 _names: dict[str, tuple[float, dict]] = {}
 
 

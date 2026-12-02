@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 
 import httpx
 
-from app.config import Settings
+from app.config import NAME_TIMEOUT, Settings
 from app.publishers.pinterest import PRODUCTION, SANDBOX
 from app.store import Db
 from app.store.users import get_secret, put_oauth_state, put_secret, take_oauth_state
@@ -27,7 +27,6 @@ SECRET = "pinterest_tokens"
 # Pinterest's developer guidelines forbid storing what the API returns, so the account and board names are
 # read live (cached a few minutes in memory). Only the tokens and IDs the hub needs to post are kept.
 NAME_TTL = 600
-NAME_TIMEOUT = 5  # seconds; a name that slow shows as unknown rather than holding up Ajustes
 _names: dict[tuple[str, str | None], tuple[float, dict]] = {}
 STORED_BY_OLDER_VERSIONS = ("username", "board_name")
 
