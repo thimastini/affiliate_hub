@@ -10,6 +10,8 @@ confidence: high
 
 This repo is public. Keep secrets (keys, tokens, client secrets) and personal data (names, emails) out of this file. IDs and public URLs are fine.
 
+**What the hub is now:** since 2026-12-02 the hub is a multi-user service, not a personal tool. Each person signs in with Google and gets their own separate drafts, settings and connected accounts. Today that's three invited people (the owner and two family members); opening it to the public may come later. Every form filled in before this date described a personal tool ("only I use it"). Re-applications must describe the multi-user service and how each person connects their own account.
+
 **Shared links used in every form:**
 
 | What | Value |
@@ -23,7 +25,7 @@ This repo is public. Keep secrets (keys, tokens, client secrets) and personal da
 | Platform | App | Status (2026-12-02) | How-to |
 |---|---|---|---|
 | Pinterest | FID Achadinhos Hub | **Trial access denied** | [11-pinterest-setup.md](11-pinterest-setup.md) |
-| TikTok | FID Achadinhos Hub (app `7714618899878430726`) | Sandbox; not submitted for review on purpose | [12-tiktok-setup.md](12-tiktok-setup.md) |
+| TikTok | FID Achadinhos Hub (app `7714618899878430726`) | Sandbox; not submitted (as a personal tool it couldn't pass the audit; as a multi-user service it now can apply) | [12-tiktok-setup.md](12-tiktok-setup.md) |
 | Meta (Instagram) | FID Achadinhos Hub (app `1010313608263542`) | Development mode, Standard Access, no review needed | [13-instagram-setup.md](13-instagram-setup.md) |
 | Google Cloud (YouTube) | FID Achadinhos Hub | Consent screen "In production", unverified | [14-youtube-setup.md](14-youtube-setup.md) |
 | Firebase | project `fid-affiliate-hub` | Live: Google sign-in for the hub | — |
@@ -51,17 +53,21 @@ Form at <https://developers.pinterest.com/apps/connect/>, submitted 2026-12-02. 
 
 **Before re-applying:**
 
+- **Per-person Pinterest login (code):** today the hub posts with one token from the server's `.env`, which belongs to the owner. A multi-user app needs a "Conectar Pinterest" button that has each person sign in with Pinterest (OAuth), as TikTok, Instagram and YouTube already do. Pinterest's Standard access also requires a demo video of exactly that sign-in.
+- **Form answers:** describe the multi-user service, not "Personal API access". Who gets access: creators invited to the hub (three today, possibly the public later), each connecting and posting only to their own Pinterest account.
 - **Privacy policy:** add a section for the hub app, in English or bilingual. It should:
-  - name FID Achadinhos Hub;
-  - say it uses Pinterest only for the owner's own account, via OAuth;
+  - name FID Achadinhos Hub and who runs it;
+  - cover the hub's users: Google sign-in (name and email), and their drafts and settings stored in Google Firestore (São Paulo region);
+  - say each person's Pinterest account is used only for that person, via OAuth;
   - list what it stores and why (the access token, the board list, the IDs of pins it created) and that it is kept on our server and never shared or sold;
   - explain how to delete it (disconnect in the hub, or revoke the app in Pinterest);
   - give a contact email.
 - **Description:** describe the real flow:
+  - a creator signs in and connects their own Pinterest account;
   - the hub suggests a product and writes a draft;
-  - the owner reviews, edits and approves each Pin one by one;
-  - the approved Pin is published to the owner's board at the chosen time;
-  - every Pin is marked as an ad (#publi) and links to the product with the owner's affiliate link;
+  - the creator reviews, edits and approves each Pin one by one;
+  - the approved Pin is published to the creator's own board at the chosen time;
+  - every Pin is marked as an ad (#publi) and links to the product with the creator's own affiliate link;
   - volume is a few Pins a day;
   - scopes used: `boards:read`, `boards:write`, `pins:read`, `pins:write`.
 - **Appeal or re-apply:** first file a ticket under "Pinterest API and Developer Tools" at <https://help.pinterest.com/contact/>, asking which rule was missed. Don't create a new app under another name: the guidelines forbid reconnecting "a substantially similar app" after a removal.
@@ -100,6 +106,8 @@ App `1010313608263542`, use case "Manage messaging & content on Instagram", with
 | Redirect URL | `https://hub.fiders.com.br/api/instagram/callback` |
 | Roles | the owner's Instagram account as Instagram Tester |
 
+In development mode only accounts with a role on the app can connect, so each family member needs their Instagram account added as a tester. Opening the hub to the public needs Meta's App Review (Advanced Access) and a verified business portfolio.
+
 ## Google Cloud (YouTube)
 
 Per [14-youtube-setup.md](14-youtube-setup.md). These form entries weren't typed in a session we have a record of, so check them against the console.
@@ -111,6 +119,8 @@ Per [14-youtube-setup.md](14-youtube-setup.md). These form entries weren't typed
 | Branding | app name "FID Achadinhos Hub", support email = owner, home/privacy/terms = the shared links |
 | Audience | External, published ("In production"), unverified |
 | OAuth client | Web application, redirect `https://hub.fiders.com.br/api/youtube/callback` |
+
+Unverified, the consent screen shows the "Google hasn't verified this app" warning and is capped at 100 users. That's fine for the family; opening it to the public needs Google's verification of the app and its YouTube scopes.
 
 ## Firebase
 
