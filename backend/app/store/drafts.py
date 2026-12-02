@@ -1,0 +1,107 @@
+"""Drafts and the AI call log."""
+
+from datetime import datetime
+
+from google.cloud import firestore
+from google.cloud.firestore_v1.base_query import FieldFilter
+
+from app.store.base import Db, encode, index
+from app.store.records import Draft, LlmCall, dump, load
+
+LIVE = ["pending", "approved", "published"]  # a product with one of these recently isn't drafted again
+index("drafts", ("status", "ASCENDING"), ("created_at", "DESCENDING"))
+index("drafts", ("status", "ASCENDING"), ("created_at", "ASCENDING"))
+index("drafts", ("status", "ASCENDING"), ("scheduled_for", "ASCENDING"))
+index("llmCalls", ("pool", "ASCENDING"), ("created_at", "ASCENDING"))
+LIST_LIMIT = 100
+
+
+def get(db: Db, draft_id: str) -> Draft | None:
+    if not draft_id or "/" in draft_id:
+        return None
+    snap = db.col("drafts").document(draft_id).get()
+    return load(Draft, snap) if snap.exists else None
+
+
+def save(db: Db, d: Draft) -> Draft:
+    ref = db.col("drafts").document(d.id) if d.id else db.col("drafts").document()
+    d.id = ref.id
+    ref.set(dump(d))
+    return d
+
+
+def delete(db: Db, draft_id: str) -> None:
+    db.col("drafts").document(draft_id).delete()
+
+
+def _status(status: str):
+    return FieldFilter("status", "==", status)
+
+
+def list_drafts(db: Db, status: str | None) -> list[Draft]:
+    """Up to 100 drafts, scheduled ones first (soonest first), then the newest."""
+    query = db.col("drafts")
+    if status:
+        query = query.where(filter=_status(status))
+    rows = [load(Draft, s) for s in query.order_by("created_at", direction=firestore.Query.DESCENDING)
+            .limit(LIST_LIMIT).stream()]
+    scheduled = sorted((d for d in rows if d.scheduled_for), key=lambda d: d.scheduled_for)
+    return scheduled + [d for d in rows if not d.scheduled_for]
+
+
+def with_status(db: Db, status: str) -> list[Draft]:
+    return [load(Draft, s) for s in db.col("drafts").where(filter=_status(status)).stream()]
+
+
+def counts(db: Db) -> dict[str, int]:
+    out = {}
+    for status in ("pending", "approved", "rejected", "published", "expired", "failed"):
+        n = int(db.col("drafts").where(filter=_status(status)).count().get()[0][0].value)
+        if n:
+            out[status] = n
+    return out
+
+
+def due(db: Db, now: datetime) -> list[Draft]:
+    query = (db.col("drafts").where(filter=_status("approved"))
+             .where(filter=FieldFilter("scheduled_for", "<=", encode(now))).order_by("scheduled_for"))
+    return [load(Draft, s) for s in query.stream()]
+
+
+def older_than(db: Db, status: str, before: datetime) -> list[Draft]:
+    query = (db.col("drafts").where(filter=_status(status))
+             .where(filter=FieldFilter("created_at", "<", encode(before))).order_by("created_at"))
+    return [load(Draft, s) for s in query.stream()]
+
+
+def recent_product_ids(db: Db, since: datetime) -> set[str]:
+    query = (db.col("drafts").where(filter=FieldFilter("status", "in", LIVE))
+             .where(filter=FieldFilter("created_at", ">=", encode(since))))
+    return {s.get("product_id") for s in query.select(["product_id"]).stream()}
+
+
+def created_since(db: Db, since: datetime) -> int:
+    query = db.col("drafts").where(filter=FieldFilter("created_at", ">=", encode(since)))
+    return int(query.count().get()[0][0].value)
+
+
+def log_llm_call(db: Db, call: LlmCall) -> None:
+    ref = db.col("llmCalls").document()
+    call.id = ref.id
+    ref.set(dump(call))
+    if call.draft_id and call.cost and call.cost > 0:
+        db.col("drafts").document(call.draft_id).update({"ai_cost": firestore.Increment(call.cost)})
+
+
+def llm_calls(db: Db, limit: int = 20, since: datetime | None = None) -> list[LlmCall]:
+    query = db.col("llmCalls")
+    if since:
+        query = query.where(filter=FieldFilter("created_at", ">", encode(since)))
+    query = query.order_by("created_at", direction=firestore.Query.DESCENDING).limit(limit)
+    return [load(LlmCall, s) for s in query.stream()]
+
+
+def paid_calls_since(db: Db, since: datetime) -> int:
+    query = (db.col("llmCalls").where(filter=FieldFilter("pool", "==", "paid"))
+             .where(filter=FieldFilter("created_at", ">=", encode(since))))
+    return int(query.count().get()[0][0].value)
