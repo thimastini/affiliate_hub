@@ -15,7 +15,8 @@ def format_brl(value: Decimal) -> str:
     return f"R$ {whole.replace(',', '.')},{cents}"
 
 
-DEFAULT_WINDOW = {"start_hour": 8, "end_hour": 22, "interval_minutes": 60}
+# 09, 12, 15, 18 and 21h: the researched peaks, one slot per default draft (docs/16-posting-times.md).
+DEFAULT_WINDOW = {"start_hour": 9, "end_hour": 21, "interval_minutes": 180}
 
 
 def posting_window(db: Db) -> dict:

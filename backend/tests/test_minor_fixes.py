@@ -52,9 +52,10 @@ def approved(person):
 
 def test_overdue_drafts_keep_slot_spacing(person, approved):
     assert publish_due(person, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 10)) == 1
-    # 5 minutes later: still inside the 60-minute interval, nothing goes out.
+    # Still inside the default 3-hour interval, nothing goes out; once it has passed, the next one does.
     assert publish_due(person, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 10, 5)) == 0
-    assert publish_due(person, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 11)) == 1
+    assert publish_due(person, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 12, 55)) == 0
+    assert publish_due(person, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 13)) == 1
 
 
 def test_nothing_published_outside_posting_window(person, approved):

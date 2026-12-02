@@ -48,8 +48,19 @@ class LinkConnector(FixtureConnector):
         return super().make_link(product_url, sub_ids)
 
 
+HOURLY = {"start_hour": 8, "end_hour": 22, "interval_minutes": 60}
+
+
+@pytest.fixture
+def person(person):
+    """Slot tests pin an hourly 08-22h window, so they test slot rules, not the default (test_drafts covers that)."""
+    put_setting(person, "posting_window", HOURLY)
+    return person
+
+
 @pytest.fixture
 def drafts(person):
+    put_setting(person, "posting_window", HOURLY)  # also when another module (Pinterest, TikTok) uses this fixture
     update_user(person, {"drafts_per_day": 3})
     ingest_offers(person, FixtureConnector())
     build_drafts(person)

@@ -116,8 +116,20 @@ def test_approving_takes_the_next_free_slot(person):
     first = approve_draft(person, a.id, now=NOW)
     second = approve_draft(person, b.id, now=NOW)
     assert first.scheduled_for == NOW  # 12:00 São Paulo is a free slot
-    assert second.scheduled_for == first.scheduled_for + timedelta(hours=1)
+    assert second.scheduled_for == first.scheduled_for + timedelta(hours=3)
     assert drafts.get(person, a.id).status == "approved"
+
+
+def test_default_day_posts_at_the_researched_peaks(person):
+    """09h, lunch, afternoon, early evening and 21h (docs/16-posting-times.md): five slots for five drafts a day."""
+    from app.services.drafts import SP, next_free_slot
+    after = datetime(2026, 12, 3, 0, 0, tzinfo=SP)
+    hours = []
+    for i in range(6):
+        slot = next_free_slot(person, "telegram", after)
+        hours.append(slot.astimezone(SP).strftime("%d %H:%M"))
+        drafts.save(person, Draft(id="", product_id="p", channel="telegram", text="t", status="approved", scheduled_for=slot))
+    assert hours == ["03 09:00", "03 12:00", "03 15:00", "03 18:00", "03 21:00", "04 09:00"]
 
 
 def test_approving_a_missing_draft_raises(person):
