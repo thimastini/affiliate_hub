@@ -105,3 +105,32 @@ def test_failed_paid_attempts_are_not_counted_as_paid_use(client, session, did):
     session.commit()
     alert = client.get("/api/llm/status").json()["alert"]
     assert (alert["count"], alert["paid"]) == (0, 0)
+
+
+def test_draft_reports_what_its_ai_copy_cost(client, session, did):
+    assert client.get("/api/drafts?status=pending").json()[0]["ai_cost"] is None
+    session.add_all([
+        LlmCall(draft_id=did, model="p1", pool="paid", ok=False, error="invalid: x", cost=0.0001),
+        LlmCall(draft_id=did, model="p1", pool="paid", ok=True, cost=0.0002),
+        LlmCall(draft_id=did, model="f1:free", pool="free", ok=True, cost=0),
+    ])
+    session.commit()
+    assert client.get("/api/drafts?status=pending").json()[0]["ai_cost"] == pytest.approx(0.0003)
+
+
+def test_published_drafts_say_when_they_went_out(client, session, did):
+    from datetime import UTC, datetime
+
+    from app.models import Post
+    from app.services.links import MANUAL
+
+    d = session.get(Draft, did)
+    d.status = "published"
+    session.add_all([
+        Post(draft_id=did, channel="telegram", external_post_id="m1", published_at=datetime(2026, 12, 1, 13, 34, tzinfo=UTC)),
+        Post(draft_id=did, channel="whatsapp", external_post_id=MANUAL, published_at=datetime(2026, 12, 1, 18, tzinfo=UTC)),
+    ])
+    session.commit()
+    got = client.get("/api/drafts?status=published").json()[0]["published_at"]
+    assert got.startswith("2026-12-01T13:34")  # the bot's post, not the later hand copy
+    assert client.get("/api/drafts?status=pending").json() == []

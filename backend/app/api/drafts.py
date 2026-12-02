@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
@@ -15,11 +15,11 @@ from app.jobs.ingest import latest_offer
 from app.llm.brief import SECTION_SCHEMAS
 from app.llm.validate import normalize_hashtags
 from app.llm.openrouter import OpenRouterClient
-from app.models import Draft, Product
+from app.models import Draft, LlmCall, Post, Product
 from app.services import bio, compose
 from app.services.copywriter import REGENERATE_DEADLINE, CopyUnavailable, write_copy
 from app.services.drafts import approve_draft
-from app.services.links import CHANNEL_CODES, LinkUnavailable, manual_link
+from app.services.links import CHANNEL_CODES, MANUAL, LinkUnavailable, manual_link
 from app.timeutil import now_utc
 
 router = APIRouter()
@@ -54,10 +54,18 @@ def draft_dict(session: Session, d: Draft) -> dict:
         # What each platform tab edits; drafts without AI copy show the template text.
         "content": {k: v for k, v in compose.content_of(d, p).items() if k != "meta"},
         "meta": (d.content or {}).get("meta"),
+        # What OpenRouter billed for this draft's copy, every attempt included (US$). None: nothing billed.
+        "ai_cost": session.scalar(select(func.sum(LlmCall.cost)).where(LlmCall.draft_id == d.id, LlmCall.cost > 0)),
         "image_url": d.image_url,
         "status": d.status,
         "scheduled_for": d.scheduled_for,
         "approved_at": d.approved_at,
+        # When a channel (the bot) actually published it; copies made by hand don't count.
+        "published_at": session.scalar(
+            select(func.max(Post.published_at)).where(
+                Post.draft_id == d.id, func.coalesce(Post.external_post_id, "") != MANUAL
+            )
+        ) if d.status == "published" else None,
         "created_at": d.created_at,
     }
 

@@ -54,3 +54,11 @@ export function formatDay(isoDay: string): string {
   const [, m, d] = isoDay.split("-");
   return `${d}/${m}`;
 }
+
+const usd = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD", maximumSignificantDigits: 2 });
+
+/** AI costs are fractions of a cent: two significant digits ("US$ 0,00012") say more than "US$ 0,00". */
+export function formatUSD(value: number): string {
+  if (value < 0.00001) return "menos de US$ 0,00001";
+  return usd.format(value).replace(nbsp, " ");
+}

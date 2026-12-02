@@ -99,11 +99,13 @@ export interface Draft {
   has_content: boolean;
   content: DraftContent;
   meta: DraftMeta | null;
+  ai_cost: number | null;
   channel: string;
   text: string;
   image_url: string | null;
   status: DraftStatus;
   scheduled_for: string | null;
+  published_at: string | null;
   created_at: string;
 }
 

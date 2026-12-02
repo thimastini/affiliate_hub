@@ -1,6 +1,7 @@
 import {
   CalendarClock,
   Check,
+  Clock,
   ExternalLink,
   Film,
   Hash,
@@ -9,7 +10,9 @@ import {
   MessageCircle,
   Pin,
   RefreshCw,
+  Send,
   Sparkles,
+  TriangleAlert,
   Undo2,
   Video,
   X,
@@ -43,7 +46,7 @@ import {
   Tooltip,
 } from "../components/ui/controls";
 import { isHttpsUrl, parsePrice } from "../lib/copy";
-import { formatBRL, formatDateSP, spLocalToISO } from "../lib/format";
+import { formatBRL, formatDateSP, formatUSD, spLocalToISO } from "../lib/format";
 import { type Pool, regenPool } from "../lib/pool";
 import { cn } from "../lib/utils";
 import { CopyButton, Empty, ErrorNote, Loading, PageHeader, PriceTag } from "../ui";
@@ -486,6 +489,46 @@ function MediaPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
   );
 }
 
+/** What happened to the draft, in its own words for each status tab. */
+function StatusLine({ draft }: { draft: Draft }) {
+  const line = "inline-flex items-center gap-1 font-semibold [&_svg]:size-3.5";
+  switch (draft.status) {
+    case "approved":
+      return draft.scheduled_for ? (
+        <span className={cn(line, "text-primary-text")}>
+          <CalendarClock /> Sai em {formatDateSP(draft.scheduled_for)}
+        </span>
+      ) : null;
+    case "published":
+      return (
+        <span className={cn(line, "text-earned")}>
+          <Send /> {draft.published_at ? `Publicado em ${formatDateSP(draft.published_at)}` : "Publicado"}
+        </span>
+      );
+    case "failed":
+      return (
+        <span className={cn(line, "text-fail")}>
+          <TriangleAlert />
+          Não publicou{draft.scheduled_for ? ` (era para sair em ${formatDateSP(draft.scheduled_for)})` : ""}. Corrija e aprove de novo.
+        </span>
+      );
+    case "rejected":
+      return (
+        <span className={cn(line, "text-muted")}>
+          <X /> Rejeitado
+        </span>
+      );
+    case "expired":
+      return (
+        <span className={cn(line, "text-muted")}>
+          <Clock /> Expirou sem ser publicado
+        </span>
+      );
+    default:
+      return null;
+  }
+}
+
 function DraftCard({ draft }: { draft: Draft }) {
   const [when, setWhen] = useState("");
   const approve = useApproveDraft();
@@ -522,15 +565,13 @@ function DraftCard({ draft }: { draft: Draft }) {
           </h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
             <span>Criado em {formatDateSP(draft.created_at)}</span>
-            {draft.scheduled_for && (
-              <span className="inline-flex items-center gap-1 font-semibold text-primary-text">
-                <CalendarClock className="size-3.5" /> Sai em {formatDateSP(draft.scheduled_for)}
-              </span>
-            )}
+            <StatusLine draft={draft} />
             {draft.meta && (
               <span className="inline-flex items-center gap-1">
                 <Sparkles className="size-3.5" />
-                {draft.meta.pool === "template" ? "Texto padrão (nenhuma IA respondeu)" : `${draft.meta.model} (${poolNames[draft.meta.pool]})`}
+                {draft.meta.pool === "template"
+                  ? "Texto padrão (nenhuma IA respondeu)"
+                  : `${draft.meta.model} (${draft.meta.pool === "paid" && draft.ai_cost ? formatUSD(draft.ai_cost) : poolNames[draft.meta.pool]})`}
               </span>
             )}
           </div>
