@@ -20,6 +20,7 @@ from app.jobs.publishing import publish_due
 from app.llm.openrouter import OpenRouterClient
 from app.models import JobRun, Setting
 from app.publishers.base import Publisher
+from app.publishers.pinterest import PinterestPublisher
 from app.publishers.telegram import TelegramPublisher
 from app.timeutil import now_utc
 
@@ -80,12 +81,21 @@ def make_context(settings: Settings) -> JobContext:
     connector = get_connector(settings)
     # Sample data must never reach a real channel, whatever PUBLISH_ENABLED says.
     enabled = settings.publish_enabled and (connector.program != "fixture" or settings.allow_fixture_publish)
+    publishers: dict[str, Publisher] = {
+        "telegram": TelegramPublisher(settings.telegram_bot_token, settings.telegram_channel_id, enabled)
+    }
+    if settings.pinterest_access_token:
+        # Sandbox pins are private to the app owner, so sample data may go there.
+        pin_enabled = settings.publish_enabled and (
+            settings.pinterest_sandbox or connector.program != "fixture" or settings.allow_fixture_publish
+        )
+        publishers["pinterest"] = PinterestPublisher(
+            settings.pinterest_access_token, settings.pinterest_board_id, pin_enabled, sandbox=settings.pinterest_sandbox
+        )
     return JobContext(
         llm=OpenRouterClient(settings.openrouter_api_key) if settings.openrouter_api_key else None,
         connector=connector,
-        publishers={
-            "telegram": TelegramPublisher(settings.telegram_bot_token, settings.telegram_channel_id, enabled)
-        },
+        publishers=publishers,
     )
 
 

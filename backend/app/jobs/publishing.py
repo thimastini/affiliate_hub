@@ -19,10 +19,11 @@ LAST_SLOT_GRACE = timedelta(minutes=15)
 def publish_due(
     session: Session, connector: Connector, publishers: dict[str, Publisher], now: datetime
 ) -> int:
-    """Publish at most one due, approved draft per channel.
+    """Publish the next due, approved draft to every automatic channel (Telegram, Pinterest...).
 
-    A draft whose publish fails becomes "failed" so it can't block the rest of the queue;
-    the owner can approve it again from the dashboard.
+    Each channel gets its own post and tracked link. If a channel fails, the draft becomes "failed" so it
+    can't block the queue; approving it again retries only the channels it hasn't reached yet.
+    Returns the number of drafts published (0 or 1 per run, one slot per run).
     """
     expire_stale_drafts(session, now)
     window = posting_window(session)
@@ -33,34 +34,31 @@ def publish_due(
     # seconds or minutes after a slot. Give that slot a grace period instead of an exact-instant match.
     if not opens <= local <= closes + LAST_SLOT_GRACE:
         return 0  # overdue drafts wait for the window instead of going out at night
-    spacing = timedelta(minutes=window["interval_minutes"])
+    automatic = func.coalesce(Post.external_post_id, "") != MANUAL  # posts copied by hand don't use the bot's slots
+    last = session.scalar(select(func.max(Post.published_at)).where(automatic))
+    if last is not None and now - as_utc(last) < timedelta(minutes=window["interval_minutes"]):
+        return 0  # after downtime, keep the slot spacing instead of draining the backlog
     program_id = session.scalar(select(Program.id).where(Program.name == connector.program))
-    published = 0
+    draft = session.scalar(
+        select(Draft)
+        .join(Product, Product.id == Draft.product_id)
+        .where(
+            Draft.status == "approved",
+            Draft.scheduled_for <= now,
+            # Only products of the active program can get a link from this connector.
+            Product.program_id == program_id,
+        )
+        .order_by(Draft.scheduled_for, Draft.id)
+    )
+    if draft is None:
+        return 0
+    product = session.get(Product, draft.product_id)
+    offer = latest_offer(session, product.id)
+    files = media.publishable(session, draft.id)
+    errors = []
     for channel, publisher in publishers.items():
-        last = session.scalar(
-            select(func.max(Post.published_at)).where(
-                Post.channel == channel,
-                func.coalesce(Post.external_post_id, "") != MANUAL,  # posts copied by hand don't use the bot's slots
-            )
-        )
-        if last is not None and now - as_utc(last) < spacing:
-            continue  # after downtime, keep the slot spacing instead of draining the backlog
-        draft = session.scalar(
-            select(Draft)
-            .join(Product, Product.id == Draft.product_id)
-            .where(
-                Draft.channel == channel,
-                Draft.status == "approved",
-                Draft.scheduled_for <= now,
-                # Only products of the active program can get a link from this connector.
-                Product.program_id == program_id,
-            )
-            .order_by(Draft.scheduled_for, Draft.id)
-        )
-        if draft is None:
-            continue
-        product = session.get(Product, draft.product_id)
-        offer = latest_offer(session, product.id)
+        if session.scalar(select(Post.id).where(Post.draft_id == draft.id, Post.channel == channel, automatic)):
+            continue  # already out on this channel (a retry after another channel failed)
         post = Post(draft_id=draft.id, channel=channel)
         session.add(post)
         session.commit()  # get the post id, and release SQLite's write lock before network calls
@@ -68,20 +66,22 @@ def publish_due(
             sub_ids = [publisher.channel_code, str(post.id)]
             # A link the owner typed wins; it isn't tracked by our sub-ID.
             link = draft.link_override or connector.make_link(product.url, sub_ids)
-            text = compose.telegram_html(draft, product, offer, link)
-            files = media.publishable(session, draft.id)
-            external_id = (
-                publisher.publish(text, draft.image_url, files=files) if files else publisher.publish(text, draft.image_url)
-            )
-        except Exception:
+            text, extra = compose.for_channel(channel, draft, product, offer, link)
+            kwargs = {**extra, **({"files": files} if files else {})}
+            external_id = publisher.publish(text, draft.image_url, **kwargs)
+        except Exception as exc:
             session.rollback()
             session.delete(post)
-            draft.status = "failed"
             session.commit()
-            raise
+            errors.append(f"{channel}: {exc}")
+            continue
         post.sub_id, post.link = "-".join(sub_ids), link
         post.external_post_id, post.published_at = external_id, now
-        draft.status = "published"
         session.commit()
-        published += 1
-    return published
+    if errors:
+        draft.status = "failed"
+        session.commit()
+        raise RuntimeError("; ".join(errors))
+    draft.status = "published"
+    session.commit()
+    return 1

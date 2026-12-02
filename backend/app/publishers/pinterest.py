@@ -1,0 +1,61 @@
+"""Pinterest pins through API v5. Sandbox (api-sandbox.pinterest.com) until Standard access is approved:
+sandbox pins are visible only to the app owner. Field limits from the pins/create reference (Dec 2026)."""
+
+import base64
+import logging
+import uuid
+from pathlib import Path
+
+import httpx
+
+log = logging.getLogger(__name__)
+
+SANDBOX = "https://api-sandbox.pinterest.com/v5"
+PRODUCTION = "https://api.pinterest.com/v5"
+LIMITS = {"title": 100, "description": 800, "link": 2048, "alt_text": 500}
+
+
+class PinterestPublisher:
+    channel = "pinterest"
+    channel_code = "pin"
+
+    def __init__(self, token: str | None, board_id: str | None, enabled: bool, sandbox: bool = True,
+                 client: httpx.Client | None = None):
+        self.token, self.board_id, self.sandbox = token, board_id, sandbox
+        self.enabled = enabled and bool(token and board_id)
+        self.base = SANDBOX if sandbox else PRODUCTION
+        self.client = client or httpx.Client(timeout=60)
+
+    def publish(self, text: str, image_url: str | None, files: list[tuple[str, Path, str]] | None = None,
+                title: str = "", link: str = "") -> str:
+        """text is the pin description. A pin needs a photo: the owner's cover photo, else the store image."""
+        if not self.enabled:
+            log.info("pinterest dry run: %s | %s", title, link)
+            return f"dry-run-{uuid.uuid4().hex[:12]}"
+        photo = next(((p, c) for kind, p, c in (files or []) if kind == "image"), None)
+        if photo:
+            path, ctype = photo
+            media = {"source_type": "image_base64", "content_type": ctype,
+                     "data": base64.b64encode(path.read_bytes()).decode()}
+        elif image_url:
+            media = {"source_type": "image_url", "url": image_url}
+        else:
+            raise RuntimeError("pinterest: a pin needs a photo; upload one or use a product with an image")
+        body = {
+            "board_id": self.board_id,
+            "title": title[: LIMITS["title"]],
+            "description": text[: LIMITS["description"]],
+            "link": link[: LIMITS["link"]],
+            "alt_text": title[: LIMITS["alt_text"]],
+            "media_source": media,
+        }
+        resp = self.client.post(f"{self.base}/pins", json=body, headers={"Authorization": f"Bearer {self.token}"})
+        if resp.status_code == 401:
+            raise RuntimeError("pinterest: access token expired or invalid; generate a new one in the Pinterest app")
+        if resp.status_code >= 400:
+            try:
+                detail = resp.json().get("message", resp.text[:200])
+            except ValueError:
+                detail = resp.text[:200]
+            raise RuntimeError(f"pinterest create pin failed ({resp.status_code}): {detail}")
+        return str(resp.json()["id"])

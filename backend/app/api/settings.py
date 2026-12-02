@@ -28,6 +28,10 @@ def get_all(session: Session = Depends(get_session), settings: Settings = Depend
             "telegram": "configured"
             if settings.telegram_bot_token and settings.telegram_channel_id
             else "missing",
+            "pinterest": (
+                "missing" if not (settings.pinterest_access_token and settings.pinterest_board_id)
+                else "sandbox" if settings.pinterest_sandbox else "configured"
+            ),
             "publish_enabled": settings.publish_enabled,
         },
     }

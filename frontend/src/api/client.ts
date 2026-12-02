@@ -166,7 +166,12 @@ export interface SettingsData {
   niches: Niche[];
   schedules: Record<string, string>;
   posting_window: PostingWindow;
-  connectors: { shopee: "configured" | "fixture"; telegram: "configured" | "missing"; publish_enabled: boolean };
+  connectors: {
+    shopee: "configured" | "fixture";
+    telegram: "configured" | "missing";
+    pinterest: "configured" | "sandbox" | "missing";
+    publish_enabled: boolean;
+  };
 }
 
 export interface DraftTexts {

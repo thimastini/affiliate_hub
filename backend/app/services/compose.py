@@ -95,6 +95,14 @@ def telegram_text(draft: Draft, product: Product, offer: Offer | None, link: str
     return unescape(re.sub(r"</?b>", "", telegram_html(draft, product, offer, link)))
 
 
+def for_channel(channel: str, draft: Draft, product: Product, offer: Offer | None, link: str) -> tuple[str, dict]:
+    """What an automatic channel posts: the main text, plus extra fields that channel needs."""
+    if channel == "pinterest":
+        t = platform_texts(draft, product, offer)
+        return t["pinterest_description"], {"title": t["pinterest_title"], "link": link}
+    return telegram_html(draft, product, offer, link), {}
+
+
 def _plain_whatsapp(text: str) -> str:
     return re.sub(r"[*_~`]", "", text)
 

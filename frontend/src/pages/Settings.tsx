@@ -175,12 +175,19 @@ export default function Settings() {
         </nav>
         <div className="min-w-0 space-y-12">
           <Section id="conexoes" title="Conexões" intro="Chaves ficam no arquivo .env do servidor e nunca aparecem aqui.">
-            <ul className="grid gap-4 sm:grid-cols-3">
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Connection ok={c.shopee === "configured"} name="Shopee">
                 {c.shopee === "configured" ? "Conectada à API de afiliados." : "Sem chaves, usando dados de exemplo."}
               </Connection>
               <Connection ok={c.telegram === "configured"} name="Telegram">
                 {c.telegram === "configured" ? "Bot e canal configurados." : "Bot ou canal não configurado."}
+              </Connection>
+              <Connection ok={c.pinterest !== "missing"} name="Pinterest">
+                {c.pinterest === "configured"
+                  ? "Conectado: os pins saem no seu perfil."
+                  : c.pinterest === "sandbox"
+                    ? "Sandbox: os pins só aparecem para você, para testar."
+                    : "Sem token ou pasta (board). Veja docs/11-pinterest-setup.md."}
               </Connection>
               <Connection ok={c.publish_enabled} name="Publicação">
                 {c.publish_enabled ? "Ativa: posts são enviados de verdade." : "Desativada: posts só são simulados."}

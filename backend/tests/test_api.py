@@ -68,7 +68,8 @@ def test_settings_never_returns_secrets(client):
     for secret in ("APPID-SECRET-1", "S3CR3T-SHOPEE", "TG-TOKEN-XYZ"):
         assert secret not in text
     body = client.get("/api/settings").json()
-    assert body["connectors"] == {"shopee": "configured", "telegram": "configured", "publish_enabled": False}
+    assert body["connectors"] == {"shopee": "configured", "telegram": "configured", "pinterest": "missing",
+                                  "publish_enabled": False}
 
 
 def test_invalid_cron_rejected(client):
