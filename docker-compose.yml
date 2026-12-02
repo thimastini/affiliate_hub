@@ -17,11 +17,16 @@ services:
       BIO_DIR: /bio
       # Photos and videos uploaded for drafts live in the persistent volume.
       MEDIA_DIR: /data/media
+      # Firestore and sign-in: the Firebase Admin SDK key, kept on the server only (never in git).
+      # Put it at /opt/apps/affiliate_hub/firebase-sa.json first (chown 10001, chmod 400).
+      GOOGLE_CLOUD_PROJECT: fid-affiliate-hub
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-sa.json
     volumes:
       - affiliate_hub_data:/data
       # Outside the per-commit release folder, so it survives deploys. The updater sets APP_DATA_DIR to
       # /opt/apps/affiliate_hub. Create it first: install -d -o 10001 -g 10001 -m 0755 /opt/apps/affiliate_hub/bio
       - ${APP_DATA_DIR:-.}/bio:/bio
+      - ${APP_DATA_DIR:-.}/firebase-sa.json:/run/secrets/firebase-sa.json:ro
     networks:
       - affiliate_hub
     restart: unless-stopped
