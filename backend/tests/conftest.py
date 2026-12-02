@@ -74,3 +74,11 @@ def fs():
 
     httpx.delete(f"http://{host}/emulator/v1/projects/{EMULATOR_PROJECT}/databases/(default)/documents").raise_for_status()
     return firestore.Client(project=EMULATOR_PROJECT)
+
+
+@pytest.fixture
+def db(fs):
+    """One person's store: everything a test writes through it lives under users/u1."""
+    from app.store import Db
+
+    return Db(fs, "u1")

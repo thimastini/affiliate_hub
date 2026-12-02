@@ -1,0 +1,137 @@
+"""Plain records with the same field names the code used with SQLAlchemy, so callers barely change."""
+
+from dataclasses import asdict, dataclass, field, fields
+from datetime import datetime
+from decimal import Decimal
+
+from app.store.base import decode, encode
+from app.timeutil import now_utc
+
+
+@dataclass
+class Niche:
+    id: str
+    name: str
+    keywords: list[str] = field(default_factory=list)
+    enabled: bool = True
+
+
+@dataclass
+class Product:
+    id: str  # "<program>_<external_id>"
+    program: str  # shopee | fixture
+    external_id: str
+    title: str
+    url: str
+    image_url: str | None = None
+    price: Decimal | None = None
+    rating: float | None = None
+    sales: int | None = None
+    shop_name: str | None = None
+    niche_id: str | None = None
+    pinned: bool = False
+    excluded: bool = False
+    score: float | None = None
+    commission_rate: Decimal = Decimal(0)  # the latest offer's
+    extra_commission_rate: Decimal = Decimal(0)
+    seen_at: datetime = field(default_factory=now_utc)
+    updated_at: datetime = field(default_factory=now_utc)
+
+
+@dataclass
+class Draft:
+    id: str  # "" until saved
+    product_id: str
+    channel: str
+    text: str
+    image_url: str | None = None
+    status: str = "pending"  # pending | approved | rejected | published | expired | failed
+    headline: str | None = None
+    content: dict | None = None
+    price_override: Decimal | None = None
+    price_set_at: datetime | None = None
+    link_override: str | None = None
+    scheduled_for: datetime | None = None
+    approved_at: datetime | None = None
+    created_at: datetime = field(default_factory=now_utc)
+    # Uploaded photos and videos: {kind, content_type, size, stored_name, original_name, position, created_at}
+    media: list[dict] = field(default_factory=list)
+
+
+@dataclass
+class Post:
+    number: int  # per person; the doc ID is str(number)
+    draft_id: str
+    channel: str
+    external_post_id: str | None = None
+    sub_id: str | None = None
+    link: str | None = None
+    published_at: datetime = field(default_factory=now_utc)
+    # Copied from the draft and product, so the link page and earnings never look them up.
+    title: str = ""
+    price: Decimal | None = None
+    image_url: str | None = None
+    niche: str = ""
+    headline: str | None = None
+    program: str = "shopee"
+
+
+@dataclass
+class Conversion:
+    id: str  # "<order>_<sub_id or none>"
+    program: str
+    external_order_id: str
+    sub_id: str | None
+    order_value: Decimal
+    commission: Decimal
+    status: str
+    ordered_at: datetime
+    channel: str | None = None  # copied from the matching post
+    niche: str | None = None
+    product_title: str | None = None
+
+
+@dataclass
+class JobRun:
+    id: str
+    job_name: str
+    started_at: datetime = field(default_factory=now_utc)
+    finished_at: datetime | None = None
+    status: str = "running"
+    message: str | None = None
+
+
+@dataclass
+class LlmCall:
+    id: str
+    draft_id: str | None
+    model: str | None
+    pool: str  # free | paid | template
+    ok: bool = False
+    error: str | None = None
+    latency_ms: int | None = None
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    cost: float | None = None
+    created_at: datetime = field(default_factory=now_utc)
+
+
+def _key(cls) -> str:
+    return "number" if cls is Post else "id"
+
+
+def dump(record) -> dict:
+    """The document body: every field but the one the doc ID holds."""
+    data = asdict(record)
+    data.pop(_key(type(record)))
+    return encode(data)
+
+
+def load(cls, snapshot):
+    """A record from a document snapshot; unknown stored fields are ignored, missing ones take defaults."""
+    data = decode(snapshot.to_dict() or {})
+    names = {f.name for f in fields(cls)}
+    key = _key(cls)
+    data = {k: v for k, v in data.items() if k in names and k != key}
+    data[key] = int(snapshot.id) if key == "number" else snapshot.id
+    return cls(**data)
