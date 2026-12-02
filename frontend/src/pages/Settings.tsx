@@ -294,7 +294,7 @@ export default function Settings() {
           </ul>
         </nav>
         <div className="min-w-0 space-y-12">
-          <Section id="integracoes" title="Integrações" intro="Ligue ou desligue cada uma. As chaves ficam no arquivo .env do servidor e nunca aparecem aqui.">
+          <Section id="integracoes" title="Integrações" intro="Conecte as suas contas e escolha o que cada uma publica. Chaves e senhas não aparecem de novo depois de salvas.">
             <Integrations />
           </Section>
           <Section id="ia" title="Modelos de IA" intro="Quem escreve os textos dos rascunhos.">

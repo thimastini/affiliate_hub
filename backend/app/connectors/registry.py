@@ -9,15 +9,18 @@ if TYPE_CHECKING:
 
 
 def shares_keys(db: "Db | None") -> bool:
-    """Phase 1 has one set of keys in .env (Shopee, Telegram): they belong to the first allowed email."""
+    """The Shopee keys and Telegram channel in .env belong to the first allowed email; everyone else saves their own."""
     from app.services.bio import page_owner
 
     return db is None or db.uid == page_owner(db.client)
 
 
 def get_connector(settings: Settings, db: "Db | None" = None) -> Connector:
-    if settings.shopee_app_id and settings.shopee_app_secret and shares_keys(db):
+    from app.services import shopee  # the person's own keys, else the owner's .env keys
+
+    found = shopee.keys(db, settings)
+    if found:
         from app.connectors.shopee import ShopeeConnector
 
-        return ShopeeConnector(settings.shopee_app_id, settings.shopee_app_secret)
+        return ShopeeConnector(*found)
     return FixtureConnector()

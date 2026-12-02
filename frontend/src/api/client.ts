@@ -224,14 +224,37 @@ export interface TikTokStatus {
   inbox: { configured: boolean; redirect_uri: string; connected: boolean; expires_at: number | null };
 }
 
+export type PostFormat = "video" | "carousel" | "photo" | "text";
+/** What a channel may post (best first) and what it could post. */
+export interface ChannelFormats {
+  formats: PostFormat[];
+  supported: PostFormat[];
+}
+
+export interface ShopeeStatus {
+  enabled: boolean;
+  configured: boolean;
+  keys: { source: "own" | "server" | null; app_id: string | null };
+}
+
+export interface TelegramStatus extends ChannelFormats {
+  enabled: boolean;
+  configured: boolean;
+  bot: string | null;
+  bot_configured: boolean;
+  channel: { title: string; username: string | null; source: "own" | "server" } | null;
+}
+
+export type PublishingChannel = "telegram" | "pinterest" | "instagram" | "tiktok" | "youtube";
+
 export interface IntegrationsStatus {
   publish_enabled: boolean;
-  shopee: { enabled: boolean; configured: boolean };
-  telegram: { enabled: boolean; configured: boolean };
-  pinterest: PinterestStatus;
-  instagram: InstagramStatus;
-  tiktok: TikTokStatus;
-  youtube: YouTubeStatus;
+  shopee: ShopeeStatus;
+  telegram: TelegramStatus;
+  pinterest: PinterestStatus & ChannelFormats;
+  instagram: InstagramStatus & ChannelFormats;
+  tiktok: TikTokStatus & ChannelFormats;
+  youtube: YouTubeStatus & ChannelFormats;
 }
 
 export interface PinterestStatus {

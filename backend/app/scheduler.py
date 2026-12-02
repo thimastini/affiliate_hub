@@ -26,7 +26,7 @@ from app.publishers.pinterest import PinterestPublisher
 from app.publishers.telegram import TelegramPublisher
 from app.publishers.tiktok import TikTokInboxPublisher
 from app.publishers.youtube import YouTubePublisher
-from app.services import bio, instagram, integrations, pinterest, tiktok, youtube
+from app.services import bio, instagram, integrations, pinterest, telegram, tiktok, youtube
 from app.services.drafts import expire_stale_drafts
 from app.store import Db, catalog, drafts, jobs
 from app.store.records import JobRun
@@ -114,9 +114,10 @@ def _publishers(settings: Settings, db: Db | None, connector: Connector) -> dict
     # Sample data must never reach a real channel, whatever PUBLISH_ENABLED says.
     enabled = settings.publish_enabled and (connector.program != "fixture" or settings.allow_fixture_publish)
     publishers: dict[str, Publisher] = {}
-    shared = shares_keys(db)  # someone else's channel and board are never used for a second person
-    if shared and integrations.enabled(db, "telegram"):
-        publishers["telegram"] = TelegramPublisher(settings.telegram_bot_token, settings.telegram_channel_id, enabled)
+    # One shared hub bot posts to each person's own channel; the owner's .env channel is never someone else's.
+    tg_channel = telegram.channel(db, settings)
+    if (tg_channel or shares_keys(db)) and integrations.enabled(db, "telegram"):
+        publishers["telegram"] = TelegramPublisher(settings.telegram_bot_token, tg_channel.get("chat_id"), enabled)
     if db is not None:  # Pinterest's, Instagram's, YouTube's and TikTok's logins are stored per person
         board = pinterest.connection(db, settings)["board_id"] if pinterest.configured(settings) else None
         if board and integrations.enabled(db, "pinterest"):  # no board yet: skip, don't dry-run

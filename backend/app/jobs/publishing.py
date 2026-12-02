@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 
 from app.connectors.base import Connector
 from app.publishers.base import Publisher, SkipChannel
-from app.services import bio, compose, media
+from app.services import bio, compose, formats, media
 from app.services.drafts import PRICE_MAX_AGE, posting_window
 from app.services.links import MANUAL, new_post
 from app.store import Db, catalog, drafts, posts
@@ -56,14 +56,18 @@ def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], 
     for channel, publisher in publishers.items():
         if any(p.external_post_id != MANUAL for p in posts.for_draft(db, draft.id, channel)):
             continue  # already out on this channel (a retry after another channel failed)
+        chosen = formats.pick(files, draft.image_url, formats.allowed(db, channel))
+        if chosen is None:
+            continue  # nothing in a format this person allows on this channel; not a failure
+        _, channel_files, image_url = chosen
         post = new_post(db, draft, product, channel, now)  # numbered before any network call
         try:
             sub_ids = [publisher.channel_code, str(post.number)]
             # A link the owner typed wins; it isn't tracked by our sub-ID.
             link = draft.link_override or connector.make_link(product.url, sub_ids)
             text, extra = compose.for_channel(channel, draft, product, link)
-            kwargs = {**extra, **({"files": files} if files else {})}
-            external_id = publisher.publish(text, draft.image_url, **kwargs)
+            kwargs = {**extra, **({"files": channel_files} if channel_files else {})}
+            external_id = publisher.publish(text, image_url, **kwargs)
         except SkipChannel:
             posts.delete(db, post.number)  # nothing this channel can post for this draft; not a failure
             continue

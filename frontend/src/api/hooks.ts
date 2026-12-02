@@ -19,6 +19,8 @@ import {
   type IntegrationName,
   type IntegrationsStatus,
   type PinterestStatus,
+  type PostFormat,
+  type PublishingChannel,
   type TikTokMode,
   type TikTokStatus,
 } from "./client";
@@ -179,6 +181,25 @@ export const usePublishBio = () => useInvalidating(() => api.post<BioSettings>("
 
 export const useIntegrations = () =>
   useQuery({ queryKey: ["integrations"], queryFn: () => api.get<IntegrationsStatus>("/integrations") });
+
+export const useSaveShopeeKeys = () =>
+  useInvalidating((keys: { app_id: string; secret: string }) => api.put<IntegrationsStatus>("/integrations/shopee/keys", keys), [["integrations"]]);
+
+export const useRemoveShopeeKeys = () => useInvalidating(() => api.delete("/integrations/shopee/keys"), [["integrations"]]);
+
+export const useConnectTelegram = () =>
+  useInvalidating((channel: string) => api.put<IntegrationsStatus>("/integrations/telegram/channel", { channel }), [["integrations"]]);
+
+export const useDisconnectTelegram = () => useInvalidating(() => api.delete("/integrations/telegram/channel"), [["integrations"]]);
+
+export const useTestTelegram = () => useMutation({ mutationFn: () => api.post("/integrations/telegram/test") });
+
+export const useSaveFormats = () =>
+  useInvalidating(
+    (v: { channel: PublishingChannel; formats: PostFormat[] }) =>
+      api.put<IntegrationsStatus>(`/integrations/${v.channel}/formats`, { formats: v.formats }),
+    [["integrations"]],
+  );
 
 export const useToggleIntegration = () =>
   useInvalidating(
