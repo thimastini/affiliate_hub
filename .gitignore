@@ -12,6 +12,7 @@ bio/
 
 # Firebase emulator logs
 *-debug.log
+firebase-sa*.json
 
 # Production frontend config lives in the server .env (see .env.example)
 frontend/.env.production
