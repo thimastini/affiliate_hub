@@ -11,7 +11,7 @@ FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/venv \
     PATH="/venv/bin:$PATH" \
     STATIC_DIR=/app/static \
-    DATABASE_URL=sqlite:////data/hub.db \
+    DATA_DIR=/data \
     TZ=America/Sao_Paulo
 WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./

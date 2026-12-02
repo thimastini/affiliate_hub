@@ -6,7 +6,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
-    database_url: str = "sqlite:///./data/hub.db"
     shopee_app_id: str | None = None
     shopee_app_secret: str | None = None
     telegram_bot_token: str | None = None

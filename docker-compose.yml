@@ -11,8 +11,8 @@ services:
       - path: .env
         required: false
     environment:
-      # Always the persistent volume, whatever .env says.
-      DATABASE_URL: sqlite:////data/hub.db
+      # Server-side files (each person's link-page list) always go to the persistent volume.
+      DATA_DIR: /data
       # Public link-in-bio page: static files Caddy serves read-only (docs/10-bio-page-security.md).
       BIO_DIR: /bio
       # Photos and videos uploaded for drafts live in the persistent volume.

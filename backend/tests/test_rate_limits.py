@@ -3,18 +3,18 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select
-
 from app.connectors.fixture import FixtureConnector
 from app.jobs.drafting import build_drafts
-from app.jobs.ingest import ingest_offers, score_products
+from app.jobs.ingest import ingest_offers
 from app.llm import openrouter
 from app.llm.brief import build_messages
 from app.llm.openrouter import LLMError, OpenRouterClient
-from app.models import Draft, LlmCall
 from app.services import copywriter
 from app.services.copywriter import write_copy
-from tests.test_copywriter import FakeClient, set_pools
+from app.store import drafts
+from app.store.users import update_user
+from tests.helpers import clear_llm_calls, llm_rows, set_pools
+from tests.test_copywriter import FakeClient
 from tests.test_llm_core import FACTS, VALID, ok_response
 
 NOW = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)
@@ -81,36 +81,35 @@ def test_free_calls_are_spaced_to_stay_under_20_per_minute():
 
 
 @pytest.fixture
-def two_drafts(session):
-    ingest_offers(session, FixtureConnector())
-    score_products(session)
-    build_drafts(session, per_niche=2)
-    session.query(LlmCall).delete()
-    session.commit()
-    return session.scalars(select(Draft).order_by(Draft.id)).all()
+def two_drafts(person):
+    update_user(person, {"drafts_per_day": 2})
+    ingest_offers(person, FixtureConnector())
+    build_drafts(person)
+    clear_llm_calls(person)
+    return drafts.list_drafts(person, None)
 
 
-def test_rate_limited_model_cools_down_and_is_skipped(session, two_drafts):
-    set_pools(session)
+def test_rate_limited_model_cools_down_and_is_skipped(person, two_drafts):
+    set_pools(person)
     client = FakeClient({"f1:free": LLMError("rate_limit", "x", retry_after=120), "f2:free": VALID})
-    write_copy(session, two_drafts[0], client, now=NOW)
-    write_copy(session, two_drafts[1], client, now=NOW + timedelta(seconds=30))
+    write_copy(person, two_drafts[0], client, now=NOW)
+    write_copy(person, two_drafts[1], client, now=NOW + timedelta(seconds=30))
     assert client.calls == ["f1:free", "f2:free", "f2:free"]  # f1 not retried while cooling down
-    write_copy(session, two_drafts[1], client, now=NOW + timedelta(seconds=121))
+    write_copy(person, two_drafts[1], client, now=NOW + timedelta(seconds=121))
     assert client.calls[-2] == "f1:free"  # tried again after the cooldown
 
 
-def test_rate_limit_without_hint_uses_default_cooldown(session, two_drafts):
-    set_pools(session)
+def test_rate_limit_without_hint_uses_default_cooldown(person, two_drafts):
+    set_pools(person)
     client = FakeClient({"f1:free": LLMError("rate_limit", "x"), "f2:free": VALID})
-    write_copy(session, two_drafts[0], client, now=NOW)
+    write_copy(person, two_drafts[0], client, now=NOW)
     # The cooldown starts when the failure happens (a few ms after NOW in this test).
     rest = copywriter.COOLDOWNS["f1:free"] - NOW
     assert timedelta(seconds=copywriter.DEFAULT_COOLDOWN) <= rest < timedelta(seconds=copywriter.DEFAULT_COOLDOWN + 1)
 
 
-def test_status_reports_free_pool_availability(client, session):
-    set_pools(session)
+def test_status_reports_free_pool_availability(client, db):
+    set_pools(db)
     from app.timeutil import now_utc
 
     body = client.get("/api/llm/status").json()
@@ -124,16 +123,16 @@ def test_status_reports_free_pool_availability(client, session):
     assert client.get("/api/llm/status").json()["free"]["available"] is True
 
 
-def test_status_free_unavailable_without_free_models(client, session):
-    set_pools(session, free=[])
+def test_status_free_unavailable_without_free_models(client, db):
+    set_pools(db, free=[])
     assert client.get("/api/llm/status").json()["free"] == {"enabled": True, "available": False, "available_at": None}
 
 
-def test_all_models_cooling_down_goes_to_template_without_calls(session, two_drafts):
-    set_pools(session, paid_enabled=False)
+def test_all_models_cooling_down_goes_to_template_without_calls(person, two_drafts):
+    set_pools(person, paid_enabled=False)
     for m in ("f1:free", "f2:free"):
         copywriter.COOLDOWNS[m] = NOW + timedelta(minutes=5)
     client = FakeClient({"f1:free": VALID})
-    assert write_copy(session, two_drafts[0], client, now=NOW) == "template"
+    assert write_copy(person, two_drafts[0], client, now=NOW) == "template"
     assert client.calls == []
-    assert "cooling down" in session.scalar(select(LlmCall.error).order_by(LlmCall.id.desc()))
+    assert "cooling down" in llm_rows(person)[-1].error

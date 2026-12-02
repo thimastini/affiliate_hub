@@ -5,17 +5,19 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
-
-from app.connectors.base import Offer
+from app import scheduler
+from app.connectors.base import Conversion
 from app.connectors.fixture import FixtureConnector
+from app.jobs.conversions import import_conversions
 from app.jobs.drafting import build_drafts
-from app.jobs.ingest import ingest_offers, score_products
+from app.jobs.ingest import ingest_offers
 from app.jobs.publishing import publish_due
 from app.main import create_app
-from app.models import Draft, JobRun, Niche, Offer as OfferRow, Post, Product
-from app.scheduler import mark_interrupted_runs, missed_jobs, parse_cron
+from app.scheduler import load_status, missed_jobs, parse_cron
 from app.services.drafts import approve_draft, expire_stale_drafts
+from app.store import catalog, drafts, jobs, posts
+from app.store.records import JobRun, Niche
+from app.store.users import update_user
 from app.timeutil import SP
 
 
@@ -26,70 +28,69 @@ def sp(y, m, d, h, mi=0):
 class Pub:
     channel, channel_code = "telegram", "tg"
 
-    def publish(self, text, image_url):
+    def publish(self, text, image_url, **kwargs):
         return "ok"
 
 
 @pytest.fixture
-def approved(session):
-    """Three approved drafts, all overdue, with fresh offers."""
-    ingest_offers(session, FixtureConnector())
-    score_products(session)
-    build_drafts(session, per_niche=3)
-    drafts = session.scalars(select(Draft).order_by(Draft.id)).all()
-    for i, d in enumerate(drafts):
-        approve_draft(session, d.id, when=sp(2026, 12, 1, 8) + timedelta(minutes=i))
-    for o in session.scalars(select(OfferRow)):
-        o.seen_at = sp(2026, 12, 1, 6)
-    session.commit()
-    return drafts
+def approved(person):
+    """Three approved drafts, all overdue, with prices seen at 06:00."""
+    update_user(person, {"drafts_per_day": 3})
+    ingest_offers(person, FixtureConnector())
+    build_drafts(person)
+    for p in catalog.list_products(person, limit=100)[1]:
+        p.seen_at = sp(2026, 12, 1, 6)
+        catalog.save_product(person, p)
+    made = drafts.list_drafts(person, None)
+    for i, d in enumerate(made):
+        approve_draft(person, d.id, when=sp(2026, 12, 1, 8) + timedelta(minutes=i))
+    return made
 
 
 # --- posting pace and window -------------------------------------------------
 
-def test_overdue_drafts_keep_slot_spacing(session, approved):
-    assert publish_due(session, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 10)) == 1
+def test_overdue_drafts_keep_slot_spacing(person, approved):
+    assert publish_due(person, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 10)) == 1
     # 5 minutes later: still inside the 60-minute interval, nothing goes out.
-    assert publish_due(session, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 10, 5)) == 0
-    assert publish_due(session, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 11)) == 1
+    assert publish_due(person, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 10, 5)) == 0
+    assert publish_due(person, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 11)) == 1
 
 
-def test_nothing_published_outside_posting_window(session, approved):
-    assert publish_due(session, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 23, 30)) == 0
-    assert session.scalar(select(Post.id)) is None
+def test_nothing_published_outside_posting_window(person, approved):
+    assert publish_due(person, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 23, 30)) == 0
+    assert posts.recent(person, None, 10) == []
 
 
 # --- expiry ---------------------------------------------------------------------
 
-def test_approved_draft_expires_when_price_is_older_than_48h(session, approved):
+def test_approved_draft_expires_when_price_is_older_than_48h(person, approved):
     now = sp(2026, 12, 3, 7)  # offers seen 49h earlier
-    assert expire_stale_drafts(session, now) == 3
+    assert expire_stale_drafts(person, now) == 3
 
 
-def test_old_pending_draft_approved_today_is_not_expired(session, approved):
-    d = approved[0]
+def test_old_pending_draft_approved_today_is_not_expired(person, approved):
+    d = drafts.get(person, approved[0].id)
     d.created_at = sp(2026, 11, 20, 8)  # drafted long ago, but its offer is fresh
-    session.commit()
-    assert expire_stale_drafts(session, sp(2026, 12, 1, 12)) == 0
+    drafts.save(person, d)
+    assert expire_stale_drafts(person, sp(2026, 12, 1, 12)) == 0
 
 
-def test_pending_drafts_expire_after_7_days(session):
-    ingest_offers(session, FixtureConnector())
-    score_products(session)
-    build_drafts(session, per_niche=1)
-    d = session.scalar(select(Draft))
+def test_pending_drafts_expire_after_7_days(person):
+    update_user(person, {"drafts_per_day": 1})
+    ingest_offers(person, FixtureConnector())
+    build_drafts(person)
+    d = drafts.list_drafts(person, None)[0]
     d.created_at = sp(2026, 11, 20, 8)
-    session.commit()
-    assert expire_stale_drafts(session, sp(2026, 11, 28, 9)) == 1
-    assert d.status == "expired"
+    drafts.save(person, d)
+    assert expire_stale_drafts(person, sp(2026, 11, 28, 9)) == 1
+    assert drafts.get(person, d.id).status == "expired"
 
 
 # --- ingest keeps going past a failing keyword ----------------------------------
 
-def test_ingest_skips_failing_keyword_and_continues(session):
-    niche = session.scalar(select(Niche))
-    niche.keywords = ["a", "b", "c"]
-    session.commit()
+def test_ingest_skips_failing_keyword_and_continues(person):
+    update_user(person, {"drafts_per_day": 30})  # keep every offer, so both keywords show
+    catalog.save_niches(person, [Niche(id="n1", name="Casa", keywords=["a", "b", "c"])])
 
     class Conn(FixtureConnector):
         def fetch_offers(self, keyword, page):
@@ -98,30 +99,30 @@ def test_ingest_skips_failing_keyword_and_continues(session):
             return super().fetch_offers(keyword, page)
 
     with pytest.raises(RuntimeError, match="1 of 3 keywords failed: b"):
-        ingest_offers(session, Conn())
-    titles = {p.title.split(" ")[0] for p in session.scalars(select(Product))}
+        ingest_offers(person, Conn())
+    titles = {p.title.split(" ")[0] for p in catalog.list_products(person, limit=100)[1]}
     assert titles == {"A", "C"}
 
 
 # --- catch-up after downtime and interrupted runs -------------------------------
 
-def test_missed_daily_jobs_are_detected(session):
+def test_missed_daily_jobs_are_detected(person):
     now = sp(2026, 12, 1, 9)
-    session.add(JobRun(job_name="import_conversions", status="success", started_at=sp(2026, 12, 1, 3)))
-    session.commit()
-    missed = missed_jobs(session, now)
+    scheduler.STATUS[(person.uid, "import_conversions")] = JobRun(
+        id="", job_name="import_conversions", status="success", started_at=sp(2026, 12, 1, 3))
+    missed = missed_jobs(person, now)
     assert "ingest_offers" in missed  # 06:00 tick never ran
     assert "build_drafts" in missed  # 07:00 tick never ran
     assert "import_conversions" not in missed
     assert "publish_due" not in missed  # frequent job, the next tick is minutes away
 
 
-def test_running_rows_from_a_killed_process_are_closed(session):
-    session.add(JobRun(job_name="ingest_offers", status="running"))
-    session.commit()
-    assert mark_interrupted_runs(session) == 1
-    run = session.scalar(select(JobRun))
-    assert run.status == "failed" and "interrupted" in run.message
+def test_a_run_killed_by_a_restart_is_caught_up(person):
+    # Running runs aren't stored, so after a restart the stored status is the last finished run.
+    jobs.record_status(person, JobRun(id="", job_name="ingest_offers", status="success",
+                                      started_at=sp(2026, 11, 30, 6)))
+    load_status(person.client)
+    assert "ingest_offers" in missed_jobs(person, sp(2026, 12, 1, 6, 30))
 
 
 # --- cron weekdays use standard numbering ----------------------------------------
@@ -157,15 +158,14 @@ def test_spa_null_byte_serves_index(tmp_path):
         assert r.status_code == 200 and r.text == "<html>hub</html>"
 
 
-def test_posts_exclude_fixture_commission_by_default(client, session, approved):
-    publish_due(session, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 10))
-    post = session.scalar(select(Post))
-    from app.models import Conversion, Program
+def test_posts_exclude_fixture_commission_by_default(client, db, approved):
+    publish_due(db, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 10))
+    [post] = posts.recent(db, None, 10)
 
-    fixture_id = session.scalar(select(Program.id).where(Program.name == "fixture"))
-    session.add(Conversion(program_id=fixture_id, external_order_id="F1", sub_id=post.sub_id,
-                           order_value=Decimal(50), commission=Decimal("4.00"), status="completed",
-                           ordered_at=sp(2026, 12, 1, 11)))
-    session.commit()
+    class Sale(FixtureConnector):
+        def fetch_conversions(self, since, until):
+            return [Conversion("F1", post.sub_id, Decimal(50), Decimal("4.00"), "completed", sp(2026, 12, 1, 11))]
+
+    import_conversions(db, Sale(), sp(2026, 12, 1, 12))
     assert client.get("/api/posts").json()[0]["commission"] == 0
     assert client.get("/api/posts?include_fixture=true").json()[0]["commission"] == 4.0

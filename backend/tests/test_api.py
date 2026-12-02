@@ -1,11 +1,10 @@
 import pytest
-from sqlalchemy import select
 
 from app.config import Settings, get_settings
 from app.connectors.fixture import FixtureConnector
 from app.jobs.drafting import build_drafts
-from app.jobs.ingest import ingest_offers, score_products
-from app.models import Draft, JobRun
+from app.jobs.ingest import ingest_offers
+from app.store import drafts
 
 SECRETS = Settings(
     shopee_app_id="APPID-SECRET-1", shopee_app_secret="S3CR3T-SHOPEE",
@@ -14,11 +13,10 @@ SECRETS = Settings(
 
 
 @pytest.fixture
-def seeded(session):
-    ingest_offers(session, FixtureConnector())
-    score_products(session)
-    build_drafts(session, per_niche=3)
-    return session
+def seeded(client, db):
+    ingest_offers(db, FixtureConnector())
+    build_drafts(db)
+    return db
 
 
 def test_overview_shape(client):
@@ -48,9 +46,9 @@ def test_approve_assigns_slot(client, seeded):
 
 
 def test_cannot_edit_published_draft(client, seeded):
-    d = seeded.scalar(select(Draft))
+    d = drafts.list_drafts(seeded, None)[0]
     d.status = "published"
-    seeded.commit()
+    drafts.save(seeded, d)
     assert client.patch(f"/api/drafts/{d.id}", json={"text": "x"}).status_code == 409
     assert client.post(f"/api/drafts/{d.id}/approve", json={}).status_code == 409
 
@@ -84,12 +82,27 @@ def test_unknown_job_404(client):
     assert client.post("/api/jobs/nope/run").status_code == 404
 
 
-def test_run_job_returns_202(client, session_factory):
+def test_run_job_returns_202(client, seeded):
     assert client.post("/api/jobs/build_drafts/run").status_code == 202
-    with session_factory() as s:
-        assert s.scalar(select(JobRun.job_name)) == "build_drafts"
-    runs = client.get("/api/jobs/build_drafts/runs").json()
-    assert runs[0]["status"] in ("running", "success")
+    jobs = {j["name"]: j for j in client.get("/api/jobs").json()}
+    assert jobs["build_drafts"]["last_run"]["status"] == "success"
+    assert client.get("/api/jobs/build_drafts/runs").json() == []  # nothing left to draft today: not kept
+    assert client.post("/api/jobs/ingest_offers/run").status_code == 202  # this one saves products: kept
+    assert client.get("/api/jobs/ingest_offers/runs").json()[0]["message"].endswith("products saved")
+
+
+def test_listing_jobs_reads_no_documents(client, db, monkeypatch):
+    client.post("/api/jobs/publish_due/run")
+    monkeypatch.setattr(db.client, "collection", lambda *a, **k: (_ for _ in ()).throw(AssertionError("read")))
+    jobs = {j["name"]: j for j in client.get("/api/jobs").json()}
+    assert jobs["publish_due"]["last_run"]["message"] == "0 posts published"
+
+
+def test_drafts_per_day_is_capped_between_1_and_30(client):
+    assert client.put("/api/settings/drafts-per-day", json={"value": 0}).status_code == 422
+    assert client.put("/api/settings/drafts-per-day", json={"value": 31}).status_code == 422
+    assert client.put("/api/settings/drafts-per-day", json={"value": 30}).status_code == 200
+    assert client.get("/api/settings").json()["drafts_per_day"] == 30
 
 
 def test_put_niches_and_posting_window(client):

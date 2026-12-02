@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 
-from app.store.users import get_secret, get_setting, put_secret, put_setting
+from app.store.users import get_secret, put_secret
 
 from app.config import Settings
 from app.publishers.base import SkipChannel

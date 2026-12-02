@@ -1,63 +1,92 @@
 import pytest
 from apscheduler.triggers.cron import CronTrigger
-from sqlalchemy import select
 
-from app import scheduler as sched_mod
+from app import scheduler as sched
 from app.config import Settings
 from app.connectors.shopee import ShopeeError
-from app.models import JobRun, Setting
-from app.scheduler import JOBS, JobSpec, build_scheduler, reschedule, run_job
+from app.scheduler import JOBS, JobSpec, build_scheduler, run_job, sync_user_jobs
+from app.store import Db, jobs
+from app.store.users import ensure_user, put_setting
 
 SETTINGS = Settings(shopee_app_id=None, shopee_app_secret=None, publish_enabled=False)
 
 
-def test_run_job_records_success(session_factory, session):
-    run = run_job("ingest_offers", session_factory, SETTINGS)
-    assert run.status == "success"
-    assert run.finished_at is not None
-    with session_factory() as s:
-        assert s.scalar(select(JobRun.status)) == "success"
+@pytest.fixture
+def people(fs):
+    ensure_user(fs, "a", "a@example.com", "A")
+    ensure_user(fs, "b", "b@example.com", "B")
+    return fs
 
 
-def test_run_job_records_failure_message_and_does_not_raise(session_factory, session, monkeypatch):
-    def boom(session, ctx):
+def fake(monkeypatch, name, func):
+    monkeypatch.setitem(JOBS, name, JobSpec(name, func, JOBS[name].default_cron))
+
+
+def test_run_job_records_success(people):
+    run = run_job("ingest_offers", people, "a", SETTINGS)
+    assert run.status == "success" and run.finished_at is not None
+    assert sched.STATUS[("a", "ingest_offers")] is run
+    assert [r.status for r in jobs.statuses(Db(people, "a"))] == ["success"]
+
+
+def test_runs_that_did_nothing_leave_no_history(people, monkeypatch):
+    fake(monkeypatch, "publish_due", lambda db, ctx: "0 posts published")
+    run_job("publish_due", people, "a", SETTINGS)
+    db = Db(people, "a")
+    assert jobs.history(db, "publish_due", 10) == []
+    assert jobs.statuses(db)[0].message == "0 posts published"
+    fake(monkeypatch, "publish_due", lambda db, ctx: "1 posts published")
+    run_job("publish_due", people, "a", SETTINGS)
+    assert [r.message for r in jobs.history(db, "publish_due", 10)] == ["1 posts published"]
+
+
+def test_failed_runs_are_kept_and_never_raise(people, monkeypatch):
+    def boom(db, ctx):
         raise ShopeeError("rate limit", 10030)
 
-    monkeypatch.setitem(JOBS, "ingest_offers", JobSpec("ingest_offers", boom, "0 6 * * *"))
-    run = run_job("ingest_offers", session_factory, SETTINGS)
-    assert run.status == "failed"
-    assert "10030" in run.message
+    fake(monkeypatch, "ingest_offers", boom)
+    run = run_job("ingest_offers", people, "a", SETTINGS)
+    assert run.status == "failed" and "10030" in run.message
+    assert [r.status for r in jobs.history(Db(people, "a"), "ingest_offers", 10)] == ["failed"]
 
 
-def test_scheduler_job_defaults(session_factory, session):
-    s = build_scheduler(session_factory, SETTINGS)
+def test_same_job_for_the_same_person_never_runs_twice_at_once(people):
+    lock = sched._job_locks[("a", "publish_due")]
+    with lock:
+        assert run_job("publish_due", people, "a", SETTINGS).status == "skipped"
+        assert run_job("publish_due", people, "b", SETTINGS).status == "success"  # another person's isn't held
+
+
+def test_each_person_gets_their_own_jobs(people):
+    s = build_scheduler(people, SETTINGS)
     s.start(paused=True)  # job defaults are applied when the scheduler starts
-    jobs = {j.id: j for j in s.get_jobs()}
+    found = {j.id: j for j in s.get_jobs()}
     s.shutdown(wait=False)
-    assert set(jobs) == {"ingest_offers", "build_drafts", "publish_due", "import_conversions"}
-    assert str(jobs["publish_due"].trigger) == str(CronTrigger.from_crontab("*/5 * * * *", timezone="America/Sao_Paulo"))
-    for j in jobs.values():
-        assert j.coalesce is True
-        assert j.max_instances == 1
-        assert j.misfire_grace_time == 3600
+    assert set(found) == {f"{name}:{uid}" for name in JOBS for uid in ("a", "b")}
+    assert str(found["publish_due:a"].trigger) == str(CronTrigger.from_crontab("*/5 * * * *", timezone="America/Sao_Paulo"))
+    for j in found.values():
+        assert (j.coalesce, j.max_instances, j.misfire_grace_time) == (True, 1, 3600)
 
 
-def test_scheduler_uses_saved_schedules(session_factory, session):
-    session.add(Setting(key="schedules", value={"build_drafts": "30 9 * * *"}))
-    session.commit()
-    s = build_scheduler(session_factory, SETTINGS)
-    assert str(s.get_job("build_drafts").trigger) == str(
-        CronTrigger.from_crontab("30 9 * * *", timezone="America/Sao_Paulo")
-    )
+def test_saved_schedules_are_used_and_synced(people):
+    put_setting(Db(people, "a"), "schedules", {"build_drafts": "30 9 * * *"})
+    s = build_scheduler(people, SETTINGS)
+    assert str(s.get_job("build_drafts:a").trigger) == str(CronTrigger.from_crontab("30 9 * * *", timezone="America/Sao_Paulo"))
+    assert "30 9" not in str(s.get_job("build_drafts:b").trigger)
+    put_setting(Db(people, "b"), "schedules", {"publish_due": "*/10 * * * *"})
+    sync_user_jobs(s, people, "b", SETTINGS)
+    assert "*/10" in str(s.get_job("publish_due:b").trigger)
 
 
-def test_reschedule_updates_trigger(session_factory, session):
-    s = build_scheduler(session_factory, SETTINGS)
-    reschedule(s, "publish_due", "*/10 * * * *")
-    assert "*/10" in str(s.get_job("publish_due").trigger)
+def test_a_new_person_gets_jobs_on_sync(people):
+    s = build_scheduler(people, SETTINGS)
+    ensure_user(people, "c", "c@example.com", "C")
+    sync_user_jobs(s, people, "c", SETTINGS)
+    assert s.get_job("publish_due:c") is not None
 
 
-def test_reschedule_rejects_invalid_cron(session_factory, session):
-    s = build_scheduler(session_factory, SETTINGS)
-    with pytest.raises(ValueError):
-        reschedule(s, "publish_due", "not a cron")
+def test_status_is_loaded_at_startup(people):
+    run_job("ingest_offers", people, "a", SETTINGS)
+    sched.STATUS.clear()
+    assert sorted(sched.load_status(people)) == ["a", "b"]
+    assert sched.STATUS[("a", "ingest_offers")].status == "success"

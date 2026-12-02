@@ -8,18 +8,17 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 
-from app.store.users import get_secret, get_setting, put_secret, put_setting
-from sqlalchemy import select
-
 from app.config import Settings
 from app.connectors.fixture import FixtureConnector
 from app.jobs.publishing import publish_due
-from app.models import Draft, Post
 from app.publishers.base import SkipChannel
 from app.publishers.tiktok import CHUNK, TikTokInboxPublisher, chunk_plan
 from app.scheduler import make_context
 from app.services import tiktok
 from app.services.drafts import approve_draft
+from app.store import drafts as store
+from app.store import posts as post_store
+from app.store.users import get_secret, put_secret, put_setting
 from tests.test_publishing import NOW, RecordingPublisher, drafts  # noqa: F401  (fixture)
 
 MP4 = b"\x00\x00\x00\x18ftypisom" + b"\x00" * 100
@@ -198,8 +197,8 @@ def test_a_skipped_channel_is_not_a_failure(db, drafts):  # noqa: F811
     approve_draft(db, drafts[0].id, when=NOW - timedelta(minutes=5))
     tg = RecordingPublisher()
     assert publish_due(db, FixtureConnector(), {"telegram": tg, "tiktok": FakeTikTok()}, NOW) == 1
-    assert db.get(Draft, drafts[0].id).status == "published"
-    assert [p.channel for p in db.scalars(select(Post))] == ["telegram"]
+    assert store.get(db, drafts[0].id).status == "published"
+    assert [p.channel for p in post_store.recent(db, None, 10)] == ["telegram"]
 
 
 def test_a_legacy_upload_post_mode_reads_as_direct(db):

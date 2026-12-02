@@ -9,7 +9,7 @@ import pytest
 
 from app.config import get_settings
 from app.services import bio
-from app.store import Db, catalog, drafts, posts
+from app.store import Db, drafts, posts
 from app.store.records import Draft, Post
 from tests.test_llm_api import did  # noqa: F401  (fixture)
 
