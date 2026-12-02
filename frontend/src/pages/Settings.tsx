@@ -5,7 +5,9 @@ import type { Niche, PostingWindow } from "../api/client";
 import { useSaveDraftsPerDay, useSaveNiches, useSaveSchedules, useSaveWindow, useSettings } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/controls";
-import { Field, Input } from "../components/ui/field";
+import { Field, Input, Select } from "../components/ui/field";
+import { ALL_DAYS, DAY_NAMES, EVERY_HOURS, EVERY_MINUTES, type Schedule, describeSchedule, fromCron, toCron } from "../lib/schedule";
+import { cn } from "../lib/utils";
 import { ErrorNote, Loading, PageHeader, Panel } from "../ui";
 import { AiModels } from "./AiModels";
 import { BioSettings } from "./BioSettings";
@@ -88,22 +90,133 @@ function NichesEditor({ initial }: { initial: Niche[] }) {
   );
 }
 
+const kindLabels: Record<Schedule["kind"], string> = {
+  daily: "Uma vez por dia",
+  minutes: "Várias vezes por hora",
+  hours: "De hora em hora",
+  custom: "Cron (avançado)",
+};
+
+/** A new kind keeps the days already chosen; Cron starts from what the other fields say. */
+function switchKind(s: Schedule, kind: Schedule["kind"]): Schedule {
+  const days = s.kind === "custom" ? ALL_DAYS : s.days;
+  if (kind === "daily") return { kind, time: s.kind === "daily" ? s.time : "06:00", days };
+  if (kind === "minutes") return { kind, every: 5, days };
+  if (kind === "hours") return { kind, every: 1, minute: 0, days };
+  return { kind, cron: toCron(s) };
+}
+
+function DayToggles({ days, onChange }: { days: number[]; onChange: (days: number[]) => void }) {
+  return (
+    <div role="group" aria-label="Dias da semana" className="flex gap-1">
+      {DAY_NAMES.map((name, d) => {
+        const on = days.includes(d);
+        return (
+          <button
+            key={d}
+            type="button"
+            aria-label={name}
+            aria-pressed={on}
+            title={on && days.length === 1 ? "Pelo menos um dia" : name}
+            disabled={on && days.length === 1}
+            onClick={() => onChange(on ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => a - b))}
+            className={cn(
+              "size-8 rounded-full text-xs font-bold transition-colors",
+              on ? "bg-selected text-ink ring-1 ring-line" : "text-muted/60 ring-1 ring-line/60 hover:text-ink",
+            )}
+          >
+            {name.charAt(0).toUpperCase()}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ScheduleRow({ name, value, onChange }: { name: string; value: Schedule; onChange: (s: Schedule) => void }) {
+  const job = jobNames[name];
+  const label = job?.label ?? name;
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 py-4 first:pt-0 last:pb-0">
+      <div className="min-w-48 flex-1">
+        <p className="font-semibold">{label}</p>
+        <p className="nums text-sm text-primary-text">{describeSchedule(value)}</p>
+      </div>
+      <div className="flex flex-col items-start gap-2 sm:items-end">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Select
+            aria-label={`Frequência: ${label}`}
+            value={value.kind}
+            onChange={(e) => onChange(switchKind(value, e.target.value as Schedule["kind"]))}
+          >
+            {Object.entries(kindLabels).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </Select>
+          {value.kind === "daily" && (
+            <>
+              <span className="text-muted">às</span>
+              <Input
+                type="time"
+                aria-label={`Horário: ${label}`}
+                className="nums h-10 w-36"
+                value={value.time}
+                onChange={(e) => e.target.value && onChange({ ...value, time: e.target.value })}
+              />
+            </>
+          )}
+          {(value.kind === "minutes" || value.kind === "hours") && (
+            <>
+              <span className="text-muted">a cada</span>
+              <Select
+                aria-label={`Intervalo: ${label}`}
+                value={value.every}
+                onChange={(e) => onChange({ ...value, every: Number(e.target.value) })}
+              >
+                {(value.kind === "minutes" ? EVERY_MINUTES : EVERY_HOURS).map((n) => (
+                  <option key={n} value={n}>
+                    {value.kind === "minutes" ? `${n} minutos` : n === 1 ? "1 hora" : `${n} horas`}
+                  </option>
+                ))}
+              </Select>
+            </>
+          )}
+          {value.kind === "custom" && (
+            <Input
+              aria-label={`Cron: ${label}`}
+              className="nums h-10 w-44 font-mono text-sm"
+              value={value.cron}
+              onChange={(e) => onChange({ ...value, cron: e.target.value })}
+            />
+          )}
+        </div>
+        {value.kind === "custom" ? (
+          <p className="text-xs text-muted">minuto, hora, dia, mês, dia da semana (0 = domingo)</p>
+        ) : (
+          <DayToggles days={value.days} onChange={(days) => onChange({ ...value, days })} />
+        )}
+      </div>
+    </li>
+  );
+}
+
+const toSchedules = (crons: Record<string, string>) =>
+  Object.fromEntries(Object.entries(crons).map(([name, cron]) => [name, fromCron(cron)]));
+
 function SchedulesEditor({ initial }: { initial: Record<string, string> }) {
-  const [crons, setCrons] = useState(initial);
+  const [schedules, setSchedules] = useState(() => toSchedules(initial));
   const save = useSaveSchedules();
-  useEffect(() => setCrons(initial), [initial]);
+  useEffect(() => setSchedules(toSchedules(initial)), [initial]);
+  const crons = Object.fromEntries(Object.entries(schedules).map(([name, s]) => [name, toCron(s)]));
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {Object.entries(crons).map(([name, cron]) => (
-          <Field key={name} label={jobNames[name]?.label ?? name}>
-            <Input className="nums font-mono text-sm" value={cron} onChange={(e) => setCrons({ ...crons, [name]: e.target.value })} />
-          </Field>
+      <ul className="divide-y divide-line">
+        {Object.entries(schedules).map(([name, s]) => (
+          <ScheduleRow key={name} name={name} value={s} onChange={(next) => setSchedules({ ...schedules, [name]: next })} />
         ))}
-      </div>
-      <p className="text-sm text-muted">
-        Formato cron: minuto, hora, dia, mês, dia da semana (0 ou 7 = domingo). "0 7 * * *" é todo dia às 07:00; "0 9 * * 1-5", dias úteis às 09:00.
-      </p>
+      </ul>
       <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate(crons, saved("Horários das rotinas"))}>
         <Save /> Salvar agenda
       </Button>
