@@ -108,3 +108,27 @@ def test_privacy_names_the_owner_or_falls_back_to_the_page_name():
     assert "mantida por FID Game Studio" in bio.render_privacy(bio.DEFAULTS | {"owner": "FID Game Studio"}, when)
     assert "mantida por Achadinhos" in bio.render_privacy(bio.DEFAULTS, when)
     assert "&lt;b&gt;" in bio.render_privacy(bio.DEFAULTS | {"owner": "<b>x</b>"}, when)
+
+
+def test_automatic_posts_land_on_their_platform_page(session, did):  # noqa: F811
+    from app.models import Post
+    second = Draft(product_id=session.get(Draft, did).product_id, channel="telegram", text="x")
+    session.add(second)
+    session.commit()
+    other = second.id
+
+    def post(draft, channel, ext, link="https://s.shopee.com.br/a"):
+        p = Post(draft_id=draft, channel=channel, external_post_id=ext, link=link, published_at=NOW)
+        session.add(p)
+        session.commit()
+        return p.id
+
+    ig_manual = post(did, "instagram", "manual")
+    ig_auto = post(did, "instagram", "17890")  # same draft: one card, the newest
+    dry = post(other, "instagram", "dry-run-abc")
+    tt = post(did, "tiktok", "v_pub_1")
+    yt = post(other, "youtube", "yt123")
+    numbers = lambda channel: [i.number for i in bio.items(session, channel, NOW)]
+    assert numbers("instagram") == [ig_auto]
+    assert ig_manual not in numbers("instagram") and dry not in numbers("instagram")
+    assert numbers("video") == [yt, tt]

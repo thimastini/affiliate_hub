@@ -58,6 +58,14 @@ def _ingest(session: Session, ctx: JobContext):
     return f"{count} offers ingested"
 
 
+def _publish(session: Session, ctx: JobContext):
+    try:
+        count = publish_due(session, ctx.connector, ctx.publishers, now_utc())
+    finally:
+        bio.refresh(session)  # new posts say "link na bio": put them on the page (also after a partial failure)
+    return f"{count} posts published"
+
+
 JOBS: dict[str, JobSpec] = {
     spec.name: spec
     for spec in (
@@ -69,7 +77,7 @@ JOBS: dict[str, JobSpec] = {
         ),
         JobSpec(
             "publish_due",
-            lambda s, ctx: f"{publish_due(s, ctx.connector, ctx.publishers, now_utc())} posts published",
+            _publish,
             "*/5 * * * *",
         ),
         JobSpec(

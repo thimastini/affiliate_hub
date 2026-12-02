@@ -24,7 +24,6 @@ from app.models import Draft, Niche, Post, Product, Setting
 from app.services import compose
 from app.services.copywriter import _short_name
 from app.services.drafts import format_brl
-from app.services.links import MANUAL
 from app.timeutil import now_utc, to_sp
 
 log = logging.getLogger(__name__)
@@ -32,6 +31,8 @@ ASSETS = Path(__file__).with_name("bio_assets")
 # Each platform's own page, so each keeps its own tracked links: Instagram at "/", video apps at "/video/".
 PAGES = {"instagram": "index.html", "video": "video/index.html"}
 BIO_CHANNELS = tuple(PAGES)
+# The channels whose posts each page lists: copies made by hand ("instagram", "video") and automatic posts.
+PAGE_CHANNELS = {"instagram": ("instagram",), "video": ("video", "tiktok", "youtube")}
 MAX_ITEMS = 300
 MAX_AGE = timedelta(days=90)
 NEW_FOR = timedelta(hours=48)
@@ -76,8 +77,9 @@ def items(session: Session, channel: str, now: datetime) -> list[Item]:
         .join(Draft, Draft.id == Post.draft_id)
         .join(Product, Product.id == Draft.product_id)
         .where(
-            Post.channel == channel,
-            Post.external_post_id == MANUAL,
+            Post.channel.in_(PAGE_CHANNELS[channel]),
+            Post.external_post_id.is_not(None),
+            Post.external_post_id.not_like("dry-run-%"),  # simulated posts never went out
             Post.link.is_not(None),
             Post.published_at >= now - MAX_AGE,
             Product.excluded.is_(False),
@@ -86,11 +88,12 @@ def items(session: Session, channel: str, now: datetime) -> list[Item]:
         .limit(MAX_ITEMS)
     ).all()
     niches = {n.id: n.name for n in session.scalars(select(Niche))}
-    out = []
+    out, seen = [], set()
     for post, draft, product in rows:
         link = _https(post.link)
-        if link is None:
+        if link is None or draft.id in seen:  # one card per product post: the newest link
             continue
+        seen.add(draft.id)
         price = compose.price_and_date(draft, product, latest_offer(session, product.id))[0]
         out.append(Item(
             number=post.id,
