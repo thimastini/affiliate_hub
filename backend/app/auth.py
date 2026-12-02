@@ -90,7 +90,16 @@ def current_db(request: Request, client: firestore.Client = Depends(get_firestor
     if not cookie:
         raise HTTPException(401, "sign in first")
     claims = session_claims(cookie)
-    if not allowed(claims.get("email"), settings):
-        raise HTTPException(403, "this account isn't allowed in")
+    if not allowed(claims.get("email"), settings):  # taken off the list: the gate asks to sign in again
+        raise HTTPException(401, "this account isn't allowed in anymore")
     request.state.claims = claims
     return Db(client, claims["uid"])
+
+
+def signed_in_db(request: Request, client: firestore.Client = Depends(get_firestore),
+                 settings: Settings = Depends(get_settings)) -> Db | None:
+    """For pages the browser lands on (OAuth returns): no session means None, not a JSON error."""
+    try:
+        return current_db(request, client, settings)
+    except HTTPException:
+        return None

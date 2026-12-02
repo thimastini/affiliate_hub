@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from google.api_core.exceptions import NotFound
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 
@@ -14,6 +15,10 @@ index("posts", ("channel", "ASCENDING"), ("published_at", "DESCENDING"))
 def create(db: Db, post: Post) -> Post:
     post.number = db.next_post_number()
     db.col("posts").document(str(post.number)).set(dump(post))
+    try:
+        db.col("drafts").document(post.draft_id).update({"shared": True})
+    except NotFound:
+        pass  # a post without a stored draft (tests, or a draft already cleaned up)
     return post
 
 
@@ -65,6 +70,17 @@ def save_conversion(db: Db, c: Conversion) -> bool:
     c.id = ref.id
     ref.set(dump(c))
     return new
+
+
+def save_conversions(db: Db, items: list[Conversion]) -> None:
+    """Insert or update many by (program, order, sub-ID) without reading them first (batches of 400)."""
+    for start in range(0, len(items), 400):
+        batch = db.client.batch()
+        for c in items[start:start + 400]:
+            ref = db.col("conversions").document(_conversion_id(c))
+            c.id = ref.id
+            batch.set(ref, dump(c))
+        batch.commit()
 
 
 def conversions_for(db: Db, sub_ids: list[str]) -> list[Conversion]:

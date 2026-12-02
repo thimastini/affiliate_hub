@@ -52,8 +52,20 @@ def job_runs(name: str, limit: int = 20, db: Db = Depends(current_db)):
     return [run_dict(r) for r in jobs.history(db, name, min(limit, 100))]
 
 
+_runs: set[threading.Thread] = set()  # runs started with "Rodar agora", waited for on shutdown
+
+
 def _thread(fn, *args) -> None:
-    threading.Thread(target=fn, args=args, daemon=True).start()
+    t = threading.Thread(target=fn, args=args, daemon=True)
+    _runs.add(t)
+    t.start()
+
+
+def wait_for_runs(timeout: float) -> None:
+    """On shutdown, let hand-started runs (e.g. a publish) finish, like the scheduler's own."""
+    for t in list(_runs):
+        t.join(timeout)
+        _runs.discard(t)
 
 
 @router.post("/jobs/{name}/run", status_code=202)

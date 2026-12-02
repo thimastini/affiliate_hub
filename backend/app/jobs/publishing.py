@@ -13,13 +13,8 @@ from app.timeutil import as_utc, to_sp
 LAST_SLOT_GRACE = timedelta(minutes=15)
 
 
-def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], now: datetime) -> int:
-    """Publish the next due, approved draft to every automatic channel (Telegram, Pinterest...).
-
-    Each channel gets its own post and tracked link. If a channel fails, the draft becomes "failed" so it
-    can't block the queue; approving it again retries only the channels it hasn't reached yet.
-    Returns how many posts went out (one draft per run), so the caller knows to rebuild the link page.
-    """
+def slot_open(db: Db, now: datetime) -> bool:
+    """Inside the posting window, and the last automatic post is at least one interval ago."""
     window = posting_window(db)
     local = to_sp(now)
     opens = local.replace(hour=window["start_hour"], minute=0, second=0, microsecond=0)
@@ -27,10 +22,21 @@ def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], 
     # The last slot is at the closing hour itself (next_free_slot includes it), and runs land a few
     # seconds or minutes after a slot. Give that slot a grace period instead of an exact-instant match.
     if not opens <= local <= closes + LAST_SLOT_GRACE:
-        return 0  # overdue drafts wait for the window instead of going out at night
+        return False  # overdue drafts wait for the window instead of going out at night
     last = user(db).get("last_auto_post_at")  # posts copied by hand don't use the bot's slots
-    if last is not None and now - as_utc(last) < timedelta(minutes=window["interval_minutes"]):
-        return 0  # after downtime, keep the slot spacing instead of draining the backlog
+    # After downtime, keep the slot spacing instead of draining the backlog.
+    return last is None or now - as_utc(last) >= timedelta(minutes=window["interval_minutes"])
+
+
+def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], now: datetime) -> int:
+    """Publish the next due, approved draft to every automatic channel (Telegram, Pinterest...).
+
+    Each channel gets its own post and tracked link. If a channel fails, the draft becomes "failed" so it
+    can't block the queue; approving it again retries only the channels it hasn't reached yet.
+    Returns how many posts went out (one draft per run), so the caller knows to rebuild the link page.
+    """
+    if not slot_open(db, now):
+        return 0
     draft = product = None
     for d in drafts.due(db, now):
         # Only products of the active program can get a link from this connector (ids are "<program>_<id>").

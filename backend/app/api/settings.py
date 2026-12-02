@@ -37,8 +37,11 @@ def get_all(db: Db = Depends(current_db), settings: Settings = Depends(get_setti
     }
 
 
+MAX_NICHES = 50
+
+
 class NicheIn(BaseModel):
-    id: str | None = None
+    id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
     name: str = Field(min_length=1, max_length=100)
     keywords: list[str]
     enabled: bool = True
@@ -47,6 +50,8 @@ class NicheIn(BaseModel):
 @router.put("/settings/niches")
 def put_niches(body: list[NicheIn], db: Db = Depends(current_db)):
     """The person's full list of niches (ones left out are removed)."""
+    if len(body) > MAX_NICHES:
+        raise HTTPException(422, f"at most {MAX_NICHES} niches")
     catalog.save_niches(db, [Niche(id=item.id or "", name=item.name.strip(),
                                    keywords=[k.strip() for k in item.keywords if k.strip()], enabled=item.enabled)
                              for item in body])

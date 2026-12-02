@@ -28,8 +28,8 @@ def get_llm_client(settings: Settings = Depends(get_settings)) -> OpenRouterClie
     return OpenRouterClient(settings.openrouter_api_key) if settings.openrouter_api_key else None
 
 
-def get_link_connector(settings: Settings = Depends(get_settings)) -> Connector:
-    return get_connector(settings)
+def get_link_connector(settings: Settings = Depends(get_settings), db: Db = Depends(current_db)) -> Connector:
+    return get_connector(settings, db)
 
 
 def draft_dict(d: Draft, p: Product) -> dict:
@@ -64,7 +64,10 @@ def draft_dict(d: Draft, p: Product) -> dict:
 
 
 def one(db: Db, d: Draft) -> dict:
-    return draft_dict(d, catalog.get_product(db, d.product_id))
+    product = catalog.get_product(db, d.product_id)
+    if product is None:  # the list skips such drafts too
+        raise HTTPException(404, "this draft's product is gone")
+    return draft_dict(d, product)
 
 
 def get_draft(db: Db, draft_id: str) -> Draft:

@@ -6,7 +6,9 @@ under "settings". Secrets and tokens live in users/{uid}/private/{name}, which t
 
 import time
 
+from google.api_core.exceptions import AlreadyExists
 from google.cloud import firestore
+from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app.store.base import Db, decode, encode
 
@@ -20,10 +22,12 @@ STATE_TTL = 15 * 60  # seconds a connect attempt stays valid
 def ensure_user(client: firestore.Client, uid: str, email: str, name: str | None) -> None:
     """Create the person on first sign-in; later sign-ins only refresh the email and name."""
     ref = client.collection("users").document(uid)
-    if ref.get().exists:
+    try:  # create() fails if the doc exists, so two tabs signing in at once make one person and one niche
+        ref.create({"email": email, "name": name, "post_seq": 0, "drafts_per_day": DEFAULT_DRAFTS_PER_DAY,
+                    "settings": {}})
+    except AlreadyExists:
         ref.set({"email": email, "name": name}, merge=True)
         return
-    ref.set({"email": email, "name": name, "post_seq": 0, "drafts_per_day": DEFAULT_DRAFTS_PER_DAY, "settings": {}})
     ref.collection("niches").document().set(DEFAULT_NICHE)
 
 
@@ -69,8 +73,25 @@ def take_oauth_state(client: firestore.Client, state: str, provider: str) -> str
     if not state:
         return None
     ref = client.collection("oauthStates").document(state)
-    data = ref.get().to_dict()
-    ref.delete()
+
+    @firestore.transactional
+    def take(tx) -> dict | None:  # read and delete together: a double submit can't use it twice
+        data = ref.get(transaction=tx).to_dict()
+        tx.delete(ref)
+        return data
+
+    data = take(client.transaction())
     if not data or data.get("provider") != provider or time.time() - data.get("at", 0) > STATE_TTL:
         return None
     return data.get("uid")
+
+
+def delete_old_oauth_states(client: firestore.Client, before: float) -> int:
+    """Connect attempts nobody finished (they expire after 15 minutes anyway)."""
+    old = list(client.collection("oauthStates").where(filter=FieldFilter("at", "<", before)).limit(400).stream())
+    batch = client.batch()
+    for snap in old:
+        batch.delete(snap.reference)
+    if old:
+        batch.commit()
+    return len(old)

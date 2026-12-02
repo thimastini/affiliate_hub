@@ -15,12 +15,12 @@ def test_everything_starts_on_and_switches_persist(client, db):
     assert client.put("/api/integrations/nope", json={"enabled": True}).status_code == 404
 
 
-def test_switched_off_channels_leave_publishing(db):
+def test_switched_off_channels_leave_publishing(person):  # the keys' owner: the first allowed email
     s = Settings(pinterest_access_token="t", pinterest_board_id="b")
-    assert set(make_context(s, db).publishers) == {"telegram", "pinterest"}
-    integrations.set_enabled(db, "telegram", False)
-    integrations.set_enabled(db, "pinterest", False)
-    assert make_context(s, db).publishers == {}
+    assert set(make_context(s, person).publishers) == {"telegram", "pinterest"}
+    integrations.set_enabled(person, "telegram", False)
+    integrations.set_enabled(person, "pinterest", False)
+    assert make_context(s, person).publishers == {}
 
 
 def test_tiktok_switch_keeps_the_chosen_mode(db):

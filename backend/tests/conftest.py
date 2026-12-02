@@ -12,12 +12,14 @@ def _reset_process_state(tmp_path, monkeypatch):
     from app.config import get_settings
     from app.llm import openrouter
     from app.services import bio, copywriter
+    from app.store import catalog
 
     copywriter.COOLDOWNS.clear()
     openrouter._last_free_call[0] = 0.0
     scheduler.STATUS.clear()
     scheduler.CRONS.clear()
     bio._owner.clear()
+    catalog._searched.clear()
     monkeypatch.setattr(get_settings(), "data_dir", str(tmp_path / "data"))
     monkeypatch.setattr(get_settings(), "media_dir", str(tmp_path / "media"))
     monkeypatch.setattr(get_settings(), "allowed_emails", "u1@example.com")  # the test person owns the link page

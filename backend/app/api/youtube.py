@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
 
 from app.config import Settings, get_settings
-from app.auth import current_db
+from app.auth import current_db, signed_in_db
 from app.store import Db
 from app.services import youtube, integrations
 
@@ -34,8 +34,10 @@ def connect(db: Db = Depends(current_db), settings: Settings = Depends(get_setti
 
 @router.get("/youtube/callback")
 def callback(code: str | None = None, state: str | None = None, error: str | None = None,
-             db: Db = Depends(current_db), settings: Settings = Depends(get_settings),
+             db: Db | None = Depends(signed_in_db), settings: Settings = Depends(get_settings),
              http: httpx.Client = Depends(get_http)):
+    if db is None:  # the session ended during the connect: back to the hub, which asks to sign in
+        return RedirectResponse("/ajustes?youtube=failed#youtube", status_code=303)
     if error or not code:
         return RedirectResponse("/ajustes?youtube=cancelled#youtube", status_code=303)
     try:

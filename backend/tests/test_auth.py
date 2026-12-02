@@ -152,3 +152,14 @@ def test_the_emulator_is_refused_for_a_real_project():
     with pytest.raises(RuntimeError):
         guard_emulator("fid-affiliate-hub")
     guard_emulator("demo-fid-affiliate-hub")
+
+
+def test_an_oauth_return_without_a_session_goes_back_to_the_hub(raw_client):
+    r = raw_client.get("/api/youtube/callback?code=c&state=s", follow_redirects=False)
+    assert r.status_code == 303 and "youtube=failed" in r.headers["location"]
+
+
+def test_an_email_taken_off_the_list_is_asked_to_sign_in_again(raw_client, auth_emulator, monkeypatch):
+    signed_in(raw_client, auth_emulator, "ana@example.com")
+    monkeypatch.setattr(get_settings(), "allowed_emails", "bia@example.com")
+    assert raw_client.get("/api/drafts").status_code == 401

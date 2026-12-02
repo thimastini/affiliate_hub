@@ -85,9 +85,10 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }, [ended]);
 
   async function signIn(how: (auth: Auth) => Promise<UserCredential>) {
-    const auth = getAuthClient();
+    let auth: Auth | null = null;
     setBusy(true);
     try {
+      auth = getAuthClient(); // throws when the Firebase web config is missing: shown, not swallowed
       const { user } = await how(auth);
       setWho(await api.post<Who>("/session", { id_token: await user.getIdToken() }));
     } catch (e) {
@@ -96,7 +97,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         setStatus(e instanceof ApiError ? e.status : 0);
       }
     } finally {
-      await forgetFirebaseLogin(auth); // the server's cookie is the session; the browser keeps no Firebase login
+      if (auth) await forgetFirebaseLogin(auth); // the server's cookie is the session; the browser keeps no Firebase login
       setBusy(false);
     }
   }

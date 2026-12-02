@@ -13,11 +13,11 @@ from google.cloud import firestore
 from app.auth import allowed
 from app.config import Settings
 from app.connectors.base import Connector
-from app.connectors.registry import get_connector
+from app.connectors.registry import get_connector, shares_keys
 from app.jobs.conversions import import_conversions
 from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers
-from app.jobs.publishing import publish_due
+from app.jobs.publishing import publish_due, slot_open
 from app.jobs.retention import cleanup
 from app.llm.openrouter import OpenRouterClient
 from app.publishers.base import Publisher
@@ -75,8 +75,8 @@ def _drafts(db: Db, ctx: JobContext):
 
 def _publish(db: Db, ctx: JobContext):
     now = now_utc()
-    if not drafts.due(db, now, limit=1):
-        return "0 posts published"  # the usual tick: one query, no logins read
+    if not drafts.due(db, now, limit=1) or not slot_open(db, now):
+        return "0 posts published"  # the usual tick: one query; logins are read only when a post can go out
     try:
         count = publish_due(db, ctx.connector, ctx.publishers, now)
     finally:
@@ -102,7 +102,7 @@ JOBS: dict[str, JobSpec] = {
 
 
 def make_context(settings: Settings, db: Db | None = None) -> JobContext:
-    connector = get_connector(settings)
+    connector = get_connector(settings, db)
     return JobContext(
         llm=OpenRouterClient(settings.openrouter_api_key) if settings.openrouter_api_key else None,
         connector=connector,
@@ -114,9 +114,10 @@ def _publishers(settings: Settings, db: Db | None, connector: Connector) -> dict
     # Sample data must never reach a real channel, whatever PUBLISH_ENABLED says.
     enabled = settings.publish_enabled and (connector.program != "fixture" or settings.allow_fixture_publish)
     publishers: dict[str, Publisher] = {}
-    if integrations.enabled(db, "telegram"):
+    shared = shares_keys(db)  # someone else's channel and board are never used for a second person
+    if shared and integrations.enabled(db, "telegram"):
         publishers["telegram"] = TelegramPublisher(settings.telegram_bot_token, settings.telegram_channel_id, enabled)
-    if settings.pinterest_access_token and settings.pinterest_board_id and integrations.enabled(db, "pinterest"):  # no board yet: skip, don't dry-run
+    if shared and settings.pinterest_access_token and settings.pinterest_board_id and integrations.enabled(db, "pinterest"):  # no board yet: skip, don't dry-run
         # Sandbox pins are private to the app owner, so sample data may go there.
         pin_enabled = settings.publish_enabled and (
             settings.pinterest_sandbox or connector.program != "fixture" or settings.allow_fixture_publish
@@ -156,6 +157,7 @@ def _tiktok(settings: Settings, db: Db) -> Publisher | None:
 STATUS: dict[tuple[str, str], JobRun] = {}
 CRONS: dict[tuple[str, str], str] = {}  # each person's schedules, as the scheduler uses them
 # One run per job and person at a time: the scheduler and "run now" threads share these.
+# One process runs the hub (one uvicorn worker, one container): these locks are what stops a double run.
 _job_locks: dict[tuple[str, str], threading.Lock] = defaultdict(threading.Lock)
 
 
@@ -295,7 +297,7 @@ def sync_user_jobs(scheduler: BackgroundScheduler | None, client: firestore.Clie
             scheduler.reschedule_job(job_id(name, uid), trigger=_trigger(crons[name]))
         else:
             scheduler.add_job(run_job, _trigger(crons[name]), id=job_id(name, uid),
-                              args=[name, client, uid, settings])
+                              args=[name, client, uid, settings], replace_existing=True)  # two tabs signing in
 
 
 def build_scheduler(client: firestore.Client, settings: Settings) -> BackgroundScheduler:

@@ -143,7 +143,10 @@ def update_draft(db: Db, draft: Draft, product: Product) -> None:
             if i["draft_id"] == draft.id:
                 i["name"] = (draft.headline or _short_name(product.title))[:90]
                 i["price"], i["override"] = str(price_and_date(draft, product)[0]), draft.price_override is not None
-    _edit(db, change)
+    try:
+        _edit(db, change)
+    except Exception:  # the edit is saved; the page catches up on its next rebuild
+        log.exception("could not update draft %s on the link page list", draft.id)
 
 
 def refresh_prices(db: Db, products: dict[str, Product]) -> None:

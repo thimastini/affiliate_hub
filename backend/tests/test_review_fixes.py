@@ -115,7 +115,7 @@ def test_ingest_failure_still_saves_and_scores_the_rest(person, monkeypatch):
             return super().fetch_offers(keyword, page)
 
     catalog.save_niches(person, [Niche(id="n1", name="Casa", keywords=["a", "b"])])
-    monkeypatch.setattr("app.scheduler.get_connector", lambda s: HalfConnector())
+    monkeypatch.setattr("app.scheduler.get_connector", lambda s, db=None: HalfConnector())
     run = run_job("ingest_offers", person.client, person.uid, Settings())
     assert run.status == "failed"
     total, saved = catalog.list_products(person, limit=100)

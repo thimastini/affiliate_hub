@@ -5,13 +5,14 @@ from datetime import datetime
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 
-from app.store.base import Db, encode, index
+from app.store.base import Db, encode, index, valid_id
 from app.store.records import Draft, LlmCall, dump, load
 
 LIVE = ["pending", "approved", "published"]  # a product with one of these recently isn't drafted again
 index("drafts", ("status", "ASCENDING"), ("created_at", "DESCENDING"))
 index("drafts", ("status", "ASCENDING"), ("created_at", "ASCENDING"))
 index("drafts", ("status", "ASCENDING"), ("scheduled_for", "ASCENDING"))
+index("drafts", ("status", "ASCENDING"), ("shared", "ASCENDING"), ("created_at", "ASCENDING"))  # cleanup
 index("llmCalls", ("pool", "ASCENDING"), ("billed", "ASCENDING"), ("created_at", "ASCENDING"))
 # The AI alert: counts over a created_at range, and the newest fallback.
 index("llmCalls", ("pool", "ASCENDING"), ("created_at", "ASCENDING"))
@@ -21,7 +22,7 @@ LIST_LIMIT = 50  # each listed draft also reads its product
 
 
 def get(db: Db, draft_id: str) -> Draft | None:
-    if not draft_id or "/" in draft_id:
+    if not valid_id(draft_id):
         return None
     snap = db.col("drafts").document(draft_id).get()
     return load(Draft, snap) if snap.exists else None
@@ -81,9 +82,11 @@ def due(db: Db, now: datetime, limit: int | None = None) -> list[Draft]:
     return [load(Draft, s) for s in query.stream()]
 
 
-def older_than(db: Db, status: str, before: datetime) -> list[Draft]:
-    query = (db.col("drafts").where(filter=_status(status))
-             .where(filter=FieldFilter("created_at", "<", encode(before))).order_by("created_at"))
+def older_than(db: Db, status: str, before: datetime, unshared_only: bool = False) -> list[Draft]:
+    query = db.col("drafts").where(filter=_status(status))
+    if unshared_only:
+        query = query.where(filter=FieldFilter("shared", "==", False))
+    query = query.where(filter=FieldFilter("created_at", "<", encode(before))).order_by("created_at")
     return [load(Draft, s) for s in query.stream()]
 
 

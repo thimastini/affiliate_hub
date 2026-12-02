@@ -1,11 +1,12 @@
 """Niches and products. Product IDs are "<program>_<external_id>", so re-imports update in place."""
 
+import time
 from datetime import datetime
 
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 
-from app.store.base import Db, encode, index
+from app.store.base import Db, encode, index, valid_id
 from app.store.records import Niche, Product, dump, load
 
 SORTS = {  # the hub's sort options: (field, direction)
@@ -19,6 +20,8 @@ for _field, _dir in SORTS.values():
     index("products", ("niche_id", "ASCENDING"), (_field, _dir))
 UNPRICED = 1e12  # sorts after every real price
 SEARCH_WINDOW = 300  # shortcut: text search scans the newest 300 products (Firestore has no "contains")
+SEARCH_CACHE_SECONDS = 60  # typing several searches in a row reads the window once
+_searched: dict[tuple[str, str | None], tuple[float, list[Product]]] = {}  # (uid, niche) -> (until, window)
 
 
 def product_id(program: str, external_id: str) -> str:
@@ -32,6 +35,8 @@ def niches(db: Db, enabled_only: bool = False) -> list[Niche]:
 
 
 def get_niche(db: Db, niche_id: str) -> Niche | None:
+    if not valid_id(niche_id):
+        return None
     snap = db.col("niches").document(niche_id).get()
     return load(Niche, snap) if snap.exists else None
 
@@ -53,6 +58,8 @@ def save_niches(db: Db, wanted: list[Niche]) -> None:
 
 
 def get_product(db: Db, pid: str) -> Product | None:
+    if not valid_id(pid):
+        return None
     snap = db.col("products").document(pid).get()
     return load(Product, snap) if snap.exists else None
 
@@ -66,27 +73,41 @@ def get_products(db: Db, ids: list[str]) -> dict[str, Product]:
 def save_product(db: Db, p: Product) -> None:
     body = dump(p) | {"price_num": float(p.price) if p.price is not None else UNPRICED}
     db.col("products").document(p.id).set(body)
+    for key in [k for k in list(_searched) if k[0] == db.uid]:  # a search right after shows the change
+        _searched.pop(key, None)
 
 
 def list_products(db: Db, niche_id: str | None = None, q: str | None = None, sort: str = "score",
                   limit: int = 100) -> tuple[int, list[Product]]:
     """(total, page) for the hub's product list."""
-    query = db.col("products")
-    if niche_id:
-        query = query.where(filter=FieldFilter("niche_id", "==", niche_id))
     if q:
         needle = q.strip().lower()
-        recent = query.order_by("updated_at", direction=firestore.Query.DESCENDING).limit(SEARCH_WINDOW)
-        found = [p for p in (load(Product, s) for s in recent.stream()) if needle in p.title.lower()]
+        found = [p for p in _search_window(db, niche_id) if needle in p.title.lower()]
         field, direction = SORTS.get(sort, SORTS["score"])
         field = "price" if field == "price_num" else field
         found.sort(key=lambda p: (getattr(p, field) is None, getattr(p, field) or 0),
                    reverse=direction == firestore.Query.DESCENDING)
         return len(found), found[:limit]
+    query = _in_niche(db, niche_id)
     total = query.count().get()[0][0].value
     field, direction = SORTS.get(sort, SORTS["score"])
     rows = query.order_by(field, direction=direction).limit(limit).stream()
     return int(total), [load(Product, s) for s in rows]
+
+
+def _in_niche(db: Db, niche_id: str | None):
+    query = db.col("products")
+    return query.where(filter=FieldFilter("niche_id", "==", niche_id)) if niche_id else query
+
+
+def _search_window(db: Db, niche_id: str | None) -> list[Product]:
+    hit = _searched.get((db.uid, niche_id))
+    if hit and hit[0] > time.monotonic():
+        return hit[1]
+    recent = _in_niche(db, niche_id).order_by("updated_at", direction=firestore.Query.DESCENDING).limit(SEARCH_WINDOW)
+    window = [load(Product, s) for s in recent.stream()]
+    _searched[(db.uid, niche_id)] = (time.monotonic() + SEARCH_CACHE_SECONDS, window)
+    return window
 
 
 def updated_since(db: Db, since: datetime) -> dict[str, Product]:

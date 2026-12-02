@@ -5,6 +5,7 @@ Firestore has no decimal type: money and rates are stored as tagged strings and 
 Times are stored as UTC timestamps and read back timezone-aware.
 """
 
+import re
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -14,6 +15,14 @@ DEC = "$dec"
 # Composite queries the store runs, as (collection, ((field, order), ...)). Each store module adds its
 # own; a test checks every one is in firestore.indexes.json (the emulator doesn't enforce indexes).
 INDEXES: list[tuple[str, tuple[tuple[str, str], ...]]] = []
+
+
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
+
+
+def valid_id(value: str | None) -> bool:
+    """A document ID the hub makes (auto IDs, "<program>_<id>"); "..", "__x__" or "a/b" would make Firestore raise."""
+    return bool(value) and _ID.fullmatch(value) is not None
 
 
 def index(collection: str, *fields: tuple[str, str]) -> None:
