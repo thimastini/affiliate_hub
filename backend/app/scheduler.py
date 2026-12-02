@@ -84,7 +84,7 @@ def make_context(settings: Settings) -> JobContext:
     publishers: dict[str, Publisher] = {
         "telegram": TelegramPublisher(settings.telegram_bot_token, settings.telegram_channel_id, enabled)
     }
-    if settings.pinterest_access_token:
+    if settings.pinterest_access_token and settings.pinterest_board_id:  # no board yet: skip, don't dry-run
         # Sandbox pins are private to the app owner, so sample data may go there.
         pin_enabled = settings.publish_enabled and (
             settings.pinterest_sandbox or connector.program != "fixture" or settings.allow_fixture_publish

@@ -96,3 +96,18 @@ def test_a_failed_channel_is_retried_alone(session, drafts):  # noqa: F811
     assert publish_due(session, FixtureConnector(), {"telegram": tg, "pinterest": FakePin()}, later) == 1
     assert len(tg.sent) == 1  # Telegram didn't get a duplicate
     assert sorted(p.channel for p in session.scalars(select(Post))) == ["pinterest", "telegram"]
+
+
+def test_pending_app_approval_is_explained():
+    with pytest.raises(RuntimeError, match="isn't approved yet"):
+        pinterest(lambda r: httpx.Response(401, json={"code": 3, "message": "consumer type is not supported"})).publish(
+            "d", "https://i", title="t", link="l")
+
+
+def test_pinterest_is_left_out_until_the_board_is_set(monkeypatch):
+    from app.config import Settings
+    from app.scheduler import make_context
+
+    base = dict(pinterest_access_token="pina_x", publish_enabled=True)
+    assert "pinterest" not in make_context(Settings(**base)).publishers
+    assert "pinterest" in make_context(Settings(**base, pinterest_board_id="123")).publishers

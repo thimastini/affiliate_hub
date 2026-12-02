@@ -11,7 +11,7 @@ import sys
 import httpx
 
 from app.config import get_settings
-from app.publishers.pinterest import PRODUCTION, SANDBOX
+from app.publishers.pinterest import PRODUCTION, SANDBOX, unauthorized_reason
 
 
 def main() -> None:
@@ -26,6 +26,8 @@ def main() -> None:
     print(f"Pinterest {'sandbox' if s.pinterest_sandbox else 'production'}")
     if args.create:
         r = client.post("/boards", json={"name": args.create, "privacy": "PUBLIC"})
+        if r.status_code == 401:
+            sys.exit(unauthorized_reason(r))
         r.raise_for_status()
         print(f"created {r.json()['name']!r}: PINTEREST_BOARD_ID={r.json()['id']}")
         return
@@ -33,6 +35,8 @@ def main() -> None:
     for _ in range(20):  # the sandbox can return empty pages with a bookmark, so keep paging
         params = {"page_size": 250, **({"bookmark": bookmark} if bookmark else {})}
         r = client.get("/boards", params=params)
+        if r.status_code == 401:
+            sys.exit(unauthorized_reason(r))
         r.raise_for_status()
         data = r.json()
         for b in data.get("items", []):

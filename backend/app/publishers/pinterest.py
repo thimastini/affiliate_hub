@@ -15,6 +15,17 @@ PRODUCTION = "https://api.pinterest.com/v5"
 LIMITS = {"title": 100, "description": 800, "link": 2048, "alt_text": 500}
 
 
+def unauthorized_reason(resp: httpx.Response) -> str:
+    """Pinterest's 401s: code 3 means the app itself isn't approved yet (Trial access pending)."""
+    try:
+        code = resp.json().get("code")
+    except ValueError:
+        code = None
+    if code == 3:
+        return "pinterest: the app isn't approved yet (Trial access pending); calls work once Pinterest approves it"
+    return "pinterest: access token expired or invalid; generate a new one in the Pinterest app"
+
+
 class PinterestPublisher:
     channel = "pinterest"
     channel_code = "pin"
@@ -51,7 +62,7 @@ class PinterestPublisher:
         }
         resp = self.client.post(f"{self.base}/pins", json=body, headers={"Authorization": f"Bearer {self.token}"})
         if resp.status_code == 401:
-            raise RuntimeError("pinterest: access token expired or invalid; generate a new one in the Pinterest app")
+            raise RuntimeError(unauthorized_reason(resp))
         if resp.status_code >= 400:
             try:
                 detail = resp.json().get("message", resp.text[:200])
