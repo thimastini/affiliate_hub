@@ -1,16 +1,20 @@
+"""Quality-first product search: score everything Shopee returns, keep only the best."""
+
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import func, select
 
 from app.connectors.base import Offer
-from app.jobs.ingest import ingest_offers, score_products
-from app.models import Niche, Offer as OfferRow, Product
+from app.jobs import ingest
+from app.jobs.ingest import ingest_offers
+from app.store import catalog
+from app.store.records import Niche
+from app.store.users import ensure_user, update_user
 
 
-def offer(ext, price="49.90"):
-    return Offer(ext, f"P{ext}", f"https://shopee.com.br/{ext}", "img", Decimal(price), 4.8, 100,
-                 "Loja", Decimal("0.05"), Decimal("0"))
+def offer(ext, price="49.90", sales=100, rating=4.8, commission="0.05"):
+    return Offer(ext, f"P{ext}", f"https://shopee.com.br/{ext}", "img", Decimal(price), rating, sales,
+                 "Loja", Decimal(commission), Decimal("0"))
 
 
 class StubConnector:
@@ -26,39 +30,75 @@ class StubConnector:
         return (self.by_keyword.get(keyword, []) if page == 1 else []), False
 
 
-def set_niche(session, keywords, enabled=True):
-    niche = session.scalar(select(Niche))
-    niche.keywords, niche.enabled = keywords, enabled
-    session.commit()
+@pytest.fixture
+def person(db):
+    ensure_user(db.client, db.uid, "u1@example.com", "Test")
+    catalog.save_niches(db, [Niche(id="n1", name="Casa", keywords=["a"])])
+    return db
 
 
-def test_ingest_upserts_same_product_across_keywords(session):
-    set_niche(session, ["a", "b"])
-    n = ingest_offers(session, StubConnector({"a": [offer("1")], "b": [offer("1")]}))
-    assert n == 2
-    assert session.scalar(select(func.count(Product.id))) == 1
-    assert session.scalar(select(func.count(OfferRow.id))) == 2
+def set_niche(db, keywords, enabled=True):
+    catalog.save_niches(db, [Niche(id="n1", name="Casa", keywords=keywords, enabled=enabled)])
 
 
-def test_ingest_skips_disabled_niches(session):
-    set_niche(session, ["a"], enabled=False)
-    assert ingest_offers(session, StubConnector({"a": [offer("1")]})) == 0
+def saved(db):
+    return {p.external_id: p for p in catalog.list_products(db, limit=200)[1]}
 
 
-def test_ingest_keeps_rows_when_connector_fails_midway(session):
-    set_niche(session, ["a", "b"])
-    with pytest.raises(RuntimeError):
-        ingest_offers(session, StubConnector({"a": [offer("1")]}, fail_on="b"))
-    session.rollback()
-    assert session.scalar(select(func.count(Product.id))) == 1
+def test_search_keeps_only_twice_drafts_per_day(person):
+    update_user(person, {"drafts_per_day": 5})
+    offers = [offer(str(i), sales=10 ** (i % 5), commission=f"0.0{i % 9 + 1}") for i in range(40)]
+    assert ingest_offers(person, StubConnector({"a": offers})) == 10
+    kept = saved(person)
+    assert len(kept) == 10
+    best = sorted(offers, key=lambda o: ingest.offer_score(o), reverse=True)[:10]
+    assert set(kept) == {o.external_id for o in best}
+    assert all(p.score is not None and p.commission_rate > 0 for p in kept.values())
 
 
-def test_score_products_ranks_pinned_first_and_skips_excluded(session):
-    set_niche(session, ["a"])
-    ingest_offers(session, StubConnector({"a": [offer("1"), offer("2", "500"), offer("3")]}))
-    p1, p2, p3 = session.scalars(select(Product).order_by(Product.external_id)).all()
-    p2.pinned, p3.excluded = True, True
-    session.commit()
-    score_products(session)
-    assert p2.score > p1.score
-    assert p3.score is None
+def test_the_same_product_from_two_keywords_is_saved_once(person):
+    set_niche(person, ["a", "b"])
+    assert ingest_offers(person, StubConnector({"a": [offer("1")], "b": [offer("1")]})) == 1
+    assert list(saved(person)) == ["1"]
+
+
+def test_disabled_niches_are_skipped(person):
+    set_niche(person, ["a"], enabled=False)
+    assert ingest_offers(person, StubConnector({"a": [offer("1")]})) == 0
+
+
+def test_excluded_products_are_not_saved_again(person):
+    ingest_offers(person, StubConnector({"a": [offer("1")]}))
+    p = catalog.get_product(person, "fixture_1")
+    p.excluded = True
+    catalog.save_product(person, p)
+    update_user(person, {"drafts_per_day": 1})
+    ingest_offers(person, StubConnector({"a": [offer("1", sales=99999), offer("2", sales=10)]}))
+    assert set(saved(person)) == {"1", "2"} and saved(person)["1"].excluded
+
+
+def test_pinned_products_are_refreshed_even_if_not_top(person):
+    ingest_offers(person, StubConnector({"a": [offer("1", price="40")]}))
+    p = catalog.get_product(person, "fixture_1")
+    p.pinned = True
+    catalog.save_product(person, p)
+    update_user(person, {"drafts_per_day": 1})
+    strong = [offer(str(i), sales=99999) for i in range(2, 6)]
+    ingest_offers(person, StubConnector({"a": strong + [offer("1", price="35", sales=1)]}))
+    pinned = catalog.get_product(person, "fixture_1")
+    assert pinned.price == Decimal("35") and pinned.score > 10  # refreshed, and pinned stays on top
+
+
+def test_search_reads_at_most_thirty_product_docs(person, monkeypatch):
+    calls = []
+    real = catalog.get_products
+    monkeypatch.setattr(ingest.catalog, "get_products", lambda db, ids: calls.append(len(ids)) or real(db, ids))
+    ingest_offers(person, StubConnector({"a": [offer(str(i)) for i in range(80)]}))
+    assert calls and max(calls) <= 30 and len(calls) == 1
+
+
+def test_a_failing_keyword_keeps_the_rest_and_reports(person):
+    set_niche(person, ["a", "b"])
+    with pytest.raises(RuntimeError, match="1 of 2 keywords failed"):
+        ingest_offers(person, StubConnector({"a": [offer("1")]}, fail_on="b"))
+    assert list(saved(person)) == ["1"]

@@ -1,13 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
+from app.auth import current_db
 from app.config import Settings, get_settings
-from app.db import get_session
-from app.models import Niche, Setting
-from app.scheduler import JOBS, parse_cron, reschedule, saved_schedules
+from app.scheduler import JOBS, parse_cron, saved_schedules, sync_user_jobs
 from app.services.drafts import posting_window
+from app.store import Db, catalog
+from app.store.records import Niche
+from app.store.users import DEFAULT_DRAFTS_PER_DAY, put_setting, update_user, user
 
 router = APIRouter()
 
@@ -17,12 +16,13 @@ def niche_dict(n: Niche) -> dict:
 
 
 @router.get("/settings")
-def get_all(session: Session = Depends(get_session), settings: Settings = Depends(get_settings)):
+def get_all(db: Db = Depends(current_db), settings: Settings = Depends(get_settings)):
     # Only report whether secrets are set; never return their values.
     return {
-        "niches": [niche_dict(n) for n in session.scalars(select(Niche).order_by(Niche.id))],
-        "schedules": saved_schedules(session),
-        "posting_window": posting_window(session),
+        "niches": [niche_dict(n) for n in catalog.niches(db)],
+        "schedules": saved_schedules(db),
+        "posting_window": posting_window(db),
+        "drafts_per_day": int(user(db).get("drafts_per_day") or DEFAULT_DRAFTS_PER_DAY),
         "connectors": {
             "shopee": "configured" if settings.shopee_app_id and settings.shopee_app_secret else "fixture",
             "telegram": "configured"
@@ -38,37 +38,24 @@ def get_all(session: Session = Depends(get_session), settings: Settings = Depend
 
 
 class NicheIn(BaseModel):
-    id: int | None = None
+    id: str | None = None
     name: str = Field(min_length=1, max_length=100)
     keywords: list[str]
     enabled: bool = True
 
 
 @router.put("/settings/niches")
-def put_niches(body: list[NicheIn], session: Session = Depends(get_session)):
-    for item in body:
-        niche = session.get(Niche, item.id) if item.id else None
-        if niche is None:
-            niche = Niche()
-            session.add(niche)
-        niche.name = item.name.strip()
-        niche.keywords = [k.strip() for k in item.keywords if k.strip()]
-        niche.enabled = item.enabled
-    session.commit()
-    return [niche_dict(n) for n in session.scalars(select(Niche).order_by(Niche.id))]
-
-
-def _save(session: Session, key: str, value: dict) -> None:
-    row = session.get(Setting, key)
-    if row is None:
-        session.add(Setting(key=key, value=value))
-    else:
-        row.value = value
-    session.commit()
+def put_niches(body: list[NicheIn], db: Db = Depends(current_db)):
+    """The person's full list of niches (ones left out are removed)."""
+    catalog.save_niches(db, [Niche(id=item.id or "", name=item.name.strip(),
+                                   keywords=[k.strip() for k in item.keywords if k.strip()], enabled=item.enabled)
+                             for item in body])
+    return [niche_dict(n) for n in catalog.niches(db)]
 
 
 @router.put("/settings/schedules")
-def put_schedules(body: dict[str, str], request: Request, session: Session = Depends(get_session)):
+def put_schedules(body: dict[str, str], request: Request, db: Db = Depends(current_db),
+                  settings: Settings = Depends(get_settings)):
     for name, cron in body.items():
         if name not in JOBS:
             raise HTTPException(422, f"unknown job {name!r}")
@@ -76,13 +63,11 @@ def put_schedules(body: dict[str, str], request: Request, session: Session = Dep
             parse_cron(cron)
         except ValueError as exc:
             raise HTTPException(422, f"invalid cron for {name}: {exc}") from exc
-    current = saved_schedules(session)
-    _save(session, "schedules", {**current, **body})
+    put_setting(db, "schedules", {**saved_schedules(db), **body})
     scheduler = request.app.state.scheduler
     if scheduler:
-        for name, cron in body.items():
-            reschedule(scheduler, name, cron)
-    return saved_schedules(session)
+        sync_user_jobs(scheduler, db.client, db.uid, settings)
+    return saved_schedules(db)
 
 
 class Window(BaseModel):
@@ -98,6 +83,17 @@ class Window(BaseModel):
 
 
 @router.put("/settings/posting-window")
-def put_window(body: Window, session: Session = Depends(get_session)):
-    _save(session, "posting_window", body.model_dump())
-    return posting_window(session)
+def put_window(body: Window, db: Db = Depends(current_db)):
+    put_setting(db, "posting_window", body.model_dump())
+    return posting_window(db)
+
+
+class DraftsPerDay(BaseModel):
+    value: int = Field(ge=1, le=30)
+
+
+@router.put("/settings/drafts-per-day")
+def put_drafts_per_day(body: DraftsPerDay, db: Db = Depends(current_db)):
+    """How many drafts a day the person reviews: a total across niches, shared in turns."""
+    update_user(db, {"drafts_per_day": body.value})
+    return {"drafts_per_day": body.value}

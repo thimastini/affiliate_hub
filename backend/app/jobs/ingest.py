@@ -1,82 +1,93 @@
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+"""Quality-first product search.
 
-from app.connectors.base import Connector
-from app.models import Niche, Offer, Product, Program
+Every keyword's offers are scored in memory and only the best are saved: about twice the person's
+drafts per day, so a rejected draft has a spare. Pinned products are refreshed whenever they show up.
+This keeps Firestore writes to a few dozen a day instead of thousands.
+"""
+
+from decimal import Decimal
+
+from google.cloud.firestore_v1.base_query import FieldFilter
+
+from app.connectors.base import Connector, Offer
 from app.services.scoring import PINNED_BOOST, score
+from app.store import Db, catalog
+from app.store.records import Product
+from app.store.users import DEFAULT_DRAFTS_PER_DAY, user
 from app.timeutil import now_utc
 
+READ_TOP = 30  # candidates checked against what's stored (excluded, pinned): one read each
 
-def ingest_offers(session: Session, connector: Connector, max_pages: int = 3) -> int:
-    program = session.scalar(select(Program).where(Program.name == connector.program))
-    upserted = 0
+
+def offer_score(o: Offer) -> float | None:
+    if not o.price or o.price <= 0:
+        return None
+    return score(o.price, o.rating or 0.0, o.sales or 0, o.commission_rate + o.extra_commission_rate)
+
+
+def product_score(p: Product) -> float | None:
+    """A stored product's score: None when excluded or unpriced; pinned ones rank above everything."""
+    if p.excluded or not p.price or p.price <= 0:
+        return None
+    s = score(p.price, p.rating or 0.0, p.sales or 0, p.commission_rate + p.extra_commission_rate)
+    return s + PINNED_BOOST if p.pinned else s
+
+
+def ingest_offers(db: Db, connector: Connector, max_pages: int = 3) -> int:
+    """Search every enabled niche's keywords and save the best offers. Returns how many were saved."""
+    keep = 2 * int(user(db).get("drafts_per_day") or DEFAULT_DRAFTS_PER_DAY)
+    candidates: dict[str, tuple[Offer, str]] = {}  # external ID → (offer, niche ID); the first niche wins
     failed: list[tuple[str, Exception]] = []
-    niches = session.scalars(select(Niche).where(Niche.enabled)).all()
+    niches = catalog.niches(db, enabled_only=True)
     total = sum(len(n.keywords) for n in niches)
     for niche in niches:
         for keyword in niche.keywords:
             try:
-                upserted += _ingest_keyword(session, connector, program, niche, keyword, max_pages)
+                for page in range(1, max_pages + 1):
+                    offers, has_next = connector.fetch_offers(keyword, page)
+                    for o in offers:
+                        candidates.setdefault(o.external_id, (o, niche.id))
+                    if not has_next:
+                        break
             except Exception as exc:  # one bad keyword (e.g. rate limit) must not stop the rest
-                session.rollback()
                 failed.append((keyword, exc))
+    saved = _save_best(db, connector.program, candidates, keep)
     if failed:
         names = ", ".join(k for k, _ in failed)
         raise RuntimeError(f"{len(failed)} of {total} keywords failed: {names} (first error: {failed[0][1]})")
-    return upserted
+    return saved
 
 
-def _ingest_keyword(
-    session: Session, connector: Connector, program: Program, niche: Niche, keyword: str, max_pages: int
-) -> int:
-    upserted = 0
-    for page in range(1, max_pages + 1):
-        offers, has_next = connector.fetch_offers(keyword, page)
-        for o in offers:
-            product = session.scalar(
-                select(Product).where(
-                    Product.program_id == program.id, Product.external_id == o.external_id
-                )
-            )
-            if product is None:
-                product = Product(program_id=program.id, external_id=o.external_id, niche_id=niche.id)
-                session.add(product)
-            product.title, product.url, product.image_url = o.title, o.url, o.image_url
-            product.price, product.rating, product.sales = o.price, o.rating, o.sales
-            product.shop_name = o.shop_name
-            product.updated_at = now_utc()
-            session.flush()
-            session.add(
-                Offer(
-                    product_id=product.id,
-                    commission_rate=o.commission_rate,
-                    extra_commission_rate=o.extra_commission_rate,
-                )
-            )
-            upserted += 1
-        if not has_next:
-            break
-    session.commit()  # per keyword: a later failure keeps what was already fetched
-    return upserted
+def _save_best(db: Db, program: str, candidates: dict[str, tuple[Offer, str]], keep: int) -> int:
+    ranked = sorted(((offer_score(o), o, n) for o, n in candidates.values()), key=lambda t: -(t[0] or -1))
+    ranked = [t for t in ranked if t[0] is not None]
+    top = ranked[:READ_TOP]
+    stored = catalog.get_products(db, [catalog.product_id(program, o.external_id) for _, o, _ in top])
+    pinned = {s.id for s in db.col("products").where(filter=FieldFilter("pinned", "==", True)).select([]).stream()}
+    chosen = []
+    for _, o, niche_id in top:  # the best, skipping products the person excluded
+        existing = stored.get(catalog.product_id(program, o.external_id))
+        if len(chosen) < keep and not (existing and existing.excluded):
+            chosen.append((o, niche_id, existing))
+    count = len(chosen)
+    taken = {o.external_id for o, _, _ in chosen}
+    for _, o, niche_id in ranked:  # pinned products are refreshed wherever they rank
+        pid = catalog.product_id(program, o.external_id)
+        if pid in pinned and o.external_id not in taken:
+            chosen.append((o, niche_id, stored.get(pid) or catalog.get_product(db, pid)))
+    for o, niche_id, existing in chosen:
+        catalog.save_product(db, _merge(program, o, niche_id, existing))
+    return count
 
 
-def latest_offer(session: Session, product_id: int) -> Offer | None:
-    return session.scalar(
-        select(Offer).where(Offer.product_id == product_id).order_by(Offer.seen_at.desc(), Offer.id.desc())
-    )
-
-
-def score_products(session: Session) -> None:
-    for product in session.scalars(select(Product)).all():
-        offer = latest_offer(session, product.id)
-        if product.excluded or offer is None or not product.price or product.price <= 0:
-            product.score = None
-            continue
-        s = score(
-            product.price,
-            product.rating or 0.0,
-            product.sales or 0,
-            offer.commission_rate + offer.extra_commission_rate,
-        )
-        product.score = s + PINNED_BOOST if product.pinned else s
-    session.commit()
+def _merge(program: str, o: Offer, niche_id: str, existing: Product | None) -> Product:
+    now = now_utc()
+    p = existing or Product(id=catalog.product_id(program, o.external_id), program=program,
+                            external_id=o.external_id, title=o.title, url=o.url, niche_id=niche_id)
+    p.title, p.url, p.image_url = o.title, o.url, o.image_url
+    p.price, p.rating, p.sales, p.shop_name = o.price, o.rating, o.sales, o.shop_name
+    p.commission_rate = Decimal(o.commission_rate)
+    p.extra_commission_rate = Decimal(o.extra_commission_rate)
+    p.seen_at = p.updated_at = now
+    p.score = product_score(p)
+    return p

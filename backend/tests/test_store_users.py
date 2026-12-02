@@ -12,6 +12,8 @@ def test_first_sign_in_creates_the_person_with_defaults(fs):
     doc = fs.collection("users").document("a").get().to_dict()
     assert doc["email"] == "a@x.com" and doc["drafts_per_day"] == 5
     assert users.all_uids(fs) == ["a"]
+    niches = [n.to_dict()["name"] for n in fs.collection("users/a/niches").stream()]
+    assert niches == ["Casa e cozinha"]  # a starter niche, created once
 
 
 def test_settings_are_per_person(fs):

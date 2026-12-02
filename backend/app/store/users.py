@@ -11,6 +11,9 @@ from google.cloud import firestore
 from app.store.base import Db, decode, encode
 
 DEFAULT_DRAFTS_PER_DAY = 5
+# A new person starts with one niche so the first search has something to look for.
+DEFAULT_NICHE = {"name": "Casa e cozinha", "keywords": ["organizador cozinha", "organizador gaveta", "utensílios cozinha"],
+                 "enabled": True}
 STATE_TTL = 15 * 60  # seconds a connect attempt stays valid
 
 
@@ -21,6 +24,7 @@ def ensure_user(client: firestore.Client, uid: str, email: str, name: str | None
         ref.set({"email": email, "name": name}, merge=True)
         return
     ref.set({"email": email, "name": name, "post_seq": 0, "drafts_per_day": DEFAULT_DRAFTS_PER_DAY, "settings": {}})
+    ref.collection("niches").document().set(DEFAULT_NICHE)
 
 
 def all_uids(client: firestore.Client) -> list[str]:

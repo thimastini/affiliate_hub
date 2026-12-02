@@ -8,7 +8,6 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db import get_session, get_session_factory
-from app.main import create_app
 from app.models import Base, seed_defaults
 
 
@@ -49,6 +48,8 @@ def session(session_factory):
 def client(session_factory, session, db):
     from app.auth import current_db, get_firestore
     from app.store.users import ensure_user
+
+    from app.main import create_app
 
     ensure_user(db.client, db.uid, "u1@example.com", "Test")
     app = create_app(start_scheduler=False, migrate=False)
