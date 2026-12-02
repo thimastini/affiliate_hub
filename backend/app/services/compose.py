@@ -19,9 +19,11 @@ PUBLI = "#publi"
 PREVIEW_CHARS = 110  # Instagram shows ~125 chars before "mais"; leave room for " #publi"
 # Stands in for the tracked link in texts the owner copies; copying swaps in the real link (api/drafts copy_link).
 LINK_PLACEHOLDER = "[cole o link]"
+# The item's number on the link-in-bio page; copying swaps in the real one ("achado nº 42").
+NUMBER_PLACEHOLDER = "[nº]"
 # How the reader reaches the product on each platform (docs/09-platform-voice.md). Code-owned, so the
 # model never promises a link that isn't there. WhatsApp and Facebook posts carry the link itself.
-CTA = {"instagram": "🛍️ Link na bio", "video": "🛍️ Link no perfil"}
+CTA = {"instagram": f"🛍️ Link na bio: achado nº {NUMBER_PLACEHOLDER}", "video": f"🛍️ Link no perfil: achado nº {NUMBER_PLACEHOLDER}"}
 # Reminders of each platform's own disclosure label, shown in the dashboard next to the copy.
 PLATFORM_LABELS = {
     "instagram": 'Ative "Parceria paga" ao publicar.',

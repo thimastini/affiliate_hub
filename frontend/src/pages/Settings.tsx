@@ -8,11 +8,13 @@ import { Switch } from "../components/ui/controls";
 import { Field, Input } from "../components/ui/field";
 import { ErrorNote, Loading, PageHeader, Panel } from "../ui";
 import { AiModels } from "./AiModels";
+import { BioSettings } from "./BioSettings";
 import { jobNames } from "./Jobs";
 
 const sections = [
   { id: "conexoes", label: "Conexões" },
   { id: "ia", label: "Modelos de IA" },
+  { id: "bio", label: "Página de links" },
   { id: "nichos", label: "Nichos" },
   { id: "horarios", label: "Horários de publicação" },
   { id: "agenda", label: "Agenda das rotinas" },
@@ -182,6 +184,9 @@ export default function Settings() {
           </Section>
           <Section id="ia" title="Modelos de IA" intro="Quem escreve os textos dos rascunhos.">
             <AiModels />
+          </Section>
+          <Section id="bio" title="Página de links" intro="A página pública do link na bio, com cada achado, seu número e seu link.">
+            <BioSettings />
           </Section>
           <Section id="nichos" title="Nichos" intro="A busca de ofertas usa as palavras-chave dos nichos ativos, separadas por vírgula.">
             <NichesEditor initial={data.niches} />

@@ -74,6 +74,7 @@ const emptyText: Record<DraftStatus, { title: string; body: string }> = {
 
 const poolNames = { free: "grátis", paid: "pago", template: "texto padrão" } as const;
 const LINK_PLACEHOLDER = "[cole o link]"; // compose.LINK_PLACEHOLDER on the server
+const NUMBER_PLACEHOLDER = "[nº]"; // the item's number on the link-in-bio page
 
 const required = (max: number) =>
   z.string().trim().min(1, "Não pode ficar vazio.").max(max, `No máximo ${max} caracteres.`);
@@ -205,16 +206,23 @@ function TagsField({ draft, section, initial, max }: { draft: Draft; section: st
   );
 }
 
-/** Copy that swaps "[cole o link]" for the real link: the draft's own, or this platform's tracked one. */
+/** Copy that swaps "[cole o link]" for the real link (the draft's own, or this platform's tracked one) and
+ * "[nº]" for the item's number on the link-in-bio page. */
 function useLinkedCopy(draft: Draft, channel?: LinkChannel) {
   const copyLink = useCopyLink();
   return (text: string) =>
-    channel && text.includes(LINK_PLACEHOLDER)
+    channel && (text.includes(LINK_PLACEHOLDER) || text.includes(NUMBER_PLACEHOLDER))
       ? async () => {
-          const { link, sub_id } = await copyLink.mutateAsync({ id: draft.id, channel });
+          const { link, sub_id, number } = await copyLink.mutateAsync({ id: draft.id, channel });
+          const onBio = text.includes(NUMBER_PLACEHOLDER);
           return {
-            text: text.replaceAll(LINK_PLACEHOLDER, link),
-            note: sub_id ? `Com o link rastreado ${sub_id}: as vendas dele aparecem em Resultados.` : "Com o seu link.",
+            text: text.replaceAll(LINK_PLACEHOLDER, link).replaceAll(NUMBER_PLACEHOLDER, String(number)),
+            note: [
+              sub_id ? `Link rastreado ${sub_id}: as vendas aparecem em Resultados.` : "Com o seu link.",
+              onBio && `Já está na página de links como achado nº ${number}.`,
+            ]
+              .filter(Boolean)
+              .join(" "),
           };
         }
       : undefined;
@@ -384,7 +392,7 @@ function CopyPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
         )}
         <PreviewHeading>Como fica</PreviewHeading>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Final draft={draft} name="Instagram" text={t.instagram} reminder={t.labels?.instagram} />
+          <Final draft={draft} channel="instagram" name="Instagram" text={t.instagram} reminder={t.labels?.instagram} />
           <Final draft={draft} channel="facebook" name="Facebook" text={t.facebook} reminder={t.labels?.facebook} />
           <Final draft={draft} channel="instagram" name="Link do Instagram (bio ou story)" text={t.link} />
         </div>
@@ -402,7 +410,7 @@ function CopyPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
         <PreviewHeading>Como fica</PreviewHeading>
         <div className="grid gap-4">
           <Final draft={draft} name="Texto na tela" text={t.video_hook} />
-          <Final draft={draft} name="Legenda (TikTok, Reels, Shorts, Kwai)" text={t.video_caption} reminder={t.labels?.video} />
+          <Final draft={draft} channel="video" name="Legenda (TikTok, Reels, Shorts, Kwai)" text={t.video_caption} reminder={t.labels?.video} />
           <Final draft={draft} name="Título do Shorts" text={t.shorts_title} />
           <Final draft={draft} channel="video" name="Link do vídeo (perfil ou comentário fixado)" text={t.link} />
         </div>

@@ -6,3 +6,6 @@ backend/data/
 frontend/node_modules/
 frontend/dist/
 .superpowers/
+
+# Public link-in-bio page written by the app (prod: /opt/apps/affiliate_hub/bio)
+bio/

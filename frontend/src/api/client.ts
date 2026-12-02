@@ -159,6 +159,7 @@ export interface DraftTexts {
   telegram_text: string;
   link: string;
   link_placeholder: string;
+  number_placeholder: string;
   whatsapp: string;
   pinterest_title: string;
   pinterest_description: string;
@@ -177,6 +178,16 @@ export interface LlmSettings {
   paid_enabled: boolean;
   paid_daily_cap: number;
   api_key?: "configured" | "missing";
+}
+
+export interface BioSettings {
+  title: string;
+  subtitle: string;
+  whatsapp_url: string;
+  telegram_url: string;
+  public_url: string;
+  enabled?: boolean;
+  published?: Record<string, number> | null;
 }
 
 export interface LlmCall {

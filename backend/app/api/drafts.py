@@ -16,7 +16,7 @@ from app.llm.brief import SECTION_SCHEMAS
 from app.llm.validate import normalize_hashtags
 from app.llm.openrouter import OpenRouterClient
 from app.models import Draft, Product
-from app.services import compose
+from app.services import bio, compose
 from app.services.copywriter import REGENERATE_DEADLINE, CopyUnavailable, write_copy
 from app.services.drafts import approve_draft
 from app.services.links import CHANNEL_CODES, LinkUnavailable, manual_link
@@ -121,6 +121,8 @@ def patch_draft(draft_id: int, body: DraftPatch, session: Session = Depends(get_
     if body.content:
         _edit_content(session, d, body.content)
     session.commit()
+    if sent & {"headline", "price_override", "link_override"}:
+        bio.refresh(session)  # name, price or link shown on the link-in-bio page
     return draft_dict(session, d)
 
 
@@ -205,12 +207,14 @@ def copy_link(draft_id: int, body: LinkRequest, session: Session = Depends(get_s
     if d.status in ("rejected", "expired"):
         raise HTTPException(409, f"draft is {d.status}")
     try:
-        link, sub_id = manual_link(session, d, body.channel, connector, now_utc())
+        post = manual_link(session, d, body.channel, connector, now_utc())
     except LinkUnavailable as exc:
         raise HTTPException(409, str(exc)) from exc
     except Exception as exc:  # the program's API failed: say so instead of a bare 500
         raise HTTPException(502, f"Não foi possível gerar o link: {exc}") from exc
-    return {"link": link, "sub_id": sub_id}
+    if body.channel in bio.BIO_CHANNELS:
+        bio.refresh(session)  # the item shows up on the link-in-bio page right away
+    return {"link": post.link, "sub_id": post.sub_id, "number": post.id}
 
 
 @router.get("/drafts/{draft_id}/preview")
@@ -231,6 +235,7 @@ def texts(draft_id: int, session: Session = Depends(get_session)):
         "telegram_text": compose.telegram_text(d, p, offer, d.link_override or compose.LINK_PLACEHOLDER),
         "link": d.link_override or compose.LINK_PLACEHOLDER,
         "link_placeholder": compose.LINK_PLACEHOLDER,
+        "number_placeholder": compose.NUMBER_PLACEHOLDER,
         **compose.platform_texts(d, p, offer),
         "labels": compose.PLATFORM_LABELS,
     }

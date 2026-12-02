@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     allow_fixture_publish: bool = False
     scheduler_enabled: bool = True
     static_dir: str = "../frontend/dist"
+    # Folder the public link-in-bio page is written to (served read-only by Caddy); empty turns it off.
+    bio_dir: str | None = None
 
 
 @lru_cache

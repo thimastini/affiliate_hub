@@ -3,6 +3,7 @@ import {
   api,
   type Draft,
   type DraftStatus,
+  type BioSettings,
   type DraftTexts,
   type LlmSettings,
   type LlmStatus,
@@ -101,12 +102,20 @@ export type LinkChannel = "telegram" | "whatsapp" | "pinterest" | "instagram" | 
 export const useCopyLink = () =>
   useInvalidating(
     (v: { id: number; channel: LinkChannel }) =>
-      api.post<{ link: string; sub_id: string | null }>(`/drafts/${v.id}/links`, { channel: v.channel }),
+      api.post<{ link: string; sub_id: string | null; number: number }>(`/drafts/${v.id}/links`, { channel: v.channel }),
     [["posts"]],
   );
 
 export const useDraftTexts = (id: number, enabled: boolean) =>
   useQuery({ queryKey: ["texts", id], queryFn: () => api.get<DraftTexts>(`/drafts/${id}/texts`), enabled });
+
+export const useBioSettings = () =>
+  useQuery({ queryKey: ["bioSettings"], queryFn: () => api.get<BioSettings>("/settings/bio") });
+
+export const useSaveBioSettings = () =>
+  useInvalidating((s: BioSettings) => api.put<BioSettings>("/settings/bio", s), [["bioSettings"]]);
+
+export const usePublishBio = () => useInvalidating(() => api.post<BioSettings>("/bio/publish"), [["bioSettings"]]);
 
 export const useLlmSettings = () =>
   useQuery({ queryKey: ["llmSettings"], queryFn: () => api.get<LlmSettings>("/settings/llm") });

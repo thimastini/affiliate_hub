@@ -1,0 +1,238 @@
+"""The public link-in-bio page, written as static files for Caddy to serve read-only.
+
+Security model (docs/10-bio-page-security.md): the page never talks to the hub. Every text and attribute
+is escaped here, links and images must be https, and the page has no inline script or style, so the
+strict CSP on the Caddy site holds. Only fixed file names are written, atomically.
+"""
+
+import logging
+import os
+import shutil
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from decimal import Decimal
+from html import escape
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.jobs.ingest import latest_offer
+from app.models import Draft, Niche, Post, Product, Setting
+from app.services import compose
+from app.services.copywriter import _short_name
+from app.services.drafts import format_brl
+from app.services.links import MANUAL
+from app.timeutil import now_utc, to_sp
+
+log = logging.getLogger(__name__)
+ASSETS = Path(__file__).with_name("bio_assets")
+# Each platform's own page, so each keeps its own tracked links: Instagram at "/", video apps at "/video/".
+PAGES = {"instagram": "index.html", "video": "video/index.html"}
+BIO_CHANNELS = tuple(PAGES)
+MAX_ITEMS = 300
+MAX_AGE = timedelta(days=90)
+NEW_FOR = timedelta(hours=48)
+DEFAULTS = {
+    "title": "Achadinhos",
+    "subtitle": "Os achados que eu separei, cada um com o seu link.",
+    "whatsapp_url": "",
+    "telegram_url": "",
+    "public_url": "https://achados.fiders.com.br",
+}
+FONTS = {"display.woff2": "bricolage-grotesque-latin-wght-normal-", "body.woff2": "figtree-latin-wght-normal-"}
+
+
+@dataclass(frozen=True)
+class Item:
+    number: int
+    name: str
+    price: Decimal
+    link: str
+    image: str | None
+    niche: str
+    added: datetime
+
+
+def config(session: Session) -> dict:
+    row = session.get(Setting, "bio")
+    return {**DEFAULTS, **(row.value if row else {})}
+
+
+def _https(url: str | None) -> str | None:
+    """Only plain https URLs reach the page: no javascript:, data: or quotes to break out of an attribute."""
+    if not url or not url.startswith("https://") or any(c in url for c in " \"'<>\\\n\r\t`"):
+        return None
+    return url
+
+
+def items(session: Session, channel: str, now: datetime) -> list[Item]:
+    rows = session.execute(
+        select(Post, Draft, Product)
+        .join(Draft, Draft.id == Post.draft_id)
+        .join(Product, Product.id == Draft.product_id)
+        .where(
+            Post.channel == channel,
+            Post.external_post_id == MANUAL,
+            Post.link.is_not(None),
+            Post.published_at >= now - MAX_AGE,
+            Product.excluded.is_(False),
+        )
+        .order_by(Post.id.desc())
+        .limit(MAX_ITEMS)
+    ).all()
+    niches = {n.id: n.name for n in session.scalars(select(Niche))}
+    out = []
+    for post, draft, product in rows:
+        link = _https(post.link)
+        if link is None:
+            continue
+        price = compose.price_and_date(draft, product, latest_offer(session, product.id))[0]
+        out.append(Item(
+            number=post.id,
+            name=(draft.headline or _short_name(product.title))[:90],
+            price=price,
+            link=link,
+            image=_https(draft.image_url or product.image_url),
+            niche=niches.get(product.niche_id, ""),
+            added=post.published_at,
+        ))
+    return out
+
+
+def _e(text: object) -> str:
+    return escape(str(text), quote=True)
+
+
+def _card(item: Item, now: datetime) -> str:
+    link, image_url = _https(item.link), _https(item.image)  # checked again here: render trusts nothing
+    if link is None:
+        return ""
+    whole, cents = format_brl(item.price).replace("R$ ", "").split(",")
+    is_new = now - item.added < NEW_FOR
+    image = (
+        f'<img src="{_e(image_url)}" alt="" loading="lazy" decoding="async" width="96" height="96">'
+        if image_url
+        else '<span class="noimg" aria-hidden="true"></span>'
+    )
+    return (
+        f'<li class="item" id="n{item.number}" data-n="{item.number}" data-q="{_e(item.name.lower())}" data-niche="{_e(item.niche)}">'
+        f'<a href="{_e(link)}" rel="sponsored noopener" target="_blank">'
+        f'<span class="pic">{image}</span>'
+        f'<span class="body">'
+        f'<span class="num"><span class="nlabel">nº</span>{item.number}{" <em>novo</em>" if is_new else ""}</span>'
+        f'<span class="name">{_e(item.name)}</span>'
+        f'<span class="tag" aria-label="R$ {_e(whole)},{_e(cents)}"><small>R$</small>{_e(whole)}<sup>,{_e(cents)}</sup></span>'
+        f"</span>"
+        f'<span class="go" aria-hidden="true">Ver</span>'
+        f"</a></li>"
+    )
+
+
+def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
+    title, subtitle = cfg["title"], cfg["subtitle"]
+    initial = (title.strip()[:1] or "A").upper()
+    groups = "".join(
+        f'<a class="group" href="{_e(url)}" rel="noopener" target="_blank">{label}</a>'
+        for label, url in (("Grupo no WhatsApp", _https(cfg["whatsapp_url"])), ("Canal no Telegram", _https(cfg["telegram_url"])))
+        if url
+    )
+    niches = sorted({i.niche for i in entries if i.niche})
+    chips = (
+        '<div class="chips" role="group" aria-label="Filtrar por tipo" hidden>'
+        '<button type="button" aria-pressed="true" data-niche="">Tudo</button>'
+        + "".join(f'<button type="button" aria-pressed="false" data-niche="{_e(n)}">{_e(n)}</button>' for n in niches)
+        + "</div>"
+        if len(niches) > 1
+        else ""
+    )
+    cards = "".join(_card(i, now) for i in entries)
+    empty_all = (
+        '<p class="empty">Os achados aparecem aqui assim que eu postar. Volte daqui a pouquinho!</p>' if not entries else ""
+    )
+    page_kind = "vídeos" if channel == "video" else "posts"
+    updated = to_sp(now).strftime("%d/%m às %H:%M")
+    base = "../" if "/" in PAGES[channel] else ""
+    return f"""<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{_e(title)}: achados com link</title>
+<meta name="description" content="{_e(subtitle)}">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0e1524" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme: light)">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta property="og:title" content="{_e(title)}">
+<meta property="og:description" content="{_e(subtitle)}">
+<link rel="icon" href="{base}assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="{base}assets/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{base}assets/bio.css">
+<script src="{base}assets/bio.js" defer></script>
+</head>
+<body>
+<main>
+<header class="top">
+<span class="mono" aria-hidden="true">{_e(initial)}</span>
+<h1>{_e(title)}</h1>
+<p class="sub">{_e(subtitle)}</p>
+<p class="disc">Contém links de afiliado #publi</p>
+{f'<nav class="groups" aria-label="Meus grupos">{groups}</nav>' if groups else ""}
+</header>
+<form class="find" role="search" action="#" autocomplete="off">
+<label for="q">Qual o número do achado?</label>
+<div class="field"><span aria-hidden="true">nº</span><input id="q" name="q" type="search" inputmode="search" placeholder="Número ou nome, ex.: 42 ou gaveta" enterkeyhint="search"></div>
+<p class="hint">O número está na legenda dos meus {page_kind}.</p>
+</form>
+{chips}
+<p class="none" hidden>Nenhum achado com essa busca. Os mais novos estão no topo.</p>
+{empty_all}
+<ol class="list">{cards}</ol>
+<footer>
+<p>Links de afiliado: posso ganhar uma comissão se você comprar, sem custo extra pra você. Preços podem mudar na loja.</p>
+<p>Atualizado em {_e(updated)}.</p>
+</footer>
+</main>
+</body>
+</html>
+"""
+
+
+def _write(path: Path, data: str | bytes) -> None:
+    """Atomic: the page is never half-written while Caddy serves it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_bytes(data.encode("utf-8") if isinstance(data, str) else data)
+    os.replace(tmp, path)
+
+
+def publish(session: Session, out_dir: Path, static_dir: Path | None = None, now: datetime | None = None) -> dict[str, int]:
+    now = now or now_utc()
+    cfg = config(session)
+    for name in ("bio.css", "bio.js", "icon.svg"):
+        _write(out_dir / "assets" / name, (ASSETS / name).read_bytes())
+    fonts = static_dir / "assets" if static_dir else None
+    for target, prefix in FONTS.items():
+        found = sorted(fonts.glob(f"{prefix}*.woff2")) if fonts and fonts.is_dir() else []
+        if found and not (out_dir / "assets" / target).exists():
+            shutil.copyfile(found[0], out_dir / "assets" / target)
+    counts = {}
+    for channel, page in PAGES.items():
+        entries = items(session, channel, now)
+        _write(out_dir / page, render(cfg, channel, entries, now))
+        counts[channel] = len(entries)
+    return counts
+
+
+def refresh(session: Session) -> dict[str, int] | None:
+    """Rewrite the page if BIO_DIR is set. Never raises: the page must not break drafts or jobs."""
+    settings = get_settings()
+    if not settings.bio_dir:
+        return None
+    try:
+        return publish(session, Path(settings.bio_dir), Path(settings.static_dir))
+    except Exception:
+        log.exception("could not write the link-in-bio page to %s", settings.bio_dir)
+        return None

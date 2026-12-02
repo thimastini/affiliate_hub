@@ -1,0 +1,347 @@
+/* Link-in-bio page. Same identity as the Affiliate Hub: night-market navy, coral actions, the yellow price tag. */
+@font-face {
+  font-family: "Display";
+  src: url("display.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Body";
+  src: url("body.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+:root {
+  --bg: #eef1f5;
+  --card: #ffffff;
+  --line: #d7dde6;
+  --text: #14213d;
+  --muted: #5b6478;
+  --coral: #d9480f;
+  --on-coral: #ffffff;
+  --coral-text: #c2410c;
+  --tag: #ffd23f;
+  --tag-ink: #14213d;
+  --new: #12805a;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1524;
+    --card: #151e31;
+    --line: #2a3753;
+    --text: #edf1f8;
+    --muted: #98a4bb;
+    --coral: #ff7849;
+    --on-coral: #1a0e08;
+    --coral-text: #ff9a73;
+    --new: #3fd49a;
+    color-scheme: dark;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 "Body", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: max(1.75rem, env(safe-area-inset-top)) 1rem max(2rem, env(safe-area-inset-bottom));
+}
+:focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+/* Header: the monogram is a little price tag, punched hole and all. */
+.top {
+  text-align: center;
+}
+.mono {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 4.25rem;
+  height: 3rem;
+  padding-left: 0.9rem;
+  background: var(--tag);
+  color: var(--tag-ink);
+  font: 800 1.7rem/1 "Display", ui-sans-serif, system-ui, sans-serif;
+  clip-path: polygon(0.9rem 0, 100% 0, 100% 100%, 0.9rem 100%, 0 50%);
+}
+.mono::before {
+  content: "";
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--bg);
+  transform: translateY(-50%);
+}
+h1 {
+  margin: 0.75rem 0 0.25rem;
+  font: 750 1.75rem/1.15 "Display", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+.sub {
+  margin: 0 auto;
+  max-width: 26rem;
+  color: var(--muted);
+}
+.disc {
+  display: inline-block;
+  margin: 0.6rem 0 0;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.group {
+  padding: 0.5rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  font-weight: 650;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.group:hover {
+  border-color: var(--coral);
+}
+
+/* Search: the reason most people land here is "achado nº 42" in a caption. */
+.find {
+  margin: 1.75rem 0 1rem;
+}
+.find label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font: 700 1.05rem/1.3 "Display", ui-sans-serif, system-ui, sans-serif;
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.95rem;
+  border-radius: 14px;
+  background: var(--card);
+  border: 2px solid var(--line);
+  transition: border-color 0.15s;
+}
+.field:focus-within {
+  border-color: var(--coral);
+}
+.field span {
+  font: 800 1.15rem/1 "Display", ui-sans-serif, system-ui, sans-serif;
+  color: var(--coral-text);
+}
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 3.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.1rem;
+  outline: none;
+}
+.field input::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+.hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.chips {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  margin: 0 -1rem 1rem;
+  padding: 0 1rem 0.25rem;
+  scrollbar-width: none;
+}
+.chips button {
+  flex: none;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font: 650 0.85rem/1.2 "Body", ui-sans-serif, system-ui, sans-serif;
+  cursor: pointer;
+}
+.chips button[aria-pressed="true"] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.item a {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr auto;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.item a:hover {
+  border-color: var(--coral);
+}
+.item a:active {
+  transform: scale(0.99);
+}
+.pic img,
+.noimg {
+  display: block;
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 11px;
+  object-fit: cover;
+  background: var(--line);
+}
+.body {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+/* The number is the loudest thing on a card: it's what people came looking for. */
+.num {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  font: 800 1.35rem/1 "Display", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.nlabel {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--coral-text);
+}
+.num em {
+  font: 700 0.7rem/1 "Body", ui-sans-serif, system-ui, sans-serif;
+  font-style: normal;
+  padding: 0.2rem 0.45rem;
+  border-radius: 999px;
+  color: var(--new);
+  border: 1px solid currentColor;
+}
+.name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+.tag {
+  justify-self: start;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.1rem;
+  margin-top: 0.15rem;
+  padding: 0.15rem 0.45rem 0.15rem 0.75rem;
+  background: var(--tag);
+  color: var(--tag-ink);
+  font: 800 1rem/1 "Display", ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  clip-path: polygon(0.4rem 0, 100% 0, 100% 100%, 0.4rem 100%, 0 50%);
+}
+.tag small {
+  font-size: 0.55rem;
+  margin-top: 0.15rem;
+}
+.tag sup {
+  font-size: 0.6rem;
+  vertical-align: 0;
+  margin-top: 0.05rem;
+}
+.go {
+  align-self: center;
+  padding: 0.55rem 0.85rem;
+  border-radius: 10px;
+  background: var(--coral);
+  color: var(--on-coral);
+  font-weight: 750;
+  font-size: 0.9rem;
+}
+
+/* The item someone came for (#n42, or an exact number search) stands out. */
+.item:target a,
+.item.hit a {
+  border-color: var(--coral);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--coral) 30%, transparent);
+  background: color-mix(in oklab, var(--coral) 9%, var(--card));
+}
+
+.none,
+.empty {
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  border-radius: 14px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+footer {
+  margin-top: 2rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-align: center;
+}
+footer p {
+  margin: 0.35rem 0;
+}
+
+@media (min-width: 40rem) {
+  main {
+    padding-top: 3rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

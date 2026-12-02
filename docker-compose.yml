@@ -13,8 +13,13 @@ services:
     environment:
       # Always the persistent volume, whatever .env says.
       DATABASE_URL: sqlite:////data/hub.db
+      # Public link-in-bio page: static files Caddy serves read-only (docs/10-bio-page-security.md).
+      BIO_DIR: /bio
     volumes:
       - affiliate_hub_data:/data
+      # Outside the per-commit release folder, so it survives deploys. The updater sets APP_DATA_DIR to
+      # /opt/apps/affiliate_hub. Create it first: install -d -o 10001 -g 10001 -m 0755 /opt/apps/affiliate_hub/bio
+      - ${APP_DATA_DIR:-.}/bio:/bio
     networks:
       - affiliate_hub
     restart: unless-stopped

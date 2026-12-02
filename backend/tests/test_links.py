@@ -26,12 +26,14 @@ def test_copy_makes_a_tracked_link_per_platform_and_reuses_it(client, session, d
 
 def test_own_link_is_used_everywhere_and_not_tracked(client, session, did):  # noqa: F811
     client.patch(f"/api/drafts/{did}", json={"link_override": "https://meu.link/x", "price_override": 9.9})
-    assert client.post(f"/api/drafts/{did}/links", json={"channel": "facebook"}).json() == {"link": "https://meu.link/x", "sub_id": None}
+    copied = client.post(f"/api/drafts/{did}/links", json={"channel": "facebook"}).json()
+    assert copied["link"] == "https://meu.link/x" and copied["sub_id"] is None and copied["number"]
     texts = client.get(f"/api/drafts/{did}/texts").json()
     for key in ("whatsapp", "facebook", "telegram_text"):
         assert "https://meu.link/x" in texts[key] and "[cole o link]" not in texts[key], key
     assert "R$ 9,90" in texts["whatsapp"] and "R$ 9,90" in texts["telegram_text"]
-    assert session.scalar(select(Post).where(Post.draft_id == did)) is None
+    post = session.scalar(select(Post).where(Post.draft_id == did))
+    assert post.sub_id is None and post.link == "https://meu.link/x"  # recorded, but not tracked
 
 
 def test_texts_show_the_placeholder_until_copied(client, did):  # noqa: F811

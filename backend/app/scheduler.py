@@ -15,6 +15,7 @@ from app.connectors.registry import get_connector
 from app.jobs.conversions import import_conversions
 from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers, score_products
+from app.services import bio
 from app.jobs.publishing import publish_due
 from app.llm.openrouter import OpenRouterClient
 from app.models import JobRun, Setting
@@ -48,6 +49,7 @@ def _ingest(session: Session, ctx: JobContext):
         score_products(session)  # rows stored before the failure still get scored
         raise
     score_products(session)
+    bio.refresh(session)  # fresh prices on the link-in-bio page
     return f"{count} offers ingested"
 
 
