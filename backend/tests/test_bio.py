@@ -79,3 +79,21 @@ def test_captions_just_point_to_the_bio(client, did):  # noqa: F811
     texts = client.get(f"/api/drafts/{did}/texts").json()
     assert texts["instagram"].count("🛍️ Link na bio") == 1 and "nº" not in texts["instagram"]
     assert "🛍️ Link no perfil" in texts["video_caption"]
+
+
+def test_privacy_page_is_written_and_contact_is_optional(session, tmp_path):
+    from datetime import UTC, datetime
+
+    bio.publish(session, tmp_path, now=datetime(2026, 12, 2, 15, tzinfo=UTC))
+    page = (tmp_path / "privacidade" / "index.html").read_text(encoding="utf-8")
+    assert "Política de privacidade" in page and "Pinterest" in page and "mailto:" not in page
+    html = bio.render_privacy(bio.DEFAULTS | {"contact_email": 'x@y.com"><script>'}, datetime(2026, 12, 2, tzinfo=UTC))
+    assert "<script>" not in html and "mailto:" not in html  # an unsafe address isn't linked
+    assert 'mailto:ana@exemplo.com' in bio.render_privacy(bio.DEFAULTS | {"contact_email": "ana@exemplo.com"}, datetime(2026, 12, 2, tzinfo=UTC))
+
+
+def test_contact_email_is_validated(client):
+    body = {"title": "A", "subtitle": "", "whatsapp_url": "", "telegram_url": "", "public_url": "https://a.b", "contact_email": "nope"}
+    assert client.put("/api/settings/bio", json=body).status_code == 422
+    body["contact_email"] = "ana@exemplo.com"
+    assert client.put("/api/settings/bio", json=body).status_code == 200

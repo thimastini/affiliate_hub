@@ -25,6 +25,7 @@ class BioSettings(BaseModel):
     whatsapp_url: str = Field(default="", max_length=300)
     telegram_url: str = Field(default="", max_length=300)
     public_url: str = Field(max_length=200)
+    contact_email: str = Field(default="", max_length=120, pattern=r"^$|^[^@\s<>\"']+@[^@\s<>\"']+\.[^@\s<>\"']+$")
 
     @field_validator("whatsapp_url", "telegram_url", "public_url")
     @classmethod

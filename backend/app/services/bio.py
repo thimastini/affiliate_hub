@@ -40,6 +40,7 @@ DEFAULTS = {
     "whatsapp_url": "",
     "telegram_url": "",
     "public_url": "https://achados.fiders.com.br",
+    "contact_email": "",
 }
 FONTS = {"display.woff2": "bricolage-grotesque-latin-wght-normal-", "body.woff2": "figtree-latin-wght-normal-"}
 
@@ -192,8 +193,50 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 <ol class="list">{cards}</ol>
 <footer>
 <p>Links de afiliado: posso ganhar uma comissão se você comprar, sem custo extra pra você. Preços podem mudar na loja.</p>
-<p>Atualizado em {_e(updated)}.</p>
+<p>Atualizado em {_e(updated)}. <a href="{base}privacidade/">Privacidade</a></p>
 </footer>
+</main>
+</body>
+</html>
+"""
+
+
+def render_privacy(cfg: dict, now: datetime) -> str:
+    """Privacy policy for the page and for the Pinterest app (Pinterest requires a public link)."""
+    title = _e(cfg["title"])
+    email = (cfg.get("contact_email") or "").strip()
+    contact = (
+        f'pelo e-mail <a href="mailto:{_e(email)}">{_e(email)}</a>'
+        if email and "@" in email and all(c not in email for c in " <>\"'")
+        else "pelas redes sociais onde você encontrou este link"
+    )
+    updated = to_sp(now).strftime("%d/%m/%Y")
+    return f"""<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Política de privacidade: {title}</title>
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/bio.css">
+</head>
+<body>
+<main class="legal">
+<p><a href="../">← Voltar aos achados</a></p>
+<h1>Política de privacidade</h1>
+<p class="sub">{title}. Atualizada em {updated}.</p>
+<h2>O que é esta página</h2>
+<p>Uma página de achadinhos com links de afiliado. Quando você compra pelo link, a loja pode me pagar uma comissão, sem custo extra para você.</p>
+<h2>O que coletamos</h2>
+<p>Nada sobre você. A página não tem cookies, formulários, cadastro nem ferramentas de análise ou rastreamento.</p>
+<p>Como em qualquer site, o servidor e a rede de proteção que ele usa (Cloudflare) registram dados técnicos das visitas, como endereço IP e navegador, só para segurança e por tempo limitado. Esses registros não são vendidos nem usados para anúncios.</p>
+<h2>Links e imagens das lojas</h2>
+<p>As fotos dos produtos são carregadas do servidor da loja (Shopee). Ao clicar em um achado, você vai para o site ou app da loja, que usa cookies próprios para identificar a compra feita pelo link de afiliado. Lá vale a política de privacidade da loja.</p>
+<h2>Integração com o Pinterest</h2>
+<p>O aplicativo que publica estes achados usa a API do Pinterest apenas para criar pins e ler as pastas (boards) da conta do próprio dono da página. Ele não acessa dados de outros usuários do Pinterest. A chave de acesso fica guardada no servidor e nunca é compartilhada.</p>
+<h2>Seus direitos</h2>
+<p>Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir informações sobre seus dados ou a exclusão deles. Fale comigo {contact}.</p>
 </main>
 </body>
 </html>
@@ -218,6 +261,7 @@ def publish(session: Session, out_dir: Path, static_dir: Path | None = None, now
         found = sorted(fonts.glob(f"{prefix}*.woff2")) if fonts and fonts.is_dir() else []
         if found and not (out_dir / "assets" / target).exists():
             shutil.copyfile(found[0], out_dir / "assets" / target)
+    _write(out_dir / "privacidade" / "index.html", render_privacy(cfg, now))
     counts = {}
     for channel, page in PAGES.items():
         entries = items(session, channel, now)
