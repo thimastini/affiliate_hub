@@ -6,8 +6,9 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 
+from app.store.users import get_secret, get_setting, put_secret, put_setting
+
 from app.config import Settings
-from app.models import Setting
 from app.publishers.base import SkipChannel
 from app.publishers.instagram import InstagramPublisher
 from app.scheduler import make_context
@@ -17,14 +18,13 @@ SETTINGS = Settings(instagram_app_id="app", instagram_app_secret="sec", instagra
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 50
 
 
-def _connect(session, expires_at=None):
-    session.add(Setting(key="instagram_tokens", value={"access_token": "lt", "expires_at": expires_at,
-                                                       "user_id": "17841", "username": "achados"}))
-    session.commit()
+def _connect(db, expires_at=None):
+    put_secret(db, "instagram_tokens", {"access_token": "lt", "expires_at": expires_at,
+                                                       "user_id": "17841", "username": "achados"})
 
 
-def test_login_uses_the_config_and_keeps_the_shared_account(session):
-    url = instagram.start_login(session, SETTINGS)
+def test_login_uses_the_config_and_keeps_the_shared_account(db):
+    url = instagram.start_login(db, SETTINGS)
     q = parse_qs(urlparse(url).query)
     assert url.startswith("https://www.facebook.com/dialog/oauth?") and q["prompt"] == ["login"]
     assert q["client_id"] == ["app"] and q["config_id"] == ["cfg"] and q["response_type"] == ["code"]
@@ -39,33 +39,33 @@ def test_login_uses_the_config_and_keeps_the_shared_account(session):
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     with pytest.raises(instagram.InstagramError, match="doesn't match"):
-        instagram.finish_login(session, SETTINGS, "c", "forged", client)
-    state = parse_qs(urlparse(instagram.start_login(session, SETTINGS)).query)["state"][0]
-    instagram.finish_login(session, SETTINGS, "code123", state, client)
+        instagram.finish_login(db, SETTINGS, "c", "forged", client)
+    state = parse_qs(urlparse(instagram.start_login(db, SETTINGS)).query)["state"][0]
+    instagram.finish_login(db, SETTINGS, "code123", state, client)
     assert seen[0][1] | {} == {"client_id": "app", "client_secret": "sec", "code": "code123",
                                "redirect_uri": "https://hub.example/api/instagram/callback"}
     assert seen[1][0] == "/v27.0/me/assigned_instagram_accounts"
-    assert instagram.connection(session) == {"connected": True, "username": "achados", "expires_at": None}
-    assert instagram.user_id(session) == "17841" and instagram.access_token(session) == "suat"
+    assert instagram.connection(db) == {"connected": True, "username": "achados", "expires_at": None}
+    assert instagram.user_id(db) == "17841" and instagram.access_token(db) == "suat"
 
 
-def test_login_without_a_shared_account_fails_clearly(session):
+def test_login_without_a_shared_account_fails_clearly(db):
     def handler(req):
         if req.url.path.endswith("/oauth/access_token"):
             return httpx.Response(200, json={"access_token": "suat"})
         return httpx.Response(200, json={"data": []})
 
-    state = parse_qs(urlparse(instagram.start_login(session, SETTINGS)).query)["state"][0]
+    state = parse_qs(urlparse(instagram.start_login(db, SETTINGS)).query)["state"][0]
     with pytest.raises(instagram.InstagramError, match="no Instagram account"):
-        instagram.finish_login(session, SETTINGS, "c", state, httpx.Client(transport=httpx.MockTransport(handler)))
-    assert not instagram.connection(session)["connected"]
+        instagram.finish_login(db, SETTINGS, "c", state, httpx.Client(transport=httpx.MockTransport(handler)))
+    assert not instagram.connection(db)["connected"]
 
 
-def test_an_expiring_token_reads_as_disconnected_once_expired(session):
-    _connect(session, expires_at=time.time() - 1)
-    assert not instagram.connection(session)["connected"]
+def test_an_expiring_token_reads_as_disconnected_once_expired(db):
+    _connect(db, expires_at=time.time() - 1)
+    assert not instagram.connection(db)["connected"]
     with pytest.raises(instagram.InstagramError, match="expired"):
-        instagram.access_token(session)
+        instagram.access_token(db)
 
 
 def _publisher(handler, enabled=True):
@@ -138,18 +138,18 @@ def test_processing_errors_and_graph_errors_surface(tmp_path):
         _publisher(bad).publish("x", "https://img")
 
 
-def test_context_adds_instagram_only_when_connected_and_switched_on(session):
+def test_context_adds_instagram_only_when_connected_and_switched_on(db):
     s = Settings(instagram_app_id="app", instagram_app_secret="sec", instagram_config_id="cfg", publish_enabled=True)
-    assert "instagram" not in make_context(s, session).publishers
-    _connect(session)
-    pub = make_context(s, session).publishers["instagram"]
+    assert "instagram" not in make_context(s, db).publishers
+    _connect(db)
+    pub = make_context(s, db).publishers["instagram"]
     assert pub.user_id == "17841" and pub.enabled is False  # sample data never goes public
-    integrations.set_enabled(session, "instagram", False)
-    assert "instagram" not in make_context(s, session).publishers
+    integrations.set_enabled(db, "instagram", False)
+    assert "instagram" not in make_context(s, db).publishers
 
 
-def test_status_lists_instagram_without_secrets(client, session):
-    _connect(session)
+def test_status_lists_instagram_without_secrets(client, db):
+    _connect(db)
     body = client.get("/api/integrations").json()["instagram"]
     assert body["connected"] and body["username"] == "achados" and "lt" not in str(body.values())
     assert client.get("/api/instagram/callback?code=x&state=forged", follow_redirects=False).headers["location"].endswith("instagram=failed#instagram")

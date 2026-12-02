@@ -14,17 +14,16 @@ import time
 from urllib.parse import urlencode
 
 import httpx
-from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.models import Setting
+from app.store import Db
+from app.store.users import get_secret, get_setting, put_oauth_state, put_secret, put_setting, take_oauth_state
 
 AUTH_URL = "https://www.tiktok.com/v2/auth/authorize/"
 TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/"
 SCOPES = "user.info.basic,video.upload,video.publish"  # video.publish: direct (private) posts
 MODES = ("off", "direct", "inbox")  # "off" is the switch turned off; the rest are modes
 APP_MODES = ("direct", "inbox")
-STATE_TTL = 15 * 60  # seconds a login attempt stays valid
 REFRESH_MARGIN = 10 * 60  # renew the access token this long before it expires
 
 
@@ -32,69 +31,52 @@ class TikTokError(Exception):
     pass
 
 
-def _get(session: Session, key: str) -> dict:
-    row = session.get(Setting, key)
-    return dict(row.value) if row else {}
-
-
-def _put(session: Session, key: str, value: dict | None) -> None:
-    row = session.get(Setting, key)
-    if value is None:
-        if row:
-            session.delete(row)
-    elif row:
-        row.value = value
-    else:
-        session.add(Setting(key=key, value=value))
-    session.commit()
-
-
-def settings(session: Session) -> dict:
+def settings(db: Db) -> dict:
     """{"enabled": bool, "mode": "direct" | "inbox"}; older saves used mode "off" for disabled."""
-    saved = _get(session, "tiktok")
+    saved = get_setting(db, "tiktok")
     stored = saved.get("mode", "off")
     chosen = stored if stored in APP_MODES else "direct"
     return {"enabled": bool(saved.get("enabled", stored in APP_MODES)), "mode": chosen}
 
 
-def mode(session: Session) -> str:
+def mode(db: Db) -> str:
     """The mode in effect: "off" while the switch is off."""
-    s = settings(session)
+    s = settings(db)
     return s["mode"] if s["enabled"] else "off"
 
 
-def set_mode(session: Session, value: str) -> None:
+def set_mode(db: Db, value: str) -> None:
     if value not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
     if value == "off":
-        set_enabled(session, False)
+        set_enabled(db, False)
         return
-    _put(session, "tiktok", {**_get(session, "tiktok"), "mode": value, "enabled": True})
+    put_setting(db, "tiktok", {**get_setting(db, "tiktok"), "mode": value, "enabled": True})
 
 
-def set_enabled(session: Session, value: bool) -> None:
-    current = settings(session)
-    _put(session, "tiktok", {**_get(session, "tiktok"), "mode": current["mode"], "enabled": value})
+def set_enabled(db: Db, value: bool) -> None:
+    current = settings(db)
+    put_setting(db, "tiktok", {**get_setting(db, "tiktok"), "mode": current["mode"], "enabled": value})
 
 
 def redirect_uri(settings: Settings) -> str:
     return f"{settings.hub_url.rstrip('/')}/api/tiktok/callback"
 
 
-def start_login(session: Session, settings: Settings) -> str:
-    """The TikTok login URL; the state value guards the callback against forged requests."""
+def start_login(db: Db, settings: Settings) -> str:
+    """The TikTok login URL; the state value ties the callback to this person and guards it against forgery."""
     if not settings.tiktok_client_key:
         raise TikTokError("TIKTOK_CLIENT_KEY is not set")
     state = secrets.token_urlsafe(24)
-    _put(session, "tiktok_oauth", {"state": state, "at": time.time()})
+    put_oauth_state(db.client, state, db.uid, "tiktok")
     query = {"client_key": settings.tiktok_client_key, "scope": SCOPES, "response_type": "code",
              "redirect_uri": redirect_uri(settings), "state": state}
     return f"{AUTH_URL}?{urlencode(query)}"
 
 
-def _save_tokens(session: Session, data: dict) -> None:
+def _save_tokens(db: Db, data: dict) -> None:
     now = time.time()
-    _put(session, "tiktok_tokens", {
+    put_secret(db, "tiktok_tokens", {
         "access_token": data["access_token"],
         "refresh_token": data["refresh_token"],
         "expires_at": now + int(data.get("expires_in", 0)),
@@ -113,21 +95,17 @@ def _token_request(settings: Settings, client: httpx.Client, form: dict) -> dict
     return data
 
 
-def finish_login(session: Session, settings: Settings, code: str, state: str, client: httpx.Client) -> None:
-    saved = _get(session, "tiktok_oauth")
-    _put(session, "tiktok_oauth", None)  # one use only
-    if not saved or not secrets.compare_digest(saved.get("state", ""), state or ""):
+def finish_login(db: Db, settings: Settings, code: str, state: str, client: httpx.Client) -> None:
+    if take_oauth_state(db.client, state, "tiktok") != db.uid:  # one use only, 15 minutes, same person
         raise TikTokError("login state doesn't match; start the connection again from Ajustes")
-    if time.time() - saved.get("at", 0) > STATE_TTL:
-        raise TikTokError("login took too long; start the connection again from Ajustes")
     data = _token_request(settings, client, {"code": code, "grant_type": "authorization_code",
                                              "redirect_uri": redirect_uri(settings)})
-    _save_tokens(session, data)
+    _save_tokens(db, data)
 
 
-def access_token(session: Session, settings: Settings, client: httpx.Client | None = None) -> str:
+def access_token(db: Db, settings: Settings, client: httpx.Client | None = None) -> str:
     """A valid access token, renewed first when it's about to expire."""
-    tokens = _get(session, "tiktok_tokens")
+    tokens = get_secret(db, "tiktok_tokens")
     if not tokens:
         raise TikTokError("TikTok isn't connected; connect it in Ajustes")
     if time.time() < tokens["expires_at"] - REFRESH_MARGIN:
@@ -136,17 +114,17 @@ def access_token(session: Session, settings: Settings, client: httpx.Client | No
         raise TikTokError("the TikTok connection expired; connect it again in Ajustes")
     with (client or httpx.Client(timeout=30)) as c:
         data = _token_request(settings, c, {"grant_type": "refresh_token", "refresh_token": tokens["refresh_token"]})
-    _save_tokens(session, data)  # TikTok returns a new refresh token every time
+    _save_tokens(db, data)  # TikTok returns a new refresh token every time
     return data["access_token"]
 
 
-def connection(session: Session) -> dict:
-    tokens = _get(session, "tiktok_tokens")
+def connection(db: Db) -> dict:
+    tokens = get_secret(db, "tiktok_tokens")
     if not tokens:
         return {"connected": False, "expires_at": None}
     return {"connected": time.time() < tokens.get("refresh_expires_at", 0),
             "expires_at": tokens.get("refresh_expires_at")}
 
 
-def disconnect(session: Session) -> None:
-    _put(session, "tiktok_tokens", None)
+def disconnect(db: Db) -> None:
+    put_secret(db, "tiktok_tokens", None)

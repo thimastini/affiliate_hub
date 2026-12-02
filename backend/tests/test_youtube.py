@@ -7,8 +7,9 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 
+from app.store.users import get_secret, get_setting, put_secret, put_setting
+
 from app.config import Settings
-from app.models import Setting
 from app.publishers.base import SkipChannel
 from app.publishers.youtube import YouTubePublisher
 from app.scheduler import make_context
@@ -17,15 +18,14 @@ from app.services import integrations, youtube
 SETTINGS = Settings(youtube_client_id="cid", youtube_client_secret="csec", hub_url="https://hub.example")
 
 
-def _connect(session, expires_at=None, refresh="secret-rt"):
-    session.add(Setting(key="youtube_tokens", value={
+def _connect(db, expires_at=None, refresh="secret-rt"):
+    put_secret(db, "youtube_tokens", {
         "access_token": "at", "refresh_token": refresh, "expires_at": expires_at or time.time() + 3600,
-        "channel_id": "UC1", "channel_title": "Achados"}))
-    session.commit()
+        "channel_id": "UC1", "channel_title": "Achados"})
 
 
-def test_login_asks_for_offline_access_and_keeps_the_channel(session):
-    url = youtube.start_login(session, SETTINGS)
+def test_login_asks_for_offline_access_and_keeps_the_channel(db):
+    url = youtube.start_login(db, SETTINGS)
     q = parse_qs(urlparse(url).query)
     assert url.startswith("https://accounts.google.com/o/oauth2/v2/auth?")
     assert q["access_type"] == ["offline"] and q["prompt"] == ["consent"] and q["client_id"] == ["cid"]
@@ -40,47 +40,47 @@ def test_login_asks_for_offline_access_and_keeps_the_channel(session):
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     with pytest.raises(youtube.YouTubeError, match="doesn't match"):
-        youtube.finish_login(session, SETTINGS, "c", "forged", client)
-    state = parse_qs(urlparse(youtube.start_login(session, SETTINGS)).query)["state"][0]
-    youtube.finish_login(session, SETTINGS, "code1", state, client)
+        youtube.finish_login(db, SETTINGS, "c", "forged", client)
+    state = parse_qs(urlparse(youtube.start_login(db, SETTINGS)).query)["state"][0]
+    youtube.finish_login(db, SETTINGS, "code1", state, client)
     form = parse_qs(seen[0].content.decode())
     assert form["code"] == ["code1"] and form["grant_type"] == ["authorization_code"] and form["client_secret"] == ["csec"]
     assert seen[1].headers["authorization"] == "Bearer at1"
-    assert youtube.connection(session) == {"connected": True, "channel": "Achados"}
-    assert youtube.access_token(session, SETTINGS) == "at1"
+    assert youtube.connection(db) == {"connected": True, "channel": "Achados"}
+    assert youtube.access_token(db, SETTINGS) == "at1"
 
 
-def test_an_account_without_a_channel_fails_clearly(session):
+def test_an_account_without_a_channel_fails_clearly(db):
     def handler(req):
         if req.url.host == "oauth2.googleapis.com":
             return httpx.Response(200, json={"access_token": "a", "refresh_token": "r", "expires_in": 3599})
         return httpx.Response(200, json={"items": []})
 
-    state = parse_qs(urlparse(youtube.start_login(session, SETTINGS)).query)["state"][0]
+    state = parse_qs(urlparse(youtube.start_login(db, SETTINGS)).query)["state"][0]
     with pytest.raises(youtube.YouTubeError, match="no YouTube channel"):
-        youtube.finish_login(session, SETTINGS, "c", state, httpx.Client(transport=httpx.MockTransport(handler)))
-    assert not youtube.connection(session)["connected"]
+        youtube.finish_login(db, SETTINGS, "c", state, httpx.Client(transport=httpx.MockTransport(handler)))
+    assert not youtube.connection(db)["connected"]
 
 
-def test_renewal_keeps_the_refresh_token_google_leaves_out(session):
-    _connect(session, expires_at=time.time() - 1)
+def test_renewal_keeps_the_refresh_token_google_leaves_out(db):
+    _connect(db, expires_at=time.time() - 1)
     client = httpx.Client(transport=httpx.MockTransport(
         lambda r: httpx.Response(200, json={"access_token": "new", "expires_in": 3599})))
-    assert youtube.access_token(session, SETTINGS, client) == "new"
-    assert session.get(Setting, "youtube_tokens").value["refresh_token"] == "secret-rt"
+    assert youtube.access_token(db, SETTINGS, client) == "new"
+    assert get_secret(db, "youtube_tokens")["refresh_token"] == "secret-rt"
 
 
-def test_a_revoked_or_expired_login_disconnects(session):
-    _connect(session, expires_at=time.time() - 1)
+def test_a_revoked_or_expired_login_disconnects(db):
+    _connect(db, expires_at=time.time() - 1)
     client = httpx.Client(transport=httpx.MockTransport(
         lambda r: httpx.Response(400, json={"error": "invalid_grant", "error_description": "Token has been expired or revoked."})))
     with pytest.raises(youtube.YouTubeError, match="connect it again"):
-        youtube.access_token(session, SETTINGS, client)
-    assert not youtube.connection(session)["connected"]
+        youtube.access_token(db, SETTINGS, client)
+    assert not youtube.connection(db)["connected"]
 
 
 class Upload:
-    """A fake YouTube upload endpoint: the init call returns a session URL, the PUT stores the video."""
+    """A fake YouTube upload endpoint: the init call returns a db URL, the PUT stores the video."""
 
     def __init__(self, init_status=200, init_body=None):
         self.calls, self.init_status, self.init_body = [], init_status, init_body
@@ -144,17 +144,17 @@ def test_quota_errors_read_plainly(tmp_path):
         _publisher(up).publish("x", None, files=[("video", v, "video/mp4")])
 
 
-def test_context_adds_youtube_only_when_connected_and_switched_on(session):
+def test_context_adds_youtube_only_when_connected_and_switched_on(db):
     s = Settings(youtube_client_id="cid", youtube_client_secret="csec", publish_enabled=True)
-    assert "youtube" not in make_context(s, session).publishers
-    _connect(session)
-    assert make_context(s, session).publishers["youtube"].enabled is False  # sample data never goes public
-    integrations.set_enabled(session, "youtube", False)
-    assert "youtube" not in make_context(s, session).publishers
+    assert "youtube" not in make_context(s, db).publishers
+    _connect(db)
+    assert make_context(s, db).publishers["youtube"].enabled is False  # sample data never goes public
+    integrations.set_enabled(db, "youtube", False)
+    assert "youtube" not in make_context(s, db).publishers
 
 
-def test_status_lists_youtube_without_secrets(client, session):
-    _connect(session)
+def test_status_lists_youtube_without_secrets(client, db):
+    _connect(db)
     body = client.get("/api/integrations").json()["youtube"]
     assert body["connected"] and body["channel"] == "Achados" and "secret-rt" not in str(body.values())
     assert client.get("/api/youtube/callback?code=x&state=forged", follow_redirects=False).headers["location"].endswith("youtube=failed#youtube")

@@ -5,34 +5,25 @@
 - tiktok: its switch lives with its mode in services/tiktok.py.
 """
 
-from sqlalchemy.orm import Session
-
-from app.models import Setting
 from app.services import tiktok
+from app.store import Db
+from app.store.users import get_setting, put_setting
 
 NAMES = ("shopee", "telegram", "pinterest", "instagram", "tiktok", "youtube")
 
 
-def enabled(session: Session | None, name: str) -> bool:
-    if session is None:
+def enabled(db: Db | None, name: str) -> bool:
+    if db is None:
         return True
     if name == "tiktok":
-        return tiktok.settings(session)["enabled"]
-    row = session.get(Setting, "integrations")
-    return bool((row.value if row else {}).get(name, True))
+        return tiktok.settings(db)["enabled"]
+    return bool(get_setting(db, "integrations").get(name, True))
 
 
-def set_enabled(session: Session, name: str, value: bool) -> None:
+def set_enabled(db: Db, name: str, value: bool) -> None:
     if name not in NAMES:
         raise ValueError(f"unknown integration {name!r}")
     if name == "tiktok":
-        tiktok.set_enabled(session, value)
+        tiktok.set_enabled(db, value)
         return
-    row = session.get(Setting, "integrations")
-    current = dict(row.value) if row else {}
-    current[name] = value
-    if row:
-        row.value = current
-    else:
-        session.add(Setting(key="integrations", value=current))
-    session.commit()
+    put_setting(db, "integrations", {**get_setting(db, "integrations"), name: value})

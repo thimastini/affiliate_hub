@@ -13,36 +13,18 @@ import time
 from urllib.parse import urlencode
 
 import httpx
-from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.models import Setting
+from app.store import Db
+from app.store.users import get_secret, put_oauth_state, put_secret, take_oauth_state
 
 VERSION = "v27.0"
 GRAPH = f"https://graph.facebook.com/{VERSION}"
 DIALOG_URL = "https://www.facebook.com/dialog/oauth"  # as in the Login URL the App Dashboard generates
-STATE_TTL = 15 * 60
 
 
 class InstagramError(Exception):
     pass
-
-
-def _get(session: Session, key: str) -> dict:
-    row = session.get(Setting, key)
-    return dict(row.value) if row else {}
-
-
-def _put(session: Session, key: str, value: dict | None) -> None:
-    row = session.get(Setting, key)
-    if value is None:
-        if row:
-            session.delete(row)
-    elif row:
-        row.value = value
-    else:
-        session.add(Setting(key=key, value=value))
-    session.commit()
 
 
 def configured(settings: Settings) -> bool:
@@ -53,11 +35,11 @@ def redirect_uri(settings: Settings) -> str:
     return f"{settings.hub_url.rstrip('/')}/api/instagram/callback"
 
 
-def start_login(session: Session, settings: Settings) -> str:
+def start_login(db: Db, settings: Settings) -> str:
     if not configured(settings):
         raise InstagramError("INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET or INSTAGRAM_CONFIG_ID is not set")
     state = secrets.token_urlsafe(24)
-    _put(session, "instagram_oauth", {"state": state, "at": time.time()})
+    put_oauth_state(db.client, state, db.uid, "instagram")
     query = {"client_id": settings.instagram_app_id, "config_id": settings.instagram_config_id,
              "redirect_uri": redirect_uri(settings), "response_type": "code",
              "override_default_response_type": "true", "prompt": "login", "state": state}  # login: offers Instagram
@@ -72,13 +54,9 @@ def _json(resp: httpx.Response) -> dict:
     return data
 
 
-def finish_login(session: Session, settings: Settings, code: str, state: str, client: httpx.Client) -> None:
-    saved = _get(session, "instagram_oauth")
-    _put(session, "instagram_oauth", None)  # one use only
-    if not saved or not secrets.compare_digest(saved.get("state", ""), state or ""):
+def finish_login(db: Db, settings: Settings, code: str, state: str, client: httpx.Client) -> None:
+    if take_oauth_state(db.client, state, "instagram") != db.uid:  # one use only, 15 minutes, same person
         raise InstagramError("login state doesn't match; start the connection again from Ajustes")
-    if time.time() - saved.get("at", 0) > STATE_TTL:
-        raise InstagramError("login took too long; start the connection again from Ajustes")
     token = _json(client.get(f"{GRAPH}/oauth/access_token", params={
         "client_id": settings.instagram_app_id, "client_secret": settings.instagram_app_secret,
         "redirect_uri": redirect_uri(settings), "code": code,
@@ -88,14 +66,14 @@ def finish_login(session: Session, settings: Settings, code: str, state: str, cl
     if not accounts:
         raise InstagramError("no Instagram account was shared in the login; connect again and pick the account")
     expires_in = int(token.get("expires_in") or 0)  # 0: the token never expires
-    _put(session, "instagram_tokens", {
+    put_secret(db, "instagram_tokens", {
         "access_token": token["access_token"], "expires_at": time.time() + expires_in if expires_in else None,
         "user_id": str(accounts[0]["id"]), "username": accounts[0].get("username"),
     })
 
 
-def access_token(session: Session) -> str:
-    tokens = _get(session, "instagram_tokens")
+def access_token(db: Db) -> str:
+    tokens = get_secret(db, "instagram_tokens")
     if not tokens:
         raise InstagramError("Instagram isn't connected; connect it in Ajustes")
     if tokens.get("expires_at") and time.time() >= tokens["expires_at"]:
@@ -103,8 +81,8 @@ def access_token(session: Session) -> str:
     return tokens["access_token"]
 
 
-def connection(session: Session) -> dict:
-    tokens = _get(session, "instagram_tokens")
+def connection(db: Db) -> dict:
+    tokens = get_secret(db, "instagram_tokens")
     if not tokens:
         return {"connected": False, "username": None, "expires_at": None}
     expires_at = tokens.get("expires_at")
@@ -112,9 +90,9 @@ def connection(session: Session) -> dict:
             "expires_at": expires_at}
 
 
-def user_id(session: Session) -> str | None:
-    return _get(session, "instagram_tokens").get("user_id")
+def user_id(db: Db) -> str | None:
+    return get_secret(db, "instagram_tokens").get("user_id")
 
 
-def disconnect(session: Session) -> None:
-    _put(session, "instagram_tokens", None)
+def disconnect(db: Db) -> None:
+    put_secret(db, "instagram_tokens", None)

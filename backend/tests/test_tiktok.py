@@ -7,6 +7,8 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
+
+from app.store.users import get_secret, get_setting, put_secret, put_setting
 from sqlalchemy import select
 
 from app.config import Settings
@@ -134,26 +136,24 @@ def test_direct_fails_when_the_account_cant_post_privately(tmp_path):
         _direct(lambda req: _creator(["PUBLIC_TO_EVERYONE"])).publish("x", None, files=[("video", v, "video/mp4")])
 
 
-def test_login_state_is_checked_and_tokens_saved(session):
-    url = tiktok.start_login(session, SETTINGS)
+def test_login_state_is_checked_and_tokens_saved(db):
+    url = tiktok.start_login(db, SETTINGS)
     q = parse_qs(urlparse(url).query)
     assert q["client_key"] == ["ck"] and q["redirect_uri"] == ["https://hub.example/api/tiktok/callback"]
     assert "video.upload" in q["scope"][0] and "video.publish" in q["scope"][0]
     ok = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={
         "access_token": "a1", "refresh_token": "r1", "expires_in": 7200, "refresh_expires_in": 15552000, "open_id": "o"})))
     with pytest.raises(tiktok.TikTokError, match="doesn't match"):
-        tiktok.finish_login(session, SETTINGS, "code", "forged", ok)
-    url = tiktok.start_login(session, SETTINGS)
-    tiktok.finish_login(session, SETTINGS, "code", parse_qs(urlparse(url).query)["state"][0], ok)
-    assert tiktok.access_token(session, SETTINGS) == "a1" and tiktok.connection(session)["connected"]
+        tiktok.finish_login(db, SETTINGS, "code", "forged", ok)
+    url = tiktok.start_login(db, SETTINGS)
+    tiktok.finish_login(db, SETTINGS, "code", parse_qs(urlparse(url).query)["state"][0], ok)
+    assert tiktok.access_token(db, SETTINGS) == "a1" and tiktok.connection(db)["connected"]
 
 
-def test_access_token_renews_and_keeps_the_new_refresh_token(session):
-    from app.models import Setting
+def test_access_token_renews_and_keeps_the_new_refresh_token(db):
 
-    session.add(Setting(key="tiktok_tokens", value={"access_token": "old", "refresh_token": "r1",
-                                                    "expires_at": time.time() + 60, "refresh_expires_at": time.time() + 1000}))
-    session.commit()
+    put_secret(db, "tiktok_tokens", {"access_token": "old", "refresh_token": "r1",
+                                                    "expires_at": time.time() + 60, "refresh_expires_at": time.time() + 1000})
     seen = {}
 
     def handler(req):
@@ -161,12 +161,12 @@ def test_access_token_renews_and_keeps_the_new_refresh_token(session):
         return httpx.Response(200, json={"access_token": "new", "refresh_token": "r2", "expires_in": 7200,
                                          "refresh_expires_in": 15552000})
 
-    assert tiktok.access_token(session, SETTINGS, httpx.Client(transport=httpx.MockTransport(handler))) == "new"
+    assert tiktok.access_token(db, SETTINGS, httpx.Client(transport=httpx.MockTransport(handler))) == "new"
     assert seen["form"]["grant_type"] == ["refresh_token"] and seen["form"]["refresh_token"] == ["r1"]
-    assert session.get(Setting, "tiktok_tokens").value["refresh_token"] == "r2"
+    assert get_secret(db, "tiktok_tokens")["refresh_token"] == "r2"
 
 
-def test_mode_switch_and_status_never_leak_tokens(client, session):
+def test_mode_switch_and_status_never_leak_tokens(client, db):
     assert client.put("/api/settings/tiktok", json={"mode": "nope"}).status_code == 422
     assert client.put("/api/settings/tiktok", json={"mode": "upload_post"}).status_code == 422  # third party removed
     body = client.put("/api/settings/tiktok", json={"mode": "inbox"}).json()
@@ -174,19 +174,17 @@ def test_mode_switch_and_status_never_leak_tokens(client, session):
     assert client.get("/api/tiktok/callback?code=x&state=forged", follow_redirects=False).headers["location"].endswith("tiktok=failed#tiktok")
 
 
-def test_context_picks_the_tiktok_publisher_by_mode(session):
-    from app.models import Setting
+def test_context_picks_the_tiktok_publisher_by_mode(db):
 
-    session.add(Setting(key="tiktok_tokens", value={"access_token": "a", "refresh_token": "r",
-                                                    "expires_at": time.time() + 7200, "refresh_expires_at": time.time() + 9999}))
-    session.commit()
+    put_secret(db, "tiktok_tokens", {"access_token": "a", "refresh_token": "r",
+                                                    "expires_at": time.time() + 7200, "refresh_expires_at": time.time() + 9999})
     s = Settings(tiktok_client_key="ck", tiktok_client_secret="cs", publish_enabled=True)
-    tiktok.set_mode(session, "direct")
-    assert make_context(s, session).publishers["tiktok"].direct is True
-    tiktok.set_mode(session, "inbox")
-    assert make_context(s, session).publishers["tiktok"].direct is False
-    tiktok.set_mode(session, "off")
-    assert "tiktok" not in make_context(s, session).publishers
+    tiktok.set_mode(db, "direct")
+    assert make_context(s, db).publishers["tiktok"].direct is True
+    tiktok.set_mode(db, "inbox")
+    assert make_context(s, db).publishers["tiktok"].direct is False
+    tiktok.set_mode(db, "off")
+    assert "tiktok" not in make_context(s, db).publishers
 
 
 class FakeTikTok(RecordingPublisher):
@@ -196,20 +194,18 @@ class FakeTikTok(RecordingPublisher):
         raise SkipChannel("no media")
 
 
-def test_a_skipped_channel_is_not_a_failure(session, drafts):  # noqa: F811
-    approve_draft(session, drafts[0].id, when=NOW - timedelta(minutes=5))
+def test_a_skipped_channel_is_not_a_failure(db, drafts):  # noqa: F811
+    approve_draft(db, drafts[0].id, when=NOW - timedelta(minutes=5))
     tg = RecordingPublisher()
-    assert publish_due(session, FixtureConnector(), {"telegram": tg, "tiktok": FakeTikTok()}, NOW) == 1
-    assert session.get(Draft, drafts[0].id).status == "published"
-    assert [p.channel for p in session.scalars(select(Post))] == ["telegram"]
+    assert publish_due(db, FixtureConnector(), {"telegram": tg, "tiktok": FakeTikTok()}, NOW) == 1
+    assert db.get(Draft, drafts[0].id).status == "published"
+    assert [p.channel for p in db.scalars(select(Post))] == ["telegram"]
 
 
-def test_a_legacy_upload_post_mode_reads_as_direct(session):
-    from app.models import Setting
+def test_a_legacy_upload_post_mode_reads_as_direct(db):
 
-    session.add(Setting(key="tiktok", value={"enabled": True, "mode": "upload_post"}))
-    session.commit()
-    assert tiktok.mode(session) == "direct"
+    put_setting(db, "tiktok", {"enabled": True, "mode": "upload_post"})
+    assert tiktok.mode(db) == "direct"
 
 
 def test_a_public_account_gets_a_clear_message(tmp_path):

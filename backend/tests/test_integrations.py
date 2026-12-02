@@ -4,9 +4,10 @@ from app.config import Settings
 from app.scheduler import JOBS, JobContext, make_context
 from app.connectors.fixture import FixtureConnector
 from app.services import integrations, tiktok
+from app.store.users import put_setting
 
 
-def test_everything_starts_on_and_switches_persist(client, session):
+def test_everything_starts_on_and_switches_persist(client, db):
     body = client.get("/api/integrations").json()
     assert all(body[n]["enabled"] for n in ("shopee", "telegram", "pinterest")) and body["tiktok"]["enabled"] is False
     assert "token" in body["pinterest"] and "pina" not in str(body)  # flags only, no secrets
@@ -14,32 +15,29 @@ def test_everything_starts_on_and_switches_persist(client, session):
     assert client.put("/api/integrations/nope", json={"enabled": True}).status_code == 404
 
 
-def test_switched_off_channels_leave_publishing(session):
+def test_switched_off_channels_leave_publishing(db):
     s = Settings(pinterest_access_token="t", pinterest_board_id="b")
-    assert set(make_context(s, session).publishers) == {"telegram", "pinterest"}
-    integrations.set_enabled(session, "telegram", False)
-    integrations.set_enabled(session, "pinterest", False)
-    assert make_context(s, session).publishers == {}
+    assert set(make_context(s, db).publishers) == {"telegram", "pinterest"}
+    integrations.set_enabled(db, "telegram", False)
+    integrations.set_enabled(db, "pinterest", False)
+    assert make_context(s, db).publishers == {}
 
 
-def test_tiktok_switch_keeps_the_chosen_mode(session):
-    tiktok.set_mode(session, "inbox")
-    integrations.set_enabled(session, "tiktok", False)
-    assert tiktok.mode(session) == "off" and tiktok.settings(session) == {"enabled": False, "mode": "inbox"}
-    integrations.set_enabled(session, "tiktok", True)
-    assert tiktok.mode(session) == "inbox"
+def test_tiktok_switch_keeps_the_chosen_mode(db):
+    tiktok.set_mode(db, "inbox")
+    integrations.set_enabled(db, "tiktok", False)
+    assert tiktok.mode(db) == "off" and tiktok.settings(db) == {"enabled": False, "mode": "inbox"}
+    integrations.set_enabled(db, "tiktok", True)
+    assert tiktok.mode(db) == "inbox"
 
 
-def test_older_saved_tiktok_mode_off_reads_as_disabled(session):
-    from app.models import Setting
-
-    session.add(Setting(key="tiktok", value={"mode": "off"}))
-    session.commit()
-    assert tiktok.settings(session) == {"enabled": False, "mode": "direct"}
+def test_older_saved_tiktok_mode_off_reads_as_disabled(db):
+    put_setting(db, "tiktok", {"mode": "off"})
+    assert tiktok.settings(db) == {"enabled": False, "mode": "direct"}
 
 
-def test_shopee_off_pauses_offer_search_and_commission_import(session):
-    integrations.set_enabled(session, "shopee", False)
+def test_shopee_off_pauses_offer_search_and_commission_import(db):
+    integrations.set_enabled(db, "shopee", False)
     ctx = JobContext(connector=FixtureConnector(), publishers={})
-    assert "switched off" in JOBS["ingest_offers"].func(session, ctx)
-    assert "switched off" in JOBS["import_conversions"].func(session, ctx)
+    assert "switched off" in JOBS["ingest_offers"].func(db, ctx)
+    assert "switched off" in JOBS["import_conversions"].func(db, ctx)

@@ -46,8 +46,14 @@ def session(session_factory):
 
 
 @pytest.fixture
-def client(session_factory, session):
+def client(session_factory, session, db):
+    from app.auth import current_db, get_firestore
+    from app.store.users import ensure_user
+
+    ensure_user(db.client, db.uid, "u1@example.com", "Test")
     app = create_app(start_scheduler=False, migrate=False)
+    app.dependency_overrides[current_db] = lambda: db
+    app.dependency_overrides[get_firestore] = lambda: db.client
 
     def _session():
         with session_factory() as s:
