@@ -51,7 +51,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:text-ink data-[state=active]:bg-selected data-[state=active]:text-ink [&_svg]:size-3.5",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[state=active]:bg-selected data-[state=active]:text-ink [&_svg]:size-3.5",
         className,
       )}
       {...props}
@@ -72,7 +72,7 @@ export function LineTabsTrigger({ className, ...props }: ComponentProps<typeof T
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm font-semibold text-muted transition-colors hover:text-ink data-[state=active]:border-primary data-[state=active]:text-ink",
+        "-mb-px inline-flex items-center gap-2 whitespace-nowrap rounded-t-md border-b-2 border-transparent px-3 py-2.5 text-sm font-semibold text-muted transition-colors hover:text-ink focus-visible:bg-raised focus-visible:text-ink focus-visible:outline-none data-[state=active]:border-primary data-[state=active]:text-ink",
         className,
       )}
       {...props}

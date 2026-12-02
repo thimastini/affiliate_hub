@@ -93,10 +93,13 @@ html {
   font-variant-numeric: tabular-nums;
 }
 
-:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: 6px;
+/* In the base layer so components can restyle their own focus (tabs use a background instead). */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
 }
 
 /* The price tag: the one loud element in the interface. A shelf tag, punched hole and all. */
