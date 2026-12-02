@@ -12,12 +12,13 @@ import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
+import httpx
 from google.cloud import firestore
 
 from app.config import get_settings
 from app.store import Db, drafts
 from app.store.base import encode
-from app.store.records import Draft
+from app.store.records import Draft, Product
 from app.timeutil import now_utc
 
 IMAGE_MAX = 10 * 1024 * 1024  # Telegram's limit for photos sent by bots
@@ -127,6 +128,38 @@ async def save_upload(db: Db, draft: Draft, chunks, original_name: str) -> dict:
     # ArrayUnion: an upload finishing at the same time isn't lost
     db.col("drafts").document(draft.id).update({"media": firestore.ArrayUnion([encode(entry)])})
     return entry
+
+
+async def save_bytes(db: Db, draft: Draft, data: bytes, name: str) -> dict:
+    """Store bytes made or fetched on the server, checked exactly like an upload."""
+    async def chunks():
+        yield data
+
+    return await save_upload(db, draft, chunks(), name)
+
+
+def product_photos(draft: Draft, product: Product | None) -> list[str]:
+    """The product's own photos (https only), the one the draft was made with first."""
+    urls = [draft.image_url, product.image_url if product else None]
+    return list(dict.fromkeys(u for u in urls if u and u.startswith("https://")))
+
+
+def fetch_photo(url: str) -> bytes:
+    """Download one product photo from the store's servers; only a JPG, PNG or WebP within the size limit."""
+    try:
+        with httpx.stream("GET", url, timeout=20, follow_redirects=True) as r:
+            r.raise_for_status()
+            data = b""
+            for chunk in r.iter_bytes():
+                data += chunk
+                if len(data) > IMAGE_MAX:
+                    raise MediaRejected("A foto do produto é grande demais.")
+    except httpx.HTTPError as exc:
+        raise MediaRejected("Não foi possível baixar a foto do produto. Tente de novo.") from exc
+    found = sniff(data[:16])
+    if found is None or found.kind != "image":
+        raise MediaRejected("A loja não devolveu uma foto válida para este produto.")
+    return data
 
 
 def delete(db: Db, draft: Draft, name: str) -> bool:

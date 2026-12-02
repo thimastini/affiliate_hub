@@ -121,6 +121,8 @@ export interface Draft {
   channel: string;
   text: string;
   image_url: string | null;
+  /** The store's photos of the product, offered for the draft's photos and video. */
+  product_photos: string[];
   media: DraftMediaItem[];
   status: DraftStatus;
   scheduled_for: string | null;

@@ -1,12 +1,14 @@
+import secrets
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.auth import current_db
-from app.services import media
-from app.store import Db, drafts
+from app.services import media, slideshow
+from app.store import Db, catalog, drafts
 from app.store.base import encode
 from app.store.records import Draft
 
@@ -75,3 +77,61 @@ def reorder(draft_id: str, body: Order, db: Db = Depends(current_db)):
         photos[name]["position"] = i
     db.col("drafts").document(d.id).update({"media": [encode(m) for m in d.media]})
     return [media.as_dict(d.id, m) for m in media.ordered(d)]
+
+
+class FromProduct(BaseModel):
+    photos: list[int] = Field(default=[], max_length=media.MAX_IMAGES)  # product photos to add, by position
+    # The video's photos in order: "product:<position>" or the id of a photo already on the draft.
+    video: list[str] = Field(default=[], max_length=slideshow.MAX_PHOTOS)
+
+
+@router.post("/drafts/{draft_id}/media/from-product")
+async def from_product(draft_id: str, body: FromProduct, db: Db = Depends(current_db)):
+    """Copy chosen product photos into the draft and/or make its video from chosen photos.
+
+    Photos are picked by position in the server's own list, so the browser never names a URL to fetch.
+    """
+    d = _editable_draft(db, draft_id)
+    offered = media.product_photos(d, catalog.get_products(db, [d.product_id]).get(d.product_id))
+    uploaded = {m["file"] for m in d.media if m["kind"] == "image"}
+    picks: list[int | str] = []
+    for source in body.video:
+        index = source.removeprefix("product:")
+        if source.startswith("product:") and index.isdigit() and int(index) < len(offered):
+            picks.append(int(index))
+        elif source in uploaded:
+            picks.append(source)
+        else:
+            raise HTTPException(422, "Foto do vídeo não encontrada. Abra o rascunho de novo.")
+    if not body.photos and not picks:
+        raise HTTPException(422, "Escolha ao menos uma foto.")
+    if any(not 0 <= i < len(offered) for i in body.photos):
+        raise HTTPException(422, "Foto do produto não encontrada. Abra o rascunho de novo.")
+    folder = media.media_root(db.uid) / d.id
+    temps = []
+    try:
+        fetched = {i: await run_in_threadpool(media.fetch_photo, offered[i])
+                   for i in dict.fromkeys([*body.photos, *(p for p in picks if isinstance(p, int))])}
+        for i in dict.fromkeys(body.photos):
+            await media.save_bytes(db, d, fetched[i], f"produto-{i + 1}.jpg")
+        if picks:
+            folder.mkdir(parents=True, exist_ok=True)
+            inputs = []
+            for p in picks:
+                if isinstance(p, int):
+                    temps.append(folder / f".product-{secrets.token_hex(8)}")
+                    temps[-1].write_bytes(fetched[p])
+                    inputs.append(temps[-1])
+                else:
+                    inputs.append(media.file_path(db.uid, d.id, p))
+            temps.append(folder / f".video-{secrets.token_hex(8)}.mp4")
+            await run_in_threadpool(slideshow.render, inputs, temps[-1])
+            await media.save_bytes(db, d, temps[-1].read_bytes(), "video-das-fotos.mp4")
+    except media.MediaRejected as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except slideshow.SlideshowError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    finally:
+        for t in temps:
+            t.unlink(missing_ok=True)
+    return [media.as_dict(d.id, m) for m in media.ordered(drafts.get(db, d.id))]

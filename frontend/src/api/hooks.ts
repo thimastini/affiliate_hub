@@ -163,6 +163,14 @@ export const useCopyLink = () =>
 export const useDeleteMedia = () =>
   useInvalidating((m: DraftMediaItem) => api.delete(m.url.replace(/^\/api/, "")), [["drafts"]]);
 
+// Copies chosen product photos into the draft and/or makes its video from chosen photos (in order).
+export const useMediaFromProduct = () =>
+  useInvalidating(
+    (v: { draftId: string; photos: number[]; video: string[] }) =>
+      api.post<DraftMediaItem[]>(`/drafts/${v.draftId}/media/from-product`, { photos: v.photos, video: v.video }),
+    [["drafts"]],
+  );
+
 export const useReorderMedia = () =>
   useInvalidating(
     (v: { draftId: string; ids: string[] }) => api.put<DraftMediaItem[]>(`/drafts/${v.draftId}/media/order`, { ids: v.ids }),

@@ -53,6 +53,8 @@ def draft_dict(d: Draft, p: Product) -> dict:
         # What OpenRouter billed for this draft's copy, every attempt included (US$). None: nothing billed.
         "ai_cost": d.ai_cost or None,
         "image_url": d.image_url,
+        # The store's photos of this product, which can be copied into the draft or made into a video.
+        "product_photos": media.product_photos(d, p),
         "media": [media.as_dict(d.id, m) for m in media.ordered(d)],
         "status": d.status,
         "scheduled_for": d.scheduled_for,

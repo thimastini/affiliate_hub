@@ -9,6 +9,7 @@ import {
   ImagePlus,
   Images,
   Maximize2,
+  PackageOpen,
   Repeat,
   Star,
   Trash2,
@@ -20,7 +21,7 @@ import { Dialog } from "radix-ui";
 import { type DragEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { type Draft, type DraftMediaItem, noteStatus } from "../api/client";
-import { useDeleteMedia, useReorderMedia } from "../api/hooks";
+import { useDeleteMedia, useMediaFromProduct, useReorderMedia } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { Segmented, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from "../components/ui/controls";
 import { cn } from "../lib/utils";
@@ -428,6 +429,95 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
   );
 }
 
+const VIDEO_MAX_PHOTOS = 10; // services/slideshow.MAX_PHOTOS
+
+/** The product's photos (and the draft's own): each can go to the draft's photos, to a new video, or both. */
+function FromProduct({ draft }: { draft: Draft }) {
+  const [open, setOpen] = useState(false);
+  const [photos, setPhotos] = useState<number[]>([]);
+  const [video, setVideo] = useState<string[]>([]);
+  const make = useMediaFromProduct();
+  const hasVideo = draft.media.some((m) => m.kind === "video");
+  const choices = [
+    ...draft.product_photos.map((url, i) => ({ key: `product:${i}`, url, product: i })),
+    ...draft.media.filter((m) => m.kind === "image").map((m) => ({ key: m.id, url: m.url, product: null })),
+  ];
+  const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
+  const submit = () =>
+    make.mutate(
+      { draftId: draft.id, photos, video },
+      {
+        onSuccess: () => {
+          toast.success(video.length ? "Vídeo criado. Ele está na aba Vídeo." : "Fotos adicionadas");
+          setPhotos([]);
+          setVideo([]);
+          setOpen(false);
+        },
+        onError: (e) => toast.error(e.message),
+      },
+    );
+  if (!choices.length) return null;
+  if (!open) {
+    return (
+      <Button size="sm" variant="ghost" className="mt-3" onClick={() => setOpen(true)}>
+        <PackageOpen /> Usar fotos do produto
+      </Button>
+    );
+  }
+  const label = photos.length && video.length ? "Adicionar fotos e criar vídeo" : video.length ? "Criar vídeo" : "Adicionar fotos";
+  return (
+    <section className="mt-3 space-y-3 rounded-lg border border-line p-3" aria-label="Fotos do produto">
+      <p className="text-sm text-muted">
+        Marque o que vai para as fotos do post e o que entra no vídeo. O vídeo mostra as fotos na ordem em que você marcar, cada uma por 3
+        segundos com um zoom leve, sem texto e sem música.
+        {hasVideo && " Ele substitui o vídeo atual."}
+      </p>
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {choices.map((c) => {
+          const order = video.indexOf(c.key);
+          return (
+            <li key={c.key} className="space-y-1.5">
+              <div className="relative">
+                <img src={c.url} alt="" className="aspect-square w-full rounded-md object-cover" loading="lazy" />
+                {order >= 0 && (
+                  <span className="nums absolute left-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-primary text-xs font-bold text-on-primary">
+                    {order + 1}
+                  </span>
+                )}
+              </div>
+              {c.product !== null ? (
+                <label className="flex items-center gap-2 text-xs">
+                  <input type="checkbox" checked={photos.includes(c.product)} onChange={() => setPhotos(toggle(photos, c.product))} />
+                  Nas fotos
+                </label>
+              ) : (
+                <p className="text-xs text-muted">Já está nas fotos</p>
+              )}
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={order >= 0}
+                  disabled={order < 0 && video.length >= VIDEO_MAX_PHOTOS}
+                  onChange={() => setVideo(toggle(video, c.key))}
+                />
+                No vídeo
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="primary" disabled={make.isPending || (!photos.length && !video.length)} onClick={submit}>
+          {make.isPending ? (video.length ? "Criando vídeo…" : "Adicionando…") : label}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={make.isPending} onClick={() => setOpen(false)}>
+          Fechar
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 export function DraftMediaPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
   const photos = draft.media.filter((m) => m.kind === "image").length;
   const hasVideo = draft.media.some((m) => m.kind === "video");
@@ -447,6 +537,7 @@ export function DraftMediaPanel({ draft, editable }: { draft: Draft; editable: b
       <TabsContent value="video">
         <VideoPlayer draft={draft} editable={editable} />
       </TabsContent>
+      {editable && <FromProduct draft={draft} />}
     </Tabs>
   );
 }
