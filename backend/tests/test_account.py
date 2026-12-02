@@ -164,3 +164,22 @@ def test_deleting_drops_the_persons_scheduled_jobs(db):
     s = Sched()
     account.delete(db, get_settings(), Calls().client(), s)
     assert s.jobs == {"cleanup:u2"}
+
+
+def test_deleting_the_page_owner_empties_the_public_page(client, db, tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "bio_dir", str(tmp_path))
+    bio.publish({"config": {"title": "Achados da Ana"}, "items": []}, tmp_path)
+    assert "Achados da Ana" in (tmp_path / "index.html").read_text(encoding="utf-8")
+    client.app.dependency_overrides[account_http] = Calls().client
+    assert client.post("/api/account/delete", json={"email": "u1@example.com"}).status_code == 204
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert "Achados da Ana" not in page and not bio.items_path(db.uid).exists()  # nothing of theirs left, nothing rebuilt
+    assert not bio._owner
+
+
+def test_a_renewal_leaves_the_callers_client_open(db):
+    put_secret(db, "tiktok_tokens", {"access_token": "old", "refresh_token": "tr", "expires_at": time.time() - 1,
+                                     "refresh_expires_at": time.time() + 9e5})
+    c = Calls(body={"access_token": "new", "refresh_token": "tr2", "expires_in": 86400, "refresh_expires_in": 9e5}).client()
+    assert tiktok.access_token(db, Settings(tiktok_client_key="ck", tiktok_client_secret="cs"), c) == "new"
+    assert not c.is_closed

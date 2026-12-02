@@ -28,6 +28,7 @@ SECRET = "meta_tokens"
 # The permission that lets the hub post on each channel's account.
 log = logging.getLogger(__name__)
 NAME_TTL = 600
+NAME_TIMEOUT = 5  # seconds; a name that slow shows as unknown rather than holding up Ajustes
 _names: dict[tuple[str, str], tuple[float, dict]] = {}
 PUBLISH_SCOPE = {"instagram": "instagram_content_publish", "facebook": "pages_manage_posts"}
 
@@ -146,7 +147,7 @@ def names(db: Db, channel: str, client: httpx.Client | None = None) -> dict:
                          else ("name", asset.get("page_id"), asset.get("page_token") or tokens["access_token"]))
     try:
         with (nullcontext(client) if client else httpx.Client(timeout=10)) as c:
-            out = {"name": _json(c.get(f"{GRAPH}/{obj}", params={"fields": field, "access_token": token})).get(field)}
+            out = {"name": _json(c.get(f"{GRAPH}/{obj}", params={"fields": field, "access_token": token}, timeout=NAME_TIMEOUT)).get(field)}
     except (MetaError, httpx.HTTPError, ValueError):
         return {"name": None}
     if out["name"]:

@@ -27,6 +27,7 @@ SECRET = "pinterest_tokens"
 # Pinterest's developer guidelines forbid storing what the API returns, so the account and board names are
 # read live (cached a few minutes in memory). Only the tokens and IDs the hub needs to post are kept.
 NAME_TTL = 600
+NAME_TIMEOUT = 5  # seconds; a name that slow shows as unknown rather than holding up Ajustes
 _names: dict[tuple[str, str | None], tuple[float, dict]] = {}
 STORED_BY_OLDER_VERSIONS = ("username", "board_name")
 
@@ -156,10 +157,10 @@ def names(db: Db, settings: Settings, client: httpx.Client | None = None) -> dic
     try:
         headers = {"Authorization": f"Bearer {access_token(db, settings, client)}"}
         with _http(client) as c:
-            resp = c.get(f"{api_base(settings)}/user_account", headers=headers)
+            resp = c.get(f"{api_base(settings)}/user_account", headers=headers, timeout=NAME_TIMEOUT)
             out["username"] = (resp.json() if resp.status_code < 400 else {}).get("username")
             if tokens.get("board_id"):
-                resp = c.get(f"{api_base(settings)}/boards/{tokens['board_id']}", headers=headers)
+                resp = c.get(f"{api_base(settings)}/boards/{tokens['board_id']}", headers=headers, timeout=NAME_TIMEOUT)
                 out["board_name"] = (resp.json() if resp.status_code < 400 else {}).get("name")
     except (PinterestError, httpx.HTTPError, ValueError):
         return out

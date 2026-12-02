@@ -7,12 +7,13 @@ account back. Posts already published stay on each platform: the person deletes 
 
 import logging
 import shutil
+from pathlib import Path
 
 import httpx
 from firebase_admin import auth
 
 from app.auth import firebase_app
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.scheduler import CRONS, JOBS, STATUS, _job_locks, job_id
 from app.services import bio, media, meta, tiktok, youtube
 from app.store import Db
@@ -23,6 +24,7 @@ LOCK_WAIT = 300  # seconds to let a running job (a publish, say) finish first
 
 def delete(db: Db, settings: Settings, client: httpx.Client, scheduler=None) -> None:
     uid = db.uid
+    owns_page = bool(get_settings().bio_dir) and bio.page_owner(db.client) == uid
     held = []
     try:
         for name in JOBS:
@@ -44,6 +46,12 @@ def delete(db: Db, settings: Settings, client: httpx.Client, scheduler=None) -> 
             auth.delete_user(uid, app=firebase_app())  # also ends every session of theirs
         except auth.UserNotFoundError:
             pass
+        if owns_page:  # the public page showed their products and name: leave an empty default page
+            bio._owner.clear()
+            try:
+                bio.publish({"config": {}, "items": []}, Path(get_settings().bio_dir), Path(get_settings().static_dir))
+            except Exception:
+                log.exception("could not empty the public page after deleting %s", uid)
         log.info("account %s deleted", uid)
     finally:
         for lock in held:

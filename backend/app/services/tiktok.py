@@ -116,7 +116,7 @@ def access_token(db: Db, settings: Settings, client: httpx.Client | None = None)
         return tokens["access_token"]
     if time.time() >= tokens.get("refresh_expires_at", 0):
         raise TikTokError("the TikTok connection expired; connect it again in Ajustes")
-    with (client or httpx.Client(timeout=30)) as c:
+    with (nullcontext(client) if client else httpx.Client(timeout=30)) as c:
         data = _token_request(settings, c, {"grant_type": "refresh_token", "refresh_token": tokens["refresh_token"]})
     _save_tokens(db, data)  # TikTok returns a new refresh token every time
     return data["access_token"]

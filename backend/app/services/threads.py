@@ -25,6 +25,7 @@ SCOPES = "threads_basic,threads_content_publish"
 SECRET = "threads_tokens"
 RENEW_AFTER = 7 * 86400
 NAME_TTL = 600
+NAME_TIMEOUT = 5  # seconds; a name that slow shows as unknown rather than holding up Ajustes
 _names: dict[str, tuple[float, dict]] = {}
 
 
@@ -100,7 +101,7 @@ def names(db: Db, client: httpx.Client | None = None) -> dict:
     try:
         with (nullcontext(client) if client else httpx.Client(timeout=10)) as c:
             out = {"name": _json(c.get(f"{GRAPH}/me", params={
-                "fields": "username", "access_token": tokens["access_token"]})).get("username")}
+                "fields": "username", "access_token": tokens["access_token"]}, timeout=NAME_TIMEOUT)).get("username")}
     except (ThreadsError, httpx.HTTPError, ValueError):
         return {"name": None}
     if out["name"]:

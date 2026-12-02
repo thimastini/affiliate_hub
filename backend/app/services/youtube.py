@@ -29,6 +29,7 @@ REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 # YouTube's policies allow keeping data from the person's account for 30 days at most, so the channel name
 # is read live (cached a few minutes in memory) instead of stored.
 NAME_TTL = 600
+NAME_TIMEOUT = 5  # seconds; a name that slow shows as unknown rather than holding up Ajustes
 _names: dict[str, tuple[float, dict]] = {}
 log = logging.getLogger(__name__)
 
@@ -118,7 +119,7 @@ def names(db: Db, settings: Settings, client: httpx.Client | None = None) -> dic
         token = access_token(db, settings, client)
         with (nullcontext(client) if client else httpx.Client(timeout=10)) as c:
             resp = c.get(f"{API}/channels", params={"part": "snippet", "mine": "true"},
-                         headers={"Authorization": f"Bearer {token}"})
+                         headers={"Authorization": f"Bearer {token}"}, timeout=NAME_TIMEOUT)
         items = (resp.json() if resp.status_code < 400 else {}).get("items") or []
     except (YouTubeError, httpx.HTTPError, ValueError):
         items = []
