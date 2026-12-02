@@ -15,6 +15,7 @@ SUPPORTED = {
     "telegram": ["video", "carousel", "photo", "text"],
     "instagram": ["video", "carousel", "photo"],
     "facebook": ["video", "photo", "text"],
+    "threads": ["video", "carousel", "photo", "text"],
     "tiktok": ["video", "carousel", "photo"],
     "pinterest": ["photo"],
     "youtube": ["video"],

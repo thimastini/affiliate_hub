@@ -1,7 +1,7 @@
 ---
 title: Platform apps — what we registered and what we typed in each form
 description: One place to track our developer apps on each platform, their status, and the exact text we submitted, so re-applying or fixing a form starts from what was actually sent.
-tags: [setup, pinterest, tiktok, meta, youtube, firebase, tracking]
+tags: [setup, pinterest, tiktok, meta, threads, youtube, firebase, tracking]
 last_verified: 2026-12-02
 confidence: high
 ---
@@ -37,6 +37,7 @@ Two settings still carry older names and need renaming in their consoles: the Me
 | Pinterest | FID Achadinhos Hub | **Trial access denied** | [11-pinterest-setup.md](11-pinterest-setup.md) |
 | TikTok | FID Achadinhos Hub (app `7714618899878430726`) | Sandbox; not submitted (as a personal tool it couldn't pass the audit; as a multi-user service it now can apply) | [12-tiktok-setup.md](12-tiktok-setup.md) |
 | Meta (Instagram) | FID Achadinhos Hub (app `1010313608263542`) | Development mode, Standard Access, no review needed | [13-instagram-setup.md](13-instagram-setup.md) |
+| Meta (Threads) | same app, Threads use case | In code (2026-12-02); use case not yet added | [Threads](#threads) below |
 | Google Cloud (YouTube) | FID Achadinhos Hub | Consent screen "In production", unverified | [14-youtube-setup.md](14-youtube-setup.md) |
 | Firebase | project `fid-affiliate-hub` | Live: Google sign-in for the hub | — |
 
@@ -45,7 +46,7 @@ Two settings still carry older names and need renaming in their consoles: the Me
 - **Shopee:** the person pastes their own App ID and secret from affiliate.shopee.com.br → Open API. The hub runs one test search before saving, and the secret is never shown again. Commissions go to whoever's keys made the link. Without keys, the person gets sample products. Only the owner (the first email in `ALLOWED_EMAILS`) falls back to `SHOPEE_APP_ID`/`SHOPEE_APP_SECRET` from the server.
 - **Telegram:** one shared hub bot (`TELEGRAM_BOT_TOKEN`). The person adds the bot as an admin of their own channel with "Publicar mensagens", then types the `@canal` or `t.me/…` link. The hub checks the bot can post there before saving, and offers a test message. Only the owner falls back to `TELEGRAM_CHANNEL_ID`.
 - **O que publicar:** for each channel, the person picks the formats it may post (video, album/carousel, photo, text, as the platform allows). Each post uses the first allowed format the draft has. If the draft has none of them, it skips that channel.
-- Pinterest, Instagram and Facebook (one shared Meta login), TikTok and YouTube are connected through each platform's own sign-in (sections below). Their app keys stay on the server.
+- Pinterest, Instagram and Facebook (one shared Meta login), Threads (its own login), TikTok and YouTube are connected through each platform's own sign-in (sections below). Their app keys stay on the server.
 
 ## Pinterest
 
@@ -126,6 +127,23 @@ App `1010313608263542`, use case "Manage messaging & content on Instagram", with
 | Roles | the owner's Instagram account as Instagram Tester |
 
 In development mode only accounts with a role on the app can connect, so each family member needs their Instagram account added as a tester. Opening the hub to the public needs Meta's App Review (Advanced Access) and a verified business portfolio.
+
+## Threads
+
+Same Meta app, but Threads has its own login, its own Threads app ID and secret, and its own testers. It can't share the Instagram/Facebook login.
+
+**To do in the App Dashboard:**
+- Add the use case "Access the Threads API" with `threads_basic` and `threads_content_publish`.
+- Under Use cases → Threads → Settings, register the redirect callback `https://hub.fiders.com.br/api/threads/callback`, and the uninstall/delete callbacks if it asks.
+- Under App roles, add each person's Threads profile as a Threads Tester. They accept it in the Threads app (Settings → Account → Website permissions).
+- Copy the Threads app ID and secret to the server as `THREADS_APP_ID` and `THREADS_APP_SECRET`. Use the command from [13-instagram-setup.md](13-instagram-setup.md) with those two names in place of the `META_*` ones.
+
+**How the hub uses it:**
+- The login gives a 60-day token. The hub renews it once it's a week old, when publishing and in the daily cleanup run. If it lapses anyway, the tab says "O login expirou".
+- Posts are public: video, a carousel of 2 to 20 photos, one photo, or text with a link preview.
+- The text is the Social caption plus "🛒 link", cut to 500 bytes. The link and the `#publi` in the first sentence always stay. There are no hashtags, because Threads takes one topic tag per post.
+- Sample products only get simulated posts.
+- Limit: 250 posts per profile per 24 hours.
 
 ## Google Cloud (YouTube)
 

@@ -245,7 +245,7 @@ export interface TelegramStatus extends ChannelFormats {
   channel: { title: string; username: string | null; source: "own" | "server" } | null;
 }
 
-export type PublishingChannel = "telegram" | "pinterest" | "instagram" | "facebook" | "tiktok" | "youtube";
+export type PublishingChannel = "telegram" | "pinterest" | "instagram" | "facebook" | "threads" | "tiktok" | "youtube";
 
 export interface IntegrationsStatus {
   publish_enabled: boolean;
@@ -254,6 +254,7 @@ export interface IntegrationsStatus {
   pinterest: PinterestStatus & ChannelFormats;
   instagram: MetaChannelStatus & ChannelFormats;
   facebook: MetaChannelStatus & ChannelFormats;
+  threads: ThreadsStatus & ChannelFormats;
   tiktok: TikTokStatus & ChannelFormats;
   youtube: YouTubeStatus & ChannelFormats;
 }
@@ -289,7 +290,16 @@ export interface MetaChannelStatus {
   name: string | null;
 }
 
-export type IntegrationName = "shopee" | "telegram" | "pinterest" | "instagram" | "facebook" | "tiktok" | "youtube";
+/** Threads has its own login; it lasts 60 days and the hub renews it weekly. */
+export interface ThreadsStatus {
+  enabled: boolean;
+  configured: boolean;
+  redirect_uri: string;
+  state: "ready" | "not_connected" | "expired";
+  name: string | null;
+}
+
+export type IntegrationName = "shopee" | "telegram" | "pinterest" | "instagram" | "facebook" | "threads" | "tiktok" | "youtube";
 
 export interface LlmCall {
   id: string;

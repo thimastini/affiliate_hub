@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from app.api.meta import _status as meta_status
 from app.api.pinterest import _status as pinterest_status
 from app.api.youtube import _status as youtube_status
+from app.api.threads import _status as threads_status
 from app.api.tiktok import _status as tiktok_status
 from app.config import Settings, get_settings
 from app.auth import current_db
@@ -42,6 +43,7 @@ def list_integrations(db: Db = Depends(current_db), settings: Settings = Depends
         "pinterest": _with_formats(db, "pinterest", pinterest_status(db, settings)),
         "instagram": _with_formats(db, "instagram", meta_status(db, settings, "instagram")),
         "facebook": _with_formats(db, "facebook", meta_status(db, settings, "facebook")),
+        "threads": _with_formats(db, "threads", threads_status(db, settings)),
         "youtube": _with_formats(db, "youtube", youtube_status(db, settings)),
         "tiktok": _with_formats(db, "tiktok", tiktok_status(db, settings)),
     }

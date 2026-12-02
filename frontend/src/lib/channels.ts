@@ -4,6 +4,7 @@ export const channelNames: Record<string, string> = {
   pinterest: "Pinterest",
   instagram: "Instagram",
   facebook: "Facebook",
+  threads: "Threads",
   video: "Vídeo",
   tiktok: "TikTok",
 };

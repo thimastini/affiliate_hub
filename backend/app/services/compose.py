@@ -19,6 +19,9 @@ PUBLI = "#publi"
 PREVIEW_CHARS = 110  # Instagram shows ~125 chars before "mais"; leave room for " #publi"
 # Stands in for the tracked link in texts the owner copies; copying swaps in the real link (api/drafts copy_link).
 LINK_PLACEHOLDER = "[cole o link]"
+# Threads allows 500 characters and counts emoji by their UTF-8 bytes; counting every character by its
+# bytes stays safely under (accented letters cost 2).
+THREADS_MAX = 500
 # How the reader reaches the product on each platform (docs/09-platform-voice.md). Code-owned, so the
 # model never promises a link that isn't there. WhatsApp and Facebook posts carry the link itself.
 CTA = {"instagram": "🛍️ Link na bio", "video": "🛍️ Link no perfil"}
@@ -95,6 +98,13 @@ def telegram_text(draft: Draft, product: Product, link: str) -> str:
     return unescape(re.sub(r"</?b>", "", telegram_html(draft, product, link)))
 
 
+def _fit(text: str, max_bytes: int) -> str:
+    """Cut the end off to fit. #publi sits in the first sentence, so it stays."""
+    if len(text.encode()) <= max_bytes:
+        return text
+    return text.encode()[:max_bytes - len("…".encode())].decode(errors="ignore").rstrip() + "…"
+
+
 def for_channel(channel: str, draft: Draft, product: Product, link: str) -> tuple[str, dict]:
     """What an automatic channel posts: the main text, plus extra fields that channel needs."""
     if channel == "pinterest":
@@ -106,6 +116,9 @@ def for_channel(channel: str, draft: Draft, product: Product, link: str) -> tupl
         c = content_of(draft, product)
         caption, tags = with_publi(c["social"]["caption"]), _tags(c["social"]["hashtags"])
         return f"{caption}\n\n🛒 {link}\n\n{tags}", {"link": link}
+    if channel == "threads":  # 500 characters, no hashtags (Threads takes one topic tag)
+        caption, tail = with_publi(content_of(draft, product)["social"]["caption"]), f"\n\n🛒 {link}"
+        return _fit(caption, THREADS_MAX - len(tail.encode())) + tail, {"link": link}
     if channel in ("tiktok", "youtube"):
         t = platform_texts(draft, product)
         return t["video_caption"], {"title": t["shorts_title"]}

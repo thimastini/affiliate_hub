@@ -229,3 +229,13 @@ def test_facebook_posts_carry_the_tracked_link(db, draft):
     text, extra = compose.for_channel("facebook", draft, product, "https://l.example/fb1")
     assert "🛒 https://l.example/fb1" in text and extra == {"link": "https://l.example/fb1"}
     assert text.count("#publi") == 1 and "#publi" in text[:160]
+
+
+def test_threads_text_keeps_publi_and_the_link_within_500_bytes(db, draft):
+    caption = "Achei essa panela incrível. " + "Muito boa mesmo 😍 " * 60
+    draft.content = {**VALID, "social": {**VALID["social"], "caption": caption}, "meta": {}}
+    product = catalog.get_product(db, draft.product_id)
+    text, extra = compose.for_channel("threads", draft, product, "https://l.example/th1")
+    assert len(text.encode()) <= 500 and text.endswith("…\n\n🛒 https://l.example/th1")
+    assert text.startswith("Achei essa panela incrível. #publi") and text.count("#") == 1
+    assert extra == {"link": "https://l.example/th1"}

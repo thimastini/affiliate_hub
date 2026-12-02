@@ -25,9 +25,10 @@ from app.publishers.facebook import FacebookPublisher
 from app.publishers.instagram import InstagramPublisher
 from app.publishers.pinterest import PinterestPublisher
 from app.publishers.telegram import TelegramPublisher
+from app.publishers.threads import ThreadsPublisher
 from app.publishers.tiktok import TikTokInboxPublisher
 from app.publishers.youtube import YouTubePublisher
-from app.services import bio, integrations, meta, pinterest, telegram, tiktok, youtube
+from app.services import bio, integrations, meta, pinterest, telegram, threads, tiktok, youtube
 from app.services.drafts import expire_stale_drafts
 from app.store import Db, catalog, drafts, jobs
 from app.store.records import JobRun
@@ -85,6 +86,11 @@ def _publish(db: Db, ctx: JobContext):
     return f"{count} posts published"
 
 
+def _cleanup(db: Db, ctx: JobContext):
+    threads.renew(db)  # daily, so a Threads login nobody posts with doesn't run out after 60 days
+    return f"{cleanup(db, now_utc())} old records deleted"
+
+
 JOBS: dict[str, JobSpec] = {
     spec.name: spec
     for spec in (
@@ -97,7 +103,7 @@ JOBS: dict[str, JobSpec] = {
             if integrations.enabled(db, "shopee") else "Shopee is switched off in Ajustes",
             "0 3 * * *",
         ),
-        JobSpec("cleanup", lambda db, ctx: f"{cleanup(db, now_utc())} old records deleted", "30 4 * * *"),
+        JobSpec("cleanup", _cleanup, "30 4 * * *"),
     )
 }
 
@@ -137,6 +143,9 @@ def _publishers(settings: Settings, db: Db | None, connector: Connector) -> dict
         if meta.configured(settings) and meta.ready(db, "facebook") and integrations.enabled(db, "facebook"):
             publishers["facebook"] = FacebookPublisher(
                 lambda: meta.facebook_page(db), enabled, lambda path: bio.public_photo(db, path))
+        if threads.configured(settings) and threads.ready(db) and integrations.enabled(db, "threads"):
+            publishers["threads"] = ThreadsPublisher(
+                lambda: threads.account(db), enabled, lambda path: bio.public_photo(db, path))
         if youtube.configured(settings) and youtube.connection(db)["connected"] and integrations.enabled(db, "youtube"):
             # YouTube videos go out public, so sample data stays out too.
             publishers["youtube"] = YouTubePublisher(lambda: youtube.access_token(db, settings), enabled)

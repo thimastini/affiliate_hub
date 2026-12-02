@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     meta_app_id: str | None = None
     meta_app_secret: str | None = None
     meta_config_id: str | None = None
+    # Threads: the same Meta app's "Access the Threads API" use case, with its own Threads app ID and secret
+    # (App Dashboard > Use cases > Threads > Settings). Its login returns to hub_url.
+    threads_app_id: str | None = None
+    threads_app_secret: str | None = None
     # YouTube Shorts: our own Google Cloud project's OAuth client (Web application). Its login returns to hub_url.
     youtube_client_id: str | None = None
     youtube_client_secret: str | None = None
