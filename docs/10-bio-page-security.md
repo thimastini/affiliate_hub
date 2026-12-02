@@ -42,7 +42,7 @@ Internet → Caddy (achados.fiders.com.br) → /srv/achados (read-only bind moun
 
 ## Setup on the VPS
 
-1. **DNS (Cloudflare):** `A achados → <droplet public IP>`. A proxied (orange cloud) record is fine: Caddy uses DNS-01.
+1. **DNS (Cloudflare):** `A achados → <droplet public IP>`, **DNS only (grey cloud)**, like `headscale`. Behind Cloudflare's proxy, Caddy would see Cloudflare's IPs, and the per-IP rate limit would throttle many visitors as one.
 2. **Folder:** `install -d -o 10001 -g 10001 -m 0755 /opt/apps/affiliate_hub/bio`. The hub runs as uid 10001.
 3. **Hub:** `docker-compose.yml` mounts `${APP_DATA_DIR}/bio:/bio`, outside the per-commit release folder, and sets `BIO_DIR=/bio`.
 4. **Caddy:** the control-center compose mounts `/opt/apps/affiliate_hub/bio:/srv/achados:ro`, and `sites/achados.caddy` serves it (see that file for the headers).
