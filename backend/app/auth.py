@@ -1,14 +1,27 @@
 """Who is calling: the Firestore client and the signed-in person's store.
 
-Sign-in itself (Firebase session cookies) arrives in Task 10; until then every API call is refused.
+Sign-in gives the browser a Firebase session cookie (HttpOnly, SameSite=Lax). Every /api route except
+/api/session and /api/health needs it; only allow-listed emails get in, and data-changing requests must
+come from the hub itself (Origin check against HUB_URL), so another site can't act for the person.
 """
 
+import hashlib
+import os
+import time
 from functools import lru_cache
 
-from fastapi import HTTPException
+import firebase_admin
+from fastapi import Depends, HTTPException, Request
+from firebase_admin import auth
 from google.cloud import firestore
 
+from app.config import Settings, get_settings
 from app.store import Db
+
+SESSION_COOKIE = "__session"
+CACHE_SECONDS = 5 * 60  # a checked cookie is trusted this long without asking Firebase again
+WRITES = {"POST", "PUT", "PATCH", "DELETE"}
+_checked: dict[str, tuple[float, dict]] = {}  # sha256(cookie) -> (when it expires, its claims)
 
 
 @lru_cache
@@ -17,5 +30,59 @@ def get_firestore() -> firestore.Client:
     return firestore.Client()
 
 
-def current_db() -> Db:
-    raise HTTPException(401, "sign in first")
+@lru_cache
+def firebase_app() -> firebase_admin.App:
+    """The Admin SDK for the same project as Firestore. FIREBASE_AUTH_EMULATOR_HOST points it at the emulator."""
+    return firebase_admin.initialize_app(options={"projectId": get_firestore().project})
+
+
+def emulated() -> bool:
+    return bool(os.environ.get("FIREBASE_AUTH_EMULATOR_HOST"))
+
+
+def allowed(email: str | None, settings: Settings) -> bool:
+    wanted = {e.strip().lower() for e in settings.allowed_emails.split(",") if e.strip()}
+    return bool(email) and email.lower() in wanted
+
+
+def check_origin(request: Request, settings: Settings) -> None:
+    """Browsers send Origin on cross-site writes; a write from anywhere but the hub is refused."""
+    origin = request.headers.get("origin")
+    if request.method in WRITES and origin and origin.rstrip("/") != settings.hub_url.rstrip("/"):
+        raise HTTPException(403, "request from another site")
+
+
+def _key(cookie: str) -> str:
+    return hashlib.sha256(cookie.encode()).hexdigest()
+
+
+def session_claims(cookie: str) -> dict:
+    now = time.time()
+    hit = _checked.get(_key(cookie))
+    if hit and hit[0] > now:
+        return hit[1]
+    try:
+        claims = auth.verify_session_cookie(cookie, check_revoked=True, app=firebase_app())
+    except (auth.InvalidSessionCookieError, auth.RevokedSessionCookieError, auth.UserDisabledError, ValueError):
+        raise HTTPException(401, "sign in again") from None
+    for key in [k for k, (until, _) in _checked.items() if until <= now]:
+        del _checked[key]
+    _checked[_key(cookie)] = (now + CACHE_SECONDS, claims)
+    return claims
+
+
+def forget(cookie: str) -> None:
+    _checked.pop(_key(cookie), None)
+
+
+def current_db(request: Request, client: firestore.Client = Depends(get_firestore),
+               settings: Settings = Depends(get_settings)) -> Db:
+    check_origin(request, settings)
+    cookie = request.cookies.get(SESSION_COOKIE)
+    if not cookie:
+        raise HTTPException(401, "sign in first")
+    claims = session_claims(cookie)
+    if not allowed(claims.get("email"), settings):
+        raise HTTPException(403, "this account isn't allowed in")
+    request.state.claims = claims
+    return Db(client, claims["uid"])

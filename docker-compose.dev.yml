@@ -20,6 +20,10 @@ services:
       FIRESTORE_EMULATOR_HOST: emulators:8080
       FIREBASE_AUTH_EMULATOR_HOST: emulators:9099
       GOOGLE_CLOUD_PROJECT: demo-fid-affiliate-hub
+      # The browser talks to the Vite dev server, which proxies /api here: writes come from that origin.
+      HUB_URL: http://localhost:5173
+      # Emulator test accounts only (the login screen's "Usuário de teste" button signs in as the first).
+      ALLOWED_EMAILS: teste@exemplo.com,teste2@exemplo.com
     ports:
       - "127.0.0.1:8000:8000"
     command: uv run uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload
