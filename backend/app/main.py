@@ -6,7 +6,7 @@ from alembic.config import Config
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
-from app.api import bio, drafts, health, jobs, llm, media, overview, posts, products, tiktok
+from app.api import bio, drafts, health, integrations, jobs, llm, media, overview, posts, products, tiktok
 from app.api import settings as settings_api
 from app.config import get_settings
 
@@ -71,7 +71,7 @@ def create_app(
 
     app = FastAPI(title="Affiliate Hub", lifespan=lifespan)
     app.state.scheduler = None
-    for router in (health, overview, products, drafts, posts, jobs, settings_api, llm, bio, media, tiktok):
+    for router in (health, overview, products, drafts, posts, jobs, settings_api, llm, bio, media, tiktok, integrations):
         app.include_router(router.router, prefix="/api")
     mount_spa(app, Path(static_dir or get_settings().static_dir))
     return app

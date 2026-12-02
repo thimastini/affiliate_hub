@@ -16,6 +16,8 @@ import {
   type PostingWindow,
   type Product,
   type SettingsData,
+  type IntegrationName,
+  type IntegrationsStatus,
   type TikTokMode,
   type TikTokStatus,
 } from "./client";
@@ -169,13 +171,23 @@ export const useSaveBioSettings = () =>
 
 export const usePublishBio = () => useInvalidating(() => api.post<BioSettings>("/bio/publish"), [["bioSettings"]]);
 
+export const useIntegrations = () =>
+  useQuery({ queryKey: ["integrations"], queryFn: () => api.get<IntegrationsStatus>("/integrations") });
+
+export const useToggleIntegration = () =>
+  useInvalidating(
+    (v: { name: IntegrationName; enabled: boolean }) => api.put<IntegrationsStatus>(`/integrations/${v.name}`, { enabled: v.enabled }),
+    [["integrations"], ["tiktok"]],
+  );
+
 export const useTikTokStatus = () =>
   useQuery({ queryKey: ["tiktok"], queryFn: () => api.get<TikTokStatus>("/tiktok/status") });
 
 export const useSetTikTokMode = () =>
-  useInvalidating((mode: TikTokMode) => api.put<TikTokStatus>("/settings/tiktok", { mode }), [["tiktok"]]);
+  useInvalidating((mode: TikTokMode) => api.put<TikTokStatus>("/settings/tiktok", { mode }), [["tiktok"], ["integrations"]]);
 
-export const useDisconnectTikTok = () => useInvalidating(() => api.post<TikTokStatus>("/tiktok/disconnect"), [["tiktok"]]);
+export const useDisconnectTikTok = () =>
+  useInvalidating(() => api.post<TikTokStatus>("/tiktok/disconnect"), [["tiktok"], ["integrations"]]);
 
 export const useLlmSettings = () => useQuery(llmSettingsQuery);
 

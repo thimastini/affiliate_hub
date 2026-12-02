@@ -23,7 +23,7 @@ from app.models import Setting
 AUTH_URL = "https://www.tiktok.com/v2/auth/authorize/"
 TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/"
 SCOPES = "user.info.basic,video.upload"
-MODES = ("off", "inbox", "upload_post")
+MODES = ("off", "inbox", "upload_post")  # "off" is the switch turned off; the other two are the modes
 STATE_TTL = 15 * 60  # seconds a login attempt stays valid
 REFRESH_MARGIN = 10 * 60  # renew the access token this long before it expires
 
@@ -49,15 +49,32 @@ def _put(session: Session, key: str, value: dict | None) -> None:
     session.commit()
 
 
+def settings(session: Session) -> dict:
+    """{"enabled": bool, "mode": "inbox" | "upload_post"}; older saves used mode "off" for disabled."""
+    saved = _get(session, "tiktok")
+    stored = saved.get("mode", "off")
+    chosen = stored if stored in ("inbox", "upload_post") else "inbox"
+    return {"enabled": bool(saved.get("enabled", stored in ("inbox", "upload_post"))), "mode": chosen}
+
+
 def mode(session: Session) -> str:
-    m = _get(session, "tiktok").get("mode", "off")
-    return m if m in MODES else "off"
+    """The mode in effect: "off" while the switch is off."""
+    s = settings(session)
+    return s["mode"] if s["enabled"] else "off"
 
 
 def set_mode(session: Session, value: str) -> None:
     if value not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
-    _put(session, "tiktok", {**_get(session, "tiktok"), "mode": value})
+    if value == "off":
+        set_enabled(session, False)
+        return
+    _put(session, "tiktok", {**_get(session, "tiktok"), "mode": value, "enabled": True})
+
+
+def set_enabled(session: Session, value: bool) -> None:
+    current = settings(session)
+    _put(session, "tiktok", {**_get(session, "tiktok"), "mode": current["mode"], "enabled": value})
 
 
 def redirect_uri(settings: Settings) -> str:

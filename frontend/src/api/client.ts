@@ -214,10 +214,21 @@ export interface BioSettings {
 export type TikTokMode = "off" | "inbox" | "upload_post";
 
 export interface TikTokStatus {
-  mode: TikTokMode;
+  enabled: boolean;
+  mode: Exclude<TikTokMode, "off">;
   inbox: { configured: boolean; redirect_uri: string; connected: boolean; expires_at: number | null };
   upload_post: { configured: boolean };
 }
+
+export interface IntegrationsStatus {
+  publish_enabled: boolean;
+  shopee: { enabled: boolean; configured: boolean };
+  telegram: { enabled: boolean; configured: boolean };
+  pinterest: { enabled: boolean; token: boolean; board: boolean; sandbox: boolean };
+  tiktok: TikTokStatus;
+}
+
+export type IntegrationName = "shopee" | "telegram" | "pinterest" | "tiktok";
 
 export interface LlmCall {
   id: number;

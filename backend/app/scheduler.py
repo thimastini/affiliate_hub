@@ -15,7 +15,7 @@ from app.connectors.registry import get_connector
 from app.jobs.conversions import import_conversions
 from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers, score_products
-from app.services import bio, tiktok
+from app.services import bio, integrations, tiktok
 from app.jobs.publishing import publish_due
 from app.llm.openrouter import OpenRouterClient
 from app.models import JobRun, Setting
@@ -44,6 +44,8 @@ class JobSpec:
 
 
 def _ingest(session: Session, ctx: JobContext):
+    if not integrations.enabled(session, "shopee"):
+        return "Shopee is switched off in Ajustes"
     try:
         count = ingest_offers(session, ctx.connector)
     except Exception:
@@ -71,7 +73,8 @@ JOBS: dict[str, JobSpec] = {
         ),
         JobSpec(
             "import_conversions",
-            lambda s, ctx: f"{import_conversions(s, ctx.connector, now_utc())} conversions imported",
+            lambda s, ctx: f"{import_conversions(s, ctx.connector, now_utc())} conversions imported"
+            if integrations.enabled(s, "shopee") else "Shopee is switched off in Ajustes",
             "0 3 * * *",
         ),
     )
@@ -82,10 +85,10 @@ def make_context(settings: Settings, session: Session | None = None) -> JobConte
     connector = get_connector(settings)
     # Sample data must never reach a real channel, whatever PUBLISH_ENABLED says.
     enabled = settings.publish_enabled and (connector.program != "fixture" or settings.allow_fixture_publish)
-    publishers: dict[str, Publisher] = {
-        "telegram": TelegramPublisher(settings.telegram_bot_token, settings.telegram_channel_id, enabled)
-    }
-    if settings.pinterest_access_token and settings.pinterest_board_id:  # no board yet: skip, don't dry-run
+    publishers: dict[str, Publisher] = {}
+    if integrations.enabled(session, "telegram"):
+        publishers["telegram"] = TelegramPublisher(settings.telegram_bot_token, settings.telegram_channel_id, enabled)
+    if settings.pinterest_access_token and settings.pinterest_board_id and integrations.enabled(session, "pinterest"):  # no board yet: skip, don't dry-run
         # Sandbox pins are private to the app owner, so sample data may go there.
         pin_enabled = settings.publish_enabled and (
             settings.pinterest_sandbox or connector.program != "fixture" or settings.allow_fixture_publish

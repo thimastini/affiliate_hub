@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDashed, Plus, Save } from "lucide-react";
+import { Plus, Save } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { Niche, PostingWindow } from "../api/client";
@@ -9,14 +9,13 @@ import { Field, Input } from "../components/ui/field";
 import { ErrorNote, Loading, PageHeader, Panel } from "../ui";
 import { AiModels } from "./AiModels";
 import { BioSettings } from "./BioSettings";
-import { TikTokSettings } from "./TikTokSettings";
+import { Integrations } from "./Integrations";
 import { jobNames } from "./Jobs";
 
 const sections = [
-  { id: "conexoes", label: "Conexões" },
+  { id: "integracoes", label: "Integrações" },
   { id: "ia", label: "Modelos de IA" },
   { id: "bio", label: "Página de links" },
-  { id: "tiktok", label: "TikTok" },
   { id: "nichos", label: "Nichos" },
   { id: "horarios", label: "Horários de publicação" },
   { id: "agenda", label: "Agenda das rotinas" },
@@ -138,17 +137,6 @@ function WindowEditor({ initial }: { initial: PostingWindow }) {
   );
 }
 
-function Connection({ ok, name, children }: { ok: boolean; name: string; children: ReactNode }) {
-  return (
-    <li className="flex items-start gap-3">
-      {ok ? <CircleCheck className="mt-0.5 size-5 shrink-0 text-earned" /> : <CircleDashed className="mt-0.5 size-5 shrink-0 text-muted" />}
-      <span>
-        <strong className="block">{name}</strong>
-        <span className="text-sm text-muted">{children}</span>
-      </span>
-    </li>
-  );
-}
 
 export default function Settings() {
   const { data, isLoading, error } = useSettings();
@@ -159,7 +147,6 @@ export default function Settings() {
         {error ? <ErrorNote error={error} /> : <Loading rows={5} />}
       </>
     );
-  const c = data.connectors;
   return (
     <>
       <PageHeader title="Ajustes" />
@@ -176,34 +163,14 @@ export default function Settings() {
           </ul>
         </nav>
         <div className="min-w-0 space-y-12">
-          <Section id="conexoes" title="Conexões" intro="Chaves ficam no arquivo .env do servidor e nunca aparecem aqui.">
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Connection ok={c.shopee === "configured"} name="Shopee">
-                {c.shopee === "configured" ? "Conectada à API de afiliados." : "Sem chaves, usando dados de exemplo."}
-              </Connection>
-              <Connection ok={c.telegram === "configured"} name="Telegram">
-                {c.telegram === "configured" ? "Bot e canal configurados." : "Bot ou canal não configurado."}
-              </Connection>
-              <Connection ok={c.pinterest !== "missing"} name="Pinterest">
-                {c.pinterest === "configured"
-                  ? "Conectado: os pins saem no seu perfil."
-                  : c.pinterest === "sandbox"
-                    ? "Sandbox: os pins só aparecem para você, para testar."
-                    : "Sem token ou pasta (board). Veja docs/11-pinterest-setup.md."}
-              </Connection>
-              <Connection ok={c.publish_enabled} name="Publicação">
-                {c.publish_enabled ? "Ativa: posts são enviados de verdade." : "Desativada: posts só são simulados."}
-              </Connection>
-            </ul>
+          <Section id="integracoes" title="Integrações" intro="Ligue ou desligue cada uma. As chaves ficam no arquivo .env do servidor e nunca aparecem aqui.">
+            <Integrations />
           </Section>
           <Section id="ia" title="Modelos de IA" intro="Quem escreve os textos dos rascunhos.">
             <AiModels />
           </Section>
           <Section id="bio" title="Página de links" intro="A página pública do link na bio, com cada achado, seu número e seu link.">
             <BioSettings />
-          </Section>
-          <Section id="tiktok" title="TikTok" intro="Como os posts chegam ao TikTok. Dá para testar os dois modos e trocar quando quiser.">
-            <TikTokSettings />
           </Section>
           <Section id="nichos" title="Nichos" intro="A busca de ofertas usa as palavras-chave dos nichos ativos, separadas por vírgula.">
             <NichesEditor initial={data.niches} />
