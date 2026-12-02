@@ -52,9 +52,9 @@ Estimate for 3 people on an ordinary day:
 | Drafts and AI call logs (~10 drafts per person) | ~150 | ~300 |
 | Posts (~10 per person, up to 6 channels, plus a post counter) | ~200 | ~600 |
 | Scheduler: 288 publishing checks a day per person, one job-status write each, settings cached per run | ~900 | ~5,000 |
-| Link page rebuild, only after something was published (~10 a day per person, 2 pages, 100 newest items) | 0 | ~6,000 |
+| Link page rebuild, only after something changed (its item list is kept on the server's disk) | 0 | ~0 |
 | Hub use (~30 page loads a day per person; lists paged at 50; totals via count and sum; job status from memory, no polling reads; media served by path with no lookup) | ~100 | ~15,000 |
-| **Total** | **~1,500 (7%)** | **~27,000 (55%)** |
+| **Total** | **~1,500 (7%)** | **~21,000 (42%)** |
 
 The rules that make this hold, all part of the design:
 - The search scores Shopee's results in memory and saves only the winners.
@@ -102,7 +102,7 @@ All access is server-side through the Admin SDK. Firestore security rules deny e
 
 | Path | Contents (main fields) |
 |---|---|
-| `users/{uid}` | email, display name, handle, `post_seq` (counter), settings: `llm`, `posting_window`, `schedules`, `integrations` (on/off), `tiktok_mode`, `bio` (title, subtitle, photo URL, social links, custom links), `products_per_day` |
+| `users/{uid}` | email, display name, handle, `post_seq` (counter), settings: `llm`, `posting_window`, `schedules`, `integrations` (on/off), `tiktok_mode`, `bio` (title, subtitle, photo URL, social links, custom links), `drafts_per_day` (default 5, 1–30) |
 | `users/{uid}/private/{name}` | Secrets and tokens: `shopee` (app id, secret), `telegram` (channel id), `pinterest_tokens` (+ board), `instagram_tokens`, `tiktok_tokens`, `youtube_tokens`. Never returned by the API. |
 | `users/{uid}/niches/{id}` | name, keywords, enabled |
 | `users/{uid}/products/{program}_{external_id}` | title, url, image, price, rating, sales, shop, niche id, pinned, excluded, score, the latest commission and extra commission, seen_at, updated_at, program (`shopee` or `fixture`) |
@@ -132,8 +132,11 @@ Two related changes:
   - **Telegram:** each person adds the shared bot as an admin of their channel and enters the channel. A "test" button sends a message to check it.
   - **Pinterest:** becomes an OAuth login, like TikTok: our app, each person's account, then a board picker. Sandbox stays an option while the app is on Trial access.
 - **Scheduler:** one APScheduler with one job per person per task (`publish_due:<uid>` and so on), each using that person's own schedule. Jobs for one person never run twice at once. A person's job builds its context from their settings and secrets, read once per run.
-- **Quality-first search:** for each enabled niche and keyword, fetch up to 3 pages, combine and dedupe, and score in memory. Then read the top ~30 candidates' docs in one `get_all` to drop excluded ones and spot existing ones. Only the top `products_per_day` (default 10) are saved, plus updates to pinned products. Drafts are built from those as today.
+- **Quality-first search:** for each enabled niche and keyword, fetch up to 3 pages, combine and dedupe, and score in memory. Then read the top ~30 candidates' docs in one `get_all` to drop excluded ones and spot existing ones. Only about twice `drafts_per_day` are saved (the spares cover rejections), plus updates to pinned products. - **Drafts per day:** one total across all niches, default 5, adjustable from 1 to 30 in Ajustes. It replaces today's 5 per niche. Niches take turns: each puts forward its best unposted product, then its second best, until the total is reached. A niche with no good candidate that day passes its turn instead of filling it with a weak product.
+- **Capacity check:** a draft costs about 20 writes and 26 reads over its life (6 channels, worst case). Fixed costs are about 2,400 reads and 350 writes per person per day. So the free tier allows about 300 drafts per person per day, and the 30 cap is far below that. The real ceilings are YouTube's ~100 uploads a day for the whole project, Instagram's 50–100 posts a day per account, and the AI's rate limits.
+- **Retention:** rejected and expired drafts, with their posts, AI logs and media files, are deleted after 90 days. That keeps stored data well under 1 GiB (about 20 KB per draft).
 - **Link-page rebuild:** after a publishing run that published something, after a manual link copy, after a change to bio settings, and after the daily search (for fresh prices).
+- **Link-page item list on disk:** each person's page items (the 100 newest per platform page) are kept as `items.json` next to the HTML, on the server, not in Firestore. A new post is added to the file, and the daily search's fresh prices are applied to it, so rebuilding reads nothing from Firestore. If the file is missing, it's rebuilt once from the posts (~200 reads).
 - **Sample data per person:**
   - A person without Shopee keys runs on the fixture connector. They get sample products and drafts to try the hub, and their posts are always dry runs, whatever `PUBLISH_ENABLED` says.
   - Posts and products with program `fixture` never appear on a link page.
