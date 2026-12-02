@@ -1,4 +1,4 @@
-import { ChevronDown, Download, Play, Search, Send, WandSparkles } from "lucide-react";
+import { ChevronDown, Download, Eraser, Play, Search, Send, WandSparkles } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { useJobRuns, useJobs, useRunJob } from "../api/hooks";
@@ -12,6 +12,7 @@ export const jobNames: Record<string, { label: string; does: string; icon?: Reac
   build_drafts: { label: "Criar rascunhos", does: "Cria rascunhos de post para os produtos mais bem pontuados.", icon: <WandSparkles /> },
   publish_due: { label: "Publicar aprovados", does: "Publica o próximo rascunho aprovado cujo horário chegou.", icon: <Send /> },
   import_conversions: { label: "Importar comissões", does: "Traz os pedidos e comissões dos últimos 30 dias.", icon: <Download /> },
+  cleanup: { label: "Limpar antigos", does: "Apaga rascunhos recusados ou vencidos há mais de 90 dias e registros com mais de 30.", icon: <Eraser /> },
 };
 
 function Runs({ name, lastRunAt }: { name: string; lastRunAt: string | null | undefined }) {

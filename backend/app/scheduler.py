@@ -17,6 +17,7 @@ from app.jobs.conversions import import_conversions
 from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers
 from app.jobs.publishing import publish_due
+from app.jobs.retention import cleanup
 from app.llm.openrouter import OpenRouterClient
 from app.publishers.base import Publisher
 from app.publishers.instagram import InstagramPublisher
@@ -94,6 +95,7 @@ JOBS: dict[str, JobSpec] = {
             if integrations.enabled(db, "shopee") else "Shopee is switched off in Ajustes",
             "0 3 * * *",
         ),
+        JobSpec("cleanup", lambda db, ctx: f"{cleanup(db, now_utc())} old records deleted", "30 4 * * *"),
     )
 }
 
