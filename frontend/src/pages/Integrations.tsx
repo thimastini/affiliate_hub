@@ -1,9 +1,10 @@
 import { AtSign, Camera, Clapperboard, Film, MonitorPlay, Pin, Send, Store } from "lucide-react";
-import type { ReactNode } from "react";
+import { Tabs as TabsPrimitive } from "radix-ui";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { IntegrationName, IntegrationsStatus, PostFormat, PublishingChannel } from "../api/client";
 import { useIntegrations, useSaveFormats, useToggleIntegration } from "../api/hooks";
-import { Switch, Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/controls";
+import { Switch, Tabs, TabsContent } from "../components/ui/controls";
 import { cn } from "../lib/utils";
 import { ErrorNote, Loading } from "../ui";
 import { MetaSettings } from "./MetaSettings";
@@ -36,14 +37,65 @@ const offMeans: Record<IntegrationName, string> = {
   youtube: "Desligado, nada vai para o YouTube. Título e descrição continuam na aba Vídeo para postar à mão.",
 };
 
-function ready(name: IntegrationName, s: IntegrationsStatus): boolean {
-  if (name === "shopee") return s.shopee.configured;
-  if (name === "telegram") return s.telegram.configured;
-  if (name === "pinterest") return s.pinterest.connected && !!s.pinterest.board_id;
-  if (name === "instagram" || name === "facebook") return s[name].state === "ready";
-  if (name === "threads") return s.threads.state === "ready";
-  if (name === "youtube") return s.youtube.connected;
-  return s.tiktok.inbox.connected;
+type Tone = "ok" | "todo" | "off";
+
+/** One short line saying where this channel's posts go, or what's still missing. */
+function status(name: IntegrationName, s: IntegrationsStatus): { tone: Tone; text: string } {
+  const ok = (text: string | null | undefined, fallback: string) => ({ tone: "ok" as const, text: text || fallback });
+  const todo = (text: string) => ({ tone: "todo" as const, text });
+  if (!s[name].enabled) return { tone: "off", text: "Desligado" };
+  switch (name) {
+    case "shopee":
+      return s.shopee.configured ? ok(s.shopee.keys.source === "own" ? "Suas chaves" : "Chaves do hub", "") : todo("Sem chaves");
+    case "telegram":
+      if (!s.telegram.bot_configured) return todo("Servidor sem bot");
+      return s.telegram.channel ? ok(s.telegram.channel.title, "Canal conectado") : todo("Escolha um canal");
+    case "pinterest":
+      if (!s.pinterest.configured) return todo("Servidor sem chaves");
+      if (!s.pinterest.connected) return todo("Falta conectar");
+      return s.pinterest.board_id ? ok(s.pinterest.board_name, "Pasta escolhida") : todo("Escolha uma pasta");
+    case "instagram":
+    case "facebook": {
+      const m = s[name];
+      if (!m.configured) return todo("Servidor sem chaves");
+      if (m.state === "ready") return ok(m.name && name === "instagram" ? `@${m.name}` : m.name, "Conectado");
+      return todo({ not_connected: "Falta conectar", expired: "O login expirou", missing: "Não escolhido no login",
+        no_permission: "Sem permissão para publicar" }[m.state]);
+    }
+    case "threads":
+      if (!s.threads.configured) return todo("Servidor sem chaves");
+      if (s.threads.state === "ready") return ok(s.threads.name && `@${s.threads.name}`, "Conectado");
+      return todo(s.threads.state === "expired" ? "O login expirou" : "Falta conectar");
+    case "tiktok":
+      if (!s.tiktok.inbox.configured) return todo("Servidor sem chaves");
+      return s.tiktok.inbox.connected ? ok("Conectado", "") : todo("Falta conectar");
+    case "youtube":
+      if (!s.youtube.configured) return todo("Servidor sem chaves");
+      return s.youtube.connected ? ok(s.youtube.channel, "Conectado") : todo("Falta conectar");
+  }
+}
+
+const toneText: Record<Tone, string> = { ok: "text-earned", todo: "text-warn", off: "text-muted" };
+
+/** A row in the channel list: the platform, and in words where its posts go or what's missing. */
+function Row({ t, st }: { t: (typeof tabs)[number]; st: { tone: Tone; text: string } }) {
+  return (
+    <TabsPrimitive.Trigger
+      value={t.name}
+      className={cn(
+        "group relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-raised",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+        "data-[state=active]:bg-selected",
+        "before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary before:opacity-0 data-[state=active]:before:opacity-100",
+      )}
+    >
+      <span className="text-muted group-data-[state=active]:text-ink [&_svg]:size-4">{t.icon}</span>
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold">{t.label}</span>{" "}
+        <span className={cn("block text-xs", toneText[st.tone])}>{st.text}</span>
+      </span>
+    </TabsPrimitive.Trigger>
+  );
 }
 
 function Body({ name, s }: { name: IntegrationName; s: IntegrationsStatus }) {
@@ -122,12 +174,39 @@ function FormatPicker({ channel, s }: { channel: PublishingChannel; s: Integrati
   );
 }
 
-/** One tab per integration: what it does, a switch to turn it on or off, its setup state and settings. */
+const groups: { title: string; names: IntegrationName[] }[] = [
+  { title: "De onde vêm os produtos", names: ["shopee"] },
+  { title: "Onde os posts saem", names: ["telegram", "pinterest", "instagram", "facebook", "threads", "tiktok", "youtube"] },
+];
+
+/** Every integration in one list, each saying in words how it stands; the chosen one's settings open beside it. */
 export function Integrations() {
   const { data, isLoading, error } = useIntegrations();
   const toggle = useToggleIntegration();
+  const fromHash = () => tabs.find((t) => `#${t.name}` === window.location.hash)?.name;
+  const [open, setOpen] = useState<IntegrationName>(() => fromHash() ?? "shopee");
+  const detail = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // A link to #threads (say) while Ajustes is already open picks that channel too.
+    const follow = () => {
+      const name = fromHash();
+      if (name) setOpen(name);
+    };
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
   if (error) return <ErrorNote error={error} />;
   if (isLoading || !data) return <Loading rows={2} />;
+
+  const channels = groups[1].names;
+  const live = channels.filter((n) => status(n, data).tone === "ok").length;
+  const choose = (value: string) => {
+    setOpen(value as IntegrationName);
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${value}`);
+    // Below xl the settings sit under the list: bring them into view.
+    if (window.matchMedia("(max-width: 1279px)").matches) detail.current?.scrollIntoView({ block: "start" });
+  };
+
   return (
     <>
       {!data.publish_enabled && (
@@ -135,53 +214,60 @@ export function Integrations() {
           Publicação desativada no servidor (PUBLISH_ENABLED): os posts são só simulados e não saem de verdade.
         </p>
       )}
-      <Tabs defaultValue={tabs.find((t) => `#${t.name}` === window.location.hash)?.name ?? "shopee"}>
-        <TabsList aria-label="Integrações" className="no-scrollbar mb-5 max-w-full overflow-x-auto">
-          {tabs.map((t) => (
-            <TabsTrigger key={t.name} value={t.name}>
-              {t.icon} {t.label}
-              {/* Green: on and set up. Yellow: on but missing setup. Grey: off. */}
-              <span
-                aria-hidden
-                className={cn(
-                  "size-1.5 rounded-full",
-                  !data[t.name].enabled ? "bg-muted/50" : ready(t.name, data) ? "bg-earned" : "bg-warn",
-                )}
-              />
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {tabs.map((t) => {
-          const on = data[t.name].enabled;
-          return (
-            <TabsContent key={t.name} value={t.name} className="space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
-                <div className="max-w-xl">
-                  <h3 className="font-display text-lg font-semibold">{t.label}</h3>
-                  <p className="text-sm text-muted">{t.does}</p>
+      <Tabs value={open} onValueChange={choose} orientation="vertical" className="grid gap-6 xl:grid-cols-[14rem_1fr]">
+        <div className="border-b border-line pb-5 xl:border-r xl:border-b-0 xl:pb-0 xl:pr-4">
+          <p className="mb-4 max-w-md text-sm">
+            {live === 0
+              ? "Nenhuma rede pronta: os posts aprovados ainda não saem do hub."
+              : `Os posts aprovados saem em ${live} de ${channels.length} redes.`}
+          </p>
+          <TabsPrimitive.List aria-label="Integrações" className="space-y-5">
+            {groups.map((g) => (
+              <div key={g.title} role="presentation">
+                <h3 className="mb-1 px-3 text-xs font-semibold text-muted">{g.title}</h3>
+                <div role="presentation" className="grid gap-0.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1">
+                  {g.names.map((n) => {
+                    const t = tabs.find((x) => x.name === n)!;
+                    return <Row key={n} t={t} st={status(n, data)} />;
+                  })}
                 </div>
-                <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
-                  {on ? "Ligado" : "Desligado"}
-                  <Switch
-                    checked={on}
-                    aria-label={`${on ? "Desligar" : "Ligar"} ${t.label}`}
-                    onCheckedChange={(enabled) =>
-                      toggle.mutate(
-                        { name: t.name, enabled },
-                        {
-                          onSuccess: () => toast.success(`${t.label} ${enabled ? "ligado" : "desligado"}`),
-                          onError: (e) => toast.error(e.message),
-                        },
-                      )
-                    }
-                  />
-                </label>
               </div>
-              {on ? <Body name={t.name} s={data} /> : <p className="text-sm text-muted">{offMeans[t.name]}</p>}
-              {on && t.name !== "shopee" && <FormatPicker channel={t.name} s={data} />}
-            </TabsContent>
-          );
-        })}
+            ))}
+          </TabsPrimitive.List>
+        </div>
+        <div ref={detail} className="min-w-0 scroll-mt-16">
+          {tabs.map((t) => {
+            const on = data[t.name].enabled;
+            return (
+              <TabsContent key={t.name} value={t.name} className="space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
+                  <div className="max-w-xl">
+                    <h3 className="font-display text-lg font-semibold">{t.label}</h3>
+                    <p className="text-sm text-muted">{t.does}</p>
+                  </div>
+                  <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+                    {on ? "Ligado" : "Desligado"}
+                    <Switch
+                      checked={on}
+                      aria-label={`${on ? "Desligar" : "Ligar"} ${t.label}`}
+                      onCheckedChange={(enabled) =>
+                        toggle.mutate(
+                          { name: t.name, enabled },
+                          {
+                            onSuccess: () => toast.success(`${t.label} ${enabled ? "ligado" : "desligado"}`),
+                            onError: (e) => toast.error(e.message),
+                          },
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+                {on ? <Body name={t.name} s={data} /> : <p className="text-sm text-muted">{offMeans[t.name]}</p>}
+                {on && t.name !== "shopee" && <FormatPicker channel={t.name} s={data} />}
+              </TabsContent>
+            );
+          })}
+        </div>
       </Tabs>
     </>
   );
