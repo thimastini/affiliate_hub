@@ -639,7 +639,7 @@ function QueueTile({ draft, current, onSelect }: { draft: Draft; current: boolea
         )}
       >
         {draft.image_url ? (
-          <img src={draft.image_url} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg object-cover" />
+          <img src={draft.image_url} alt="" loading="lazy" draggable={false} className="size-12 shrink-0 rounded-lg object-cover" />
         ) : (
           <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-raised text-muted">
             <ImageIcon className="size-5" />
@@ -657,12 +657,48 @@ function QueueTile({ draft, current, onSelect }: { draft: Draft; current: boolea
   );
 }
 
+/** Lets a mouse drag the shelf sideways (touch already swipes). A drag past a few pixels isn't a click on a tile. */
+function useDragScroll<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const start = useRef<{ x: number; left: number } | null>(null);
+  const dragged = useRef(false);
+  const stop = () => {
+    start.current = null;
+  };
+  return {
+    ref,
+    onPointerDown: (e: React.PointerEvent<T>) => {
+      if (e.pointerType !== "mouse" || e.button !== 0 || !ref.current) return;
+      start.current = { x: e.clientX, left: ref.current.scrollLeft };
+      dragged.current = false;
+    },
+    onPointerMove: (e: React.PointerEvent<T>) => {
+      const s = start.current;
+      if (!s || !ref.current) return;
+      const dx = e.clientX - s.x;
+      if (!dragged.current && Math.abs(dx) < 5) return;
+      if (!dragged.current) ref.current.setPointerCapture(e.pointerId);
+      dragged.current = true;
+      ref.current.scrollLeft = s.left - dx;
+    },
+    onPointerUp: stop,
+    onPointerCancel: stop,
+    onClickCapture: (e: React.MouseEvent<T>) => {
+      if (!dragged.current) return;
+      dragged.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+  };
+}
+
 /** The drafts of a tab as a shelf of tiles, one open below at full width. */
 function DraftQueue({ drafts }: { drafts: Draft[] }) {
   const [chosen, setChosen] = useState<{ id: string; index: number } | null>(null);
   const index = queueIndex(drafts.map((d) => d.id), chosen);
   const open = (i: number) => setChosen({ id: drafts[i].id, index: i });
   const draft = drafts[index];
+  const shelf = useDragScroll<HTMLOListElement>();
   return (
     <div className="space-y-5">
       {drafts.length > 1 && (
@@ -680,7 +716,7 @@ function DraftQueue({ drafts }: { drafts: Draft[] }) {
               </Button>
             </div>
           </div>
-          <ol className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-1">
+          <ol {...shelf} className="no-scrollbar -mx-1 flex cursor-grab gap-2 overflow-x-auto px-1 py-1 select-none active:cursor-grabbing">
             {drafts.map((d, i) => (
               <QueueTile key={d.id} draft={d} current={i === index} onSelect={() => open(i)} />
             ))}
