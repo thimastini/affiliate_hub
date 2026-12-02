@@ -68,6 +68,18 @@ export function PinterestSettings({ status }: { status: PinterestStatus }) {
         </label>
       )}
       {boards.error && <p className="text-sm text-fail">{boards.error.message}</p>}
+      <p className="max-w-2xl text-sm text-muted">
+        Dica: o Pinterest também liga sua conta de afiliado da Shopee direto no app dele, e aí você pode marcar produtos da Shopee nos seus
+        próprios pins.{" "}
+        <a
+          className="underline"
+          href="https://create.pinterest.com/pt-br/blog/shopee-affiliate-linking/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Como ligar a Shopee no Pinterest
+        </a>
+      </p>
       <p className="text-xs text-muted">
         URI de redirecionamento no app do Pinterest: <code>{status.redirect_uri}</code>.
       </p>

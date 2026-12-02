@@ -35,6 +35,7 @@ export default function Posts() {
                   <th className={th}>Produto</th>
                   <th className={th}>Canal</th>
                   <th className={th}>Rastreio</th>
+                  <th className={`${th} text-right`}>Cliques na página</th>
                   <th className={`${th} text-right`}>Comissão</th>
                 </tr>
               </thead>
@@ -69,6 +70,7 @@ export default function Posts() {
                     <td className={td}>
                       <code className="rounded bg-raised px-1.5 py-0.5 text-xs">{p.sub_id}</code>
                     </td>
+                    <td className={cn(td, "text-right", !p.page_clicks && "text-muted")}>{p.page_clicks ?? "—"}</td>
                     <td className={cn(td, "text-right font-semibold", Number(p.commission) > 0 ? "text-earned" : "text-muted")}>
                       {formatBRL(p.commission)}
                     </td>

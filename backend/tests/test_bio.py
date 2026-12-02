@@ -229,3 +229,42 @@ def test_each_language_opens_with_a_short_summary():
         assert '<aside class="tag-summary"' in pt and '<aside class="tag-summary"' in en
         assert promise in pt and "In short" in en
         assert '<a class="brand" href="../">' in html  # the mark leads back to the deals page
+
+
+def _click(number, status=204, method="POST"):
+    return json.dumps({"msg": "handled request", "request": {"method": method, "uri": f"/c/{number}"}, "status": status})
+
+
+def test_clicks_are_counted_from_caddys_log_including_rolled_files(fs, tmp_path, monkeypatch):
+    import gzip
+
+    from app.store.users import ensure_user
+
+    ensure_user(fs, "u1", "u1@example.com", "Owner")
+    ensure_user(fs, "u2", "u2@example.com", "Other")
+    (tmp_path / "clicks.log").write_text(
+        "\n".join([_click(7), _click(7), _click(8), _click(9, status=405, method="GET"), "not json", _click("x")]) + "\n"
+    )
+    with gzip.open(tmp_path / "clicks-2026-11-30T10-00-00.000.log.gz", "wt") as f:
+        f.write(_click(7) + "\n")
+    monkeypatch.setattr(get_settings(), "click_log_dir", str(tmp_path))
+    assert bio.clicks(Db(fs, "u1")) == {7: 3, 8: 1}
+    assert bio.clicks(Db(fs, "u2")) == {}  # only the page owner's page is logged
+
+
+def test_clicks_are_empty_without_a_log_folder(person, tmp_path, monkeypatch):
+    assert bio.clicks(person) == {}
+    monkeypatch.setattr(get_settings(), "click_log_dir", str(tmp_path / "missing"))
+    assert bio.clicks(person) == {}
+
+
+def test_posts_list_carries_page_clicks(client, did, monkeypatch):  # noqa: F811
+    client.post(f"/api/drafts/{did}/links", json={"channel": "instagram"})
+    number = client.get("/api/posts").json()[0]["id"]
+    monkeypatch.setattr(bio, "clicks", lambda db: {number: 5})
+    assert client.get("/api/posts").json()[0]["page_clicks"] == 5
+
+
+def test_page_script_counts_card_clicks_on_its_own_site():
+    js = (bio.ASSETS / "bio.js").read_text()
+    assert 'sendBeacon("/c/"' in js

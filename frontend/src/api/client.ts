@@ -136,6 +136,8 @@ export interface Post {
   external_post_id: string | null;
   published_at: string;
   product_title: string;
+  /** Clicks on its card on the public link page; null when the post never appears there. */
+  page_clicks: number | null;
   commission: Money;
 }
 

@@ -8,13 +8,15 @@ Each person's items and page settings live in one JSON file on the server (data_
 kept up to date when posts go out or drafts change, so rendering the page reads no documents.
 """
 
+import gzip
 import json
 import logging
 import os
+import re
 import secrets
 import shutil
 import threading
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -371,7 +373,7 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 
 <h2>Na página de achadinhos</h2>
 <p>Ela reúne produtos que indicamos, cada um com um link de afiliado. Quando você compra por um desses links, a loja pode nos pagar uma comissão, sem custo extra para você.</p>
-<p>Nenhum dado pessoal é pedido ou guardado por esta página: não há cadastro, formulário, cookies nem ferramentas de análise ou rastreamento. Ao abrir a página, o servidor e o serviço de proteção e entrega que ele usa (Cloudflare) registram dados técnicos da visita, como endereço IP, data e hora e tipo de navegador. Esses registros servem apenas para segurança e prevenção de abuso (base legal: legítimo interesse, art. 7º, IX da LGPD) e são guardados por tempo limitado.</p>
+<p>Nenhum dado pessoal é pedido ou guardado por esta página: não há cadastro, formulário, cookies nem ferramentas de análise ou rastreamento de terceiros. A página só conta os cliques em cada achado: ao clicar, ela envia ao próprio site apenas o número do achado, e esse registro não guarda IP, cookie nem nada que identifique você. Ao abrir a página, o servidor e o serviço de proteção e entrega que ele usa (Cloudflare) registram dados técnicos da visita, como endereço IP, data e hora e tipo de navegador. Esses registros servem apenas para segurança e prevenção de abuso (base legal: legítimo interesse, art. 7º, IX da LGPD) e são guardados por tempo limitado.</p>
 <p>As fotos dos produtos são carregadas dos servidores da loja (como a Shopee), que recebe dados técnicos da sua conexão para exibi-las. Ao clicar em um achado, você vai para o site ou aplicativo da loja, que usa cookies próprios para identificar a compra feita pelo link de afiliado. A partir daí vale a política de privacidade da loja.</p>
 
 <h2>No app {APP_NAME}</h2>
@@ -424,7 +426,7 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 
 <h2>The deals page</h2>
 <p>It lists products we recommend, each with an affiliate link. If you buy through one, the store may pay us a commission at no extra cost to you.</p>
-<p>The page asks for and stores no personal data: no sign-up, forms, cookies, analytics or tracking. Our server and Cloudflare, which protects and delivers it, log technical visit data such as IP address, time and browser, for security and abuse prevention only, and keep it for a limited time. Product photos load from the store's servers (such as Shopee). Clicking a deal takes you to the store, whose own cookies and privacy policy apply from there.</p>
+<p>The page asks for and stores no personal data: no sign-up, forms, cookies, or third-party analytics or tracking. It only counts clicks on each deal: a click sends the deal's number to this same site, and that record keeps no IP, cookie or anything that identifies you. Our server and Cloudflare, which protects and delivers it, log technical visit data such as IP address, time and browser, for security and abuse prevention only, and keep it for a limited time. Product photos load from the store's servers (such as Shopee). Clicking a deal takes you to the store, whose own cookies and privacy policy apply from there.</p>
 
 <h2>The {APP_NAME} app</h2>
 <p>{APP_NAME} is where content creators prepare and publish their own product-deal posts. It suggests products, drafts post copy with AI, and publishes a post to the creator's own connected accounts only after the creator reviews and approves that post. Nothing is published without the creator's approval. Access is currently limited to approved creators.</p>
@@ -575,6 +577,35 @@ def public_photo(db: Db, path: Path) -> str | None:
     name = f"{secrets.token_hex(16)}{path.suffix.lower()}"
     _write(folder / name, path.read_bytes())
     return f"{config(db)['public_url'].rstrip('/')}/{PHOTO_DIR}/{name}"
+
+
+CLICK = re.compile(r"/c/(\d{1,9})")
+
+
+def clicks(db: Db) -> dict[int, int]:
+    """Clicks on each card of the public page, counted from Caddy's log of POST /c/<number> (no IPs kept).
+
+    Only the page owner's page exists, so anyone else gets nothing. Never raises.
+    shortcut: re-reads every kept log file per call; keep running totals if the logs grow past a few MB.
+    """
+    folder = get_settings().click_log_dir
+    if not folder or db.uid != page_owner(db.client):
+        return {}
+    counts: Counter[int] = Counter()
+    for path in Path(folder).glob("clicks*.log*"):
+        try:
+            with (gzip.open if path.suffix == ".gz" else open)(path, "rt", encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    try:
+                        entry = json.loads(line)
+                        match = entry["status"] == 204 and CLICK.fullmatch(entry["request"]["uri"])
+                    except (ValueError, KeyError, TypeError):
+                        continue
+                    if match:
+                        counts[int(match[1])] += 1
+        except OSError:
+            log.exception("could not read the click log %s", path)
+    return dict(counts)
 
 
 def refresh(db: Db) -> dict[str, int] | None:

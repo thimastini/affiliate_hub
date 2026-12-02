@@ -20,6 +20,8 @@ Only a folder of static files: `index.html` (Instagram), `video/index.html` (Tik
 
 The Achadinhos Hub app itself stays Tailnet-only: no API route, no proxy and no app port is reachable from the internet. A bug in the app can't be exploited from the page, because the page never talks to the app.
 
+**Click counts** keep that split. A click on a card sends `POST /c/<number>` to the page's own site. Caddy answers `204` itself and writes one JSON line to `/opt/apps/affiliate_hub/clicks/clicks.log`, with the IP, port and headers filtered out. The hub mounts that folder read-only (`CLICK_LOG_DIR=/clicks`) and counts the lines when the Publicados list is opened. Nothing travels from the internet to the hub.
+
 ```
 Internet → Caddy (achados.fiders.com.br) → /srv/achados (read-only bind mount) ← written by the hub container
                      ✗ no reverse_proxy to 127.0.0.1:15177
@@ -36,7 +38,7 @@ Internet → Caddy (achados.fiders.com.br) → /srv/achados (read-only bind moun
 | Writing outside the folder, symlink tricks | The app writes only fixed file names into its own folder, atomically (temp file plus rename). Caddy mounts the folder read-only and hides dotfiles. |
 | Directory listing, odd methods | `file_server` without `browse`; anything other than GET or HEAD gets `405`. |
 | Abuse and DoS | The droplet's `rate-limit` snippet (120 req/min per IP). Static files are cheap to serve and cached for 5 minutes (assets for a day). |
-| Visitor privacy (LGPD) | No cookies, no analytics, no third-party scripts, so no consent banner. Product images load from Shopee's CDN; the `Referrer-Policy` limits what's sent. |
+| Visitor privacy (LGPD) | No cookies, no third-party scripts, so no consent banner. Click counts log only the card number and time, never the IP. Product images load from Shopee's CDN; the `Referrer-Policy` limits what's sent. |
 | Disclosure (CONAR) | A visible "links de afiliado" line at the top and in the footer. |
 | DNS mistakes exposing private apps | One explicit `A` record for `achados` only. The `*.fiders.com.br → 100.64.0.1` wildcard stays private. |
 
@@ -46,6 +48,7 @@ Internet → Caddy (achados.fiders.com.br) → /srv/achados (read-only bind moun
 2. **Folder:** `install -d -o 10001 -g 10001 -m 0755 /opt/apps/affiliate_hub/bio`. The hub runs as uid 10001.
 3. **Hub:** `docker-compose.yml` mounts `${APP_DATA_DIR}/bio:/bio`, outside the per-commit release folder, and sets `BIO_DIR=/bio`.
 4. **Caddy:** the control-center compose mounts `/opt/apps/affiliate_hub/bio:/srv/achados:ro`, and `sites/achados.caddy` serves it (see that file for the headers).
+5. **Click log:** `install -d -m 0755 /opt/apps/affiliate_hub/clicks`. Caddy mounts it read-write at `/var/log/achados` and writes `clicks.log` with mode 0644; the hub mounts it read-only at `/clicks`.
 
 ## Moving to a brand domain later
 

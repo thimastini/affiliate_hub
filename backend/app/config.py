@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     static_dir: str = "../frontend/dist"
     # Folder the public link-in-bio page is written to (served read-only by Caddy); empty turns it off.
     bio_dir: str | None = None
+    # Folder where Caddy logs clicks on the public page's cards (POST /c/<number>, no IPs); empty: no counts.
+    click_log_dir: str | None = None
     # Photos and videos uploaded for drafts (prod: inside the /data volume), under one folder per person.
     media_dir: str = "./data/media"
     # Server-side files that aren't media, such as each person's link-page item list (data_dir/bio/<uid>.json).

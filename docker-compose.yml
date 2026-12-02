@@ -22,6 +22,8 @@ services:
       DATA_DIR: /data
       # Public link-in-bio page: static files Caddy serves read-only (docs/10-bio-page-security.md).
       BIO_DIR: /bio
+      # Clicks on the public page, counted from Caddy's log (docs/10-bio-page-security.md).
+      CLICK_LOG_DIR: /clicks
       # Photos and videos uploaded for drafts live in the persistent volume.
       MEDIA_DIR: /data/media
       # Firestore and sign-in: the Firebase Admin SDK key, kept on the server only (never in git).
@@ -34,6 +36,9 @@ services:
       # /opt/apps/affiliate_hub. Create it first: install -d -o 10001 -g 10001 -m 0755 /opt/apps/affiliate_hub/bio
       - ${APP_DATA_DIR:-.}/bio:/bio
       - ${APP_DATA_DIR:-.}/firebase-sa.json:/run/secrets/firebase-sa.json:ro
+      # Caddy's log of clicks on the public page's cards (droplets sites/achados.caddy writes it, no IPs).
+      # Create it first: install -d -m 0755 /opt/apps/affiliate_hub/clicks
+      - ${APP_DATA_DIR:-.}/clicks:/clicks:ro
     networks:
       - affiliate_hub
     restart: unless-stopped

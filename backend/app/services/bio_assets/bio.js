@@ -1,4 +1,4 @@
-// Search by name (or #number), filter by type. The page works without this script; it only narrows the list.
+// Search by name (or #number), filter by type, and count card clicks. The page works without this script.
 (function () {
   "use strict";
   var form = document.querySelector(".find");
@@ -40,6 +40,15 @@
         exact.scrollIntoView({ block: "center", behavior: "smooth" });
         exact.querySelector("a").focus({ preventScroll: true });
       }
+    });
+  }
+
+  // Counts a click on a card: only the card's number goes to this same site (Caddy logs it, without the IP).
+  var list = document.querySelector(".list");
+  if (list && navigator.sendBeacon) {
+    list.addEventListener("click", function (e) {
+      var li = e.target.closest(".item");
+      if (li && e.target.closest("a")) navigator.sendBeacon("/c/" + li.dataset.n);
     });
   }
 
