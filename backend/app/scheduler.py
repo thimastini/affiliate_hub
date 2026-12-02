@@ -15,7 +15,7 @@ from app.connectors.registry import get_connector
 from app.jobs.conversions import import_conversions
 from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers, score_products
-from app.services import bio, instagram, integrations, tiktok
+from app.services import bio, instagram, integrations, tiktok, youtube
 from app.jobs.publishing import publish_due
 from app.llm.openrouter import OpenRouterClient
 from app.models import JobRun, Setting
@@ -24,6 +24,7 @@ from app.publishers.instagram import InstagramPublisher
 from app.publishers.pinterest import PinterestPublisher
 from app.publishers.telegram import TelegramPublisher
 from app.publishers.tiktok import TikTokInboxPublisher
+from app.publishers.youtube import YouTubePublisher
 from app.timeutil import now_utc
 
 log = logging.getLogger(__name__)
@@ -105,13 +106,16 @@ def make_context(settings: Settings, session: Session | None = None) -> JobConte
         publishers["pinterest"] = PinterestPublisher(
             settings.pinterest_access_token, settings.pinterest_board_id, pin_enabled, sandbox=settings.pinterest_sandbox
         )
-    if session is not None:  # Instagram's and TikTok's logins live in the database
+    if session is not None:  # Instagram's, YouTube's and TikTok's logins live in the database
         ig_user = instagram.user_id(session)
         if (instagram.configured(settings) and ig_user and instagram.connection(session)["connected"]
                 and integrations.enabled(session, "instagram")):
             # Instagram posts are public, so sample data stays out (the same guard as Telegram).
             publishers["instagram"] = InstagramPublisher(
                 lambda: instagram.access_token(session), ig_user, enabled, lambda path: bio.public_photo(session, path))
+        if youtube.configured(settings) and youtube.connection(session)["connected"] and integrations.enabled(session, "youtube"):
+            # YouTube videos go out public, so sample data stays out too.
+            publishers["youtube"] = YouTubePublisher(lambda: youtube.access_token(session, settings), enabled)
         tiktok_publisher = _tiktok(settings, session, connector)
         if tiktok_publisher:
             publishers["tiktok"] = tiktok_publisher

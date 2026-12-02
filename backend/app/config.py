@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     instagram_app_id: str | None = None
     instagram_app_secret: str | None = None
     instagram_config_id: str | None = None
+    # YouTube Shorts: our own Google Cloud project's OAuth client (Web application). Its login returns to hub_url.
+    youtube_client_id: str | None = None
+    youtube_client_secret: str | None = None
     hub_url: str = "https://hub.fiders.com.br"
     publish_enabled: bool = False
     # Test only: let sample-data posts reach Telegram (point TELEGRAM_CHANNEL_ID at a private chat).

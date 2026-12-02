@@ -1,7 +1,7 @@
 """On/off switches for each integration (Ajustes → Integrações). All start on.
 
 - shopee: off pauses the offer search and the commission import (links in drafts keep working).
-- telegram / pinterest / instagram: off leaves that channel out of publishing.
+- telegram / pinterest / instagram / youtube: off leaves that channel out of publishing.
 - tiktok: its switch lives with its mode in services/tiktok.py.
 """
 
@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.models import Setting
 from app.services import tiktok
 
-NAMES = ("shopee", "telegram", "pinterest", "instagram", "tiktok")
+NAMES = ("shopee", "telegram", "pinterest", "instagram", "tiktok", "youtube")
 
 
 def enabled(session: Session | None, name: str) -> bool:

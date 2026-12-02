@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.instagram import _status as instagram_status
+from app.api.youtube import _status as youtube_status
 from app.api.tiktok import _status as tiktok_status
 from app.config import Settings, get_settings
 from app.db import get_session
@@ -27,6 +28,7 @@ def list_integrations(session: Session = Depends(get_session), settings: Setting
             "sandbox": settings.pinterest_sandbox,
         },
         "instagram": instagram_status(session, settings),
+        "youtube": youtube_status(session, settings),
         "tiktok": tiktok_status(session, settings),
     }
 
