@@ -48,9 +48,10 @@ DEFAULTS = {
     "whatsapp_url": "",
     "telegram_url": "",
     "public_url": "https://achados.fiders.com.br",
-    "contact_email": "",
-    "owner": "",  # who runs the page (the LGPD controller) in the privacy policy; empty uses the page name
 }
+# Who runs the page and the hub (the LGPD controller), named in the privacy policy and terms.
+OWNER = "FID Game Studio"
+CONTACT_EMAIL = "fidgamestudio@gmail.com"
 FONTS = {"display.woff2": "bricolage-grotesque-latin-wght-normal-", "body.woff2": "figtree-latin-wght-normal-"}
 
 
@@ -169,7 +170,8 @@ def set_config(db: Db, cfg: dict) -> None:
 
 
 def config(db: Db) -> dict:
-    return {**DEFAULTS, **get_setting(db, "bio")}
+    saved = get_setting(db, "bio")
+    return {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}  # drops retired fields (owner, contact)
 
 
 def items(data: dict, channel: str, now: datetime) -> list[Item]:
@@ -302,13 +304,10 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 APP_NAME = "FID Achadinhos Hub"
 
 
-def _contact(cfg: dict) -> tuple[str, str]:
-    """How to reach the owner, in Portuguese and English: the e-mail when it's set and safe to link."""
-    email = (cfg.get("contact_email") or "").strip()
-    if email and "@" in email and all(c not in email for c in " <>\"'"):
-        link = f'<a href="mailto:{_e(email)}">{_e(email)}</a>'
-        return f"pelo e-mail {link}", f"by e-mail at {link}"
-    return "pelas redes sociais onde você encontrou este link", "through the social media profile where you found this link"
+def _contact() -> tuple[str, str]:
+    """How to reach the owner, in Portuguese and English."""
+    link = f'<a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>'
+    return f"pelo e-mail {link}", f"by e-mail at {link}"
 
 
 def _legal_page(kind: str, title: str, body: str) -> str:
@@ -336,9 +335,9 @@ def render_privacy(cfg: dict, now: datetime) -> str:
     """Privacy policy for the link page and for the hub app, whose platform apps (Pinterest, TikTok, Meta,
     Google) require a public policy that describes them."""
     title = _e(cfg["title"])
-    owner = _e((cfg.get("owner") or "").strip() or cfg["title"])
+    owner = _e(OWNER)
     hub = _e(get_settings().hub_url.rstrip("/"))
-    contact, contact_en = _contact(cfg)
+    contact, contact_en = _contact()
     updated = to_sp(now).strftime("%d/%m/%Y")
     updated_en = to_sp(now).strftime("%Y-%m-%d")
     return _legal_page("Política de privacidade", title, f"""<h1>Política de privacidade</h1>
@@ -394,9 +393,9 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 def render_terms(cfg: dict, now: datetime) -> str:
     """Terms of use for the link page and the hub app, linked from the page and from the platform app forms."""
     title = _e(cfg["title"])
-    owner = _e((cfg.get("owner") or "").strip() or cfg["title"])
+    owner = _e(OWNER)
     hub = _e(get_settings().hub_url.rstrip("/"))
-    contact, contact_en = _contact(cfg)
+    contact, contact_en = _contact()
     updated = to_sp(now).strftime("%d/%m/%Y")
     updated_en = to_sp(now).strftime("%Y-%m-%d")
     return _legal_page("Termos de uso", title, f"""<h1>Termos de uso</h1>

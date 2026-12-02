@@ -212,8 +212,6 @@ export interface BioSettings {
   whatsapp_url: string;
   telegram_url: string;
   public_url: string;
-  contact_email: string;
-  owner: string;
   enabled?: boolean;
   published?: Record<string, number> | null;
 }

@@ -132,32 +132,24 @@ def test_captions_just_point_to_the_bio(client, did):  # noqa: F811
     assert "🛍️ Link no perfil" in texts["video_caption"]
 
 
-def test_privacy_page_is_written_and_contact_is_optional(tmp_path):
-    from datetime import UTC, datetime
-
+def test_legal_pages_are_written_with_the_fixed_owner_and_contact(tmp_path):
     bio.publish({"config": {}, "items": []}, tmp_path, now=datetime(2026, 12, 2, 15, tzinfo=UTC))
     page = (tmp_path / "privacidade" / "index.html").read_text(encoding="utf-8")
-    assert "Política de privacidade" in page and "LGPD" in page and "mailto:" not in page
-    assert "Termos de uso" in (tmp_path / "termos" / "index.html").read_text(encoding="utf-8")
-    html = bio.render_privacy(bio.DEFAULTS | {"contact_email": 'x@y.com"><script>'}, datetime(2026, 12, 2, tzinfo=UTC))
-    assert "<script>" not in html and "mailto:" not in html  # an unsafe address isn't linked
-    assert 'mailto:ana@exemplo.com' in bio.render_privacy(bio.DEFAULTS | {"contact_email": "ana@exemplo.com"}, datetime(2026, 12, 2, tzinfo=UTC))
+    terms = (tmp_path / "termos" / "index.html").read_text(encoding="utf-8")
+    assert "Política de privacidade" in page and "LGPD" in page and "Termos de uso" in terms
+    for html in (page, terms):
+        assert "mantidos por FID Game Studio" in html or "mantido por FID Game Studio" in html
+        assert "mailto:fidgamestudio@gmail.com" in html
 
 
-def test_contact_email_is_validated(client):
-    body = {"title": "A", "subtitle": "", "whatsapp_url": "", "telegram_url": "", "public_url": "https://a.b", "contact_email": "nope"}
-    assert client.put("/api/settings/bio", json=body).status_code == 422
-    body["contact_email"] = "ana@exemplo.com"
-    assert client.put("/api/settings/bio", json=body).status_code == 200
-
-
-def test_privacy_names_the_owner_or_falls_back_to_the_page_name():
-    from datetime import UTC, datetime
-
-    when = datetime(2026, 12, 2, tzinfo=UTC)
-    assert "mantidos por FID Game Studio" in bio.render_privacy(bio.DEFAULTS | {"owner": "FID Game Studio"}, when)
-    assert "mantidos por Achadinhos" in bio.render_privacy(bio.DEFAULTS, when)
-    assert "&lt;b&gt;" in bio.render_privacy(bio.DEFAULTS | {"owner": "<b>x</b>"}, when)
+def test_owner_and_contact_are_no_longer_settings(client):
+    """Fixed in code (FID Game Studio); old saved values or old clients sending them change nothing."""
+    body = {"title": "A", "subtitle": "", "whatsapp_url": "", "telegram_url": "", "public_url": "https://a.b",
+            "owner": "<b>x</b>", "contact_email": "nope"}
+    saved = client.put("/api/settings/bio", json=body)
+    assert saved.status_code == 200 and "owner" not in saved.json() and "contact_email" not in saved.json()
+    html = bio.render_privacy(bio.DEFAULTS | {"owner": "Outro", "contact_email": "x@y.com"}, datetime(2026, 12, 2, tzinfo=UTC))
+    assert "Outro" not in html and "x@y.com" not in html and "FID Game Studio" in html
 
 
 def test_automatic_posts_land_on_their_platform_page(client, db, did):  # noqa: F811
@@ -183,13 +175,13 @@ def test_automatic_posts_land_on_their_platform_page(client, db, did):  # noqa: 
 
 def test_privacy_covers_the_hub_app_and_its_connected_accounts():
     """Pinterest denies apps whose policy doesn't describe them (re-application, Dec 2026)."""
-    html = bio.render_privacy(bio.DEFAULTS | {"contact_email": "ana@exemplo.com"}, datetime(2026, 12, 2, tzinfo=UTC))
+    html = bio.render_privacy(bio.DEFAULTS, datetime(2026, 12, 2, tzinfo=UTC))
     for must in ("FID Achadinhos Hub", get_settings().hub_url, "Google", "Firestore",  # who signs in, where data lives
                  "Pinterest", "pins:write", "Instagram", "TikTok", "YouTube",  # connected accounts and permissions
                  "Desconectar", "90 dias",  # how to remove access, how long things are kept
-                 'lang="en"', "Privacy policy (English)", "We never sell", "mailto:ana@exemplo.com"):
+                 'lang="en"', "Privacy policy (English)", "We never sell", "mailto:fidgamestudio@gmail.com"):
         assert must in html, must
-    assert html.count("mailto:ana@exemplo.com") == 2  # Portuguese and English both give the contact
+    assert html.count("mailto:fidgamestudio@gmail.com") == 2  # Portuguese and English both give the contact
 
 
 def test_terms_cover_the_hub_app():

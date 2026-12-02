@@ -15,8 +15,6 @@ const schema = z.object({
   whatsapp_url: https,
   telegram_url: https,
   public_url: z.string().trim().startsWith("https://", "O endereço precisa começar com https://"),
-  contact_email: z.union([z.literal(""), z.string().trim().email("Use um e-mail válido.")]),
-  owner: z.string().trim().max(120),
 });
 
 const published = (p?: Record<string, number> | null) =>
@@ -107,20 +105,6 @@ export function BioSettings() {
         </Field>
         <Field label="Canal no Telegram (opcional)" error={errors.telegram_url}>
           <Input placeholder="https://t.me/…" {...field("telegram_url")} />
-        </Field>
-        <Field
-          label="Responsável pela página"
-          error={errors.owner}
-          hint="Quem mantém a página (pessoa ou empresa), citado na política de privacidade. Vazio: usa o nome da página."
-        >
-          <Input maxLength={120} placeholder="ex.: FID Game Studio" {...field("owner")} />
-        </Field>
-        <Field
-          label="E-mail de contato (opcional)"
-          error={errors.contact_email}
-          hint="Aparece na política de privacidade (/privacidade/). Vazio: indica as suas redes."
-        >
-          <Input type="email" placeholder="contato@…" {...field("contact_email")} />
         </Field>
       </div>
       <Button variant="primary" onClick={onSave} disabled={save.isPending}>
