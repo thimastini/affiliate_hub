@@ -166,12 +166,13 @@ def test_the_video_gets_music_that_can_be_regenerated_turned_off_and_set_softer(
         assert new["id"] != item["id"]  # a new file: the old one stays cached in browsers
         return new
 
-    softer = change(video, volume=30)
-    assert softer["music"]["volume"] == 30 and _audio(client, softer)[1] < loud - 6
+    assert soundtrack.DEFAULT_VOLUME == 50  # starts mid-way, room to go up or down
+    softer = change(video, volume=20)
+    assert softer["music"]["volume"] == 20 and _audio(client, softer)[1] < loud - 6
     off = change(softer, on=False)
     assert off["music"]["on"] is False and _audio(client, off)[1] < -80  # only the silent track
     again = change(off, regenerate=True)
-    assert again["music"]["on"] is True and again["music"]["volume"] == 30
+    assert again["music"]["on"] is True and again["music"]["volume"] == 20
     assert client.patch(f"/api/drafts/{did}/media/{again['id']}/music", json={"volume": 101}).status_code == 422
 
     assert client.delete(again["url"]).status_code == 204

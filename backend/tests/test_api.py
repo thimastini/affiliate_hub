@@ -109,6 +109,17 @@ def test_put_niches_and_posting_window(client):
     r = client.put("/api/settings/niches", json=[{"name": "Pet", "keywords": ["cama pet"], "enabled": True}])
     assert r.status_code == 200
     assert any(n["name"] == "Pet" for n in client.get("/api/settings").json()["niches"])
+    assert r.json()[0]["mood"] == "playful"  # no mood chosen: the default for the niche's name
+
+
+def test_each_niche_can_have_its_own_music_mood(client):
+    r = client.put("/api/settings/niches", json=[{"name": "Beleza", "keywords": ["kit skincare"], "mood": "synthwave"}])
+    assert r.status_code == 200 and r.json()[0]["mood"] == "synthwave"
+    assert client.get("/api/settings").json()["niches"][0]["mood"] == "synthwave"
+    bad = client.put("/api/settings/niches", json=[{"name": "Beleza", "keywords": [], "mood": "heavy metal"}])
+    assert bad.status_code == 422
+    moods = client.get("/api/settings").json()["moods"]
+    assert {"value": "bossa", "label": "Bossa nova"} in moods and len(moods) == 10
     r = client.put("/api/settings/posting-window", json={"start_hour": 9, "end_hour": 21, "interval_minutes": 30})
     assert r.status_code == 200
     assert client.get("/api/settings").json()["posting_window"]["start_hour"] == 9

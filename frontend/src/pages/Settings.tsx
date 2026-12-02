@@ -1,7 +1,7 @@
 import { Plus, Save } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
-import type { Niche, PostingWindow } from "../api/client";
+import type { Niche, PostingWindow, SettingsData } from "../api/client";
 import { useSaveDraftsPerDay, useSaveNiches, useSaveSchedules, useSaveWindow, useSettings } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/controls";
@@ -42,7 +42,7 @@ const saved = (what: string) => ({
   onError: (e: Error) => toast.error(e.message),
 });
 
-function NichesEditor({ initial }: { initial: Niche[] }) {
+function NichesEditor({ initial, moods }: { initial: Niche[]; moods: SettingsData["moods"] }) {
   const [niches, setNiches] = useState(initial.map((n) => ({ ...n, kw: n.keywords.join(", ") })));
   const save = useSaveNiches();
   const update = (i: number, patch: Partial<(typeof niches)[number]>) =>
@@ -51,8 +51,13 @@ function NichesEditor({ initial }: { initial: Niche[] }) {
   return (
     <>
       <div className="space-y-3">
+        <div aria-hidden="true" className="hidden gap-2 text-xs font-semibold text-muted md:grid md:grid-cols-[12rem_1fr_9rem_5.5rem]">
+          <span>Nome</span>
+          <span>Palavras-chave</span>
+          <span>Música dos vídeos</span>
+        </div>
         {niches.map((n, i) => (
-          <div key={n.id ?? `new-${i}`} className="grid gap-2 md:grid-cols-[12rem_1fr_auto] md:items-center">
+          <div key={n.id ?? `new-${i}`} className="grid gap-2 md:grid-cols-[12rem_1fr_9rem_5.5rem] md:items-center">
             <label>
               <span className="sr-only">Nome do nicho</span>
               <Input value={n.name} placeholder="Nome" onChange={(e) => update(i, { name: e.target.value })} />
@@ -60,6 +65,21 @@ function NichesEditor({ initial }: { initial: Niche[] }) {
             <label>
               <span className="sr-only">Palavras-chave de {n.name}</span>
               <Input value={n.kw} placeholder="organizador cozinha, porta temperos" onChange={(e) => update(i, { kw: e.target.value })} />
+            </label>
+            <label>
+              <span className="sr-only">Música dos vídeos de {n.name}</span>
+              <Select
+                value={n.mood ?? ""}
+                className="w-full"
+                onChange={(e) => update(i, { mood: e.target.value || undefined })}
+              >
+                {!n.mood && <option value="">Pelo nome</option>}
+                {moods.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </Select>
             </label>
             <label className="flex items-center gap-2 text-sm">
               <Switch checked={n.enabled} onCheckedChange={(enabled) => update(i, { enabled })} />
@@ -309,7 +329,7 @@ export default function Settings() {
             <DraftsPerDayEditor initial={data.drafts_per_day} />
           </Section>
           <Section id="nichos" title="Nichos" intro="Palavras-chave separadas por vírgula.">
-            <NichesEditor initial={data.niches} />
+            <NichesEditor initial={data.niches} moods={data.moods} />
           </Section>
           <Section id="horarios" title="Horários de publicação" intro="Aprovados ocupam o próximo horário livre desta janela.">
             <WindowEditor initial={data.posting_window} />

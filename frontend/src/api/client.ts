@@ -166,6 +166,8 @@ export interface Niche {
   name: string;
   keywords: string[];
   enabled: boolean;
+  /** The music style of its videos (a key of SettingsData.moods); the server fills in the default for the name. */
+  mood?: string;
 }
 
 export interface PostingWindow {
@@ -176,6 +178,8 @@ export interface PostingWindow {
 
 export interface SettingsData {
   niches: Niche[];
+  /** Music styles for the niches' videos (services/music.py). */
+  moods: { value: string; label: string }[];
   schedules: Record<string, string>;
   posting_window: PostingWindow;
   drafts_per_day: number;

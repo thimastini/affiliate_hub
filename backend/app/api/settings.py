@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from app.auth import current_db
 from app.config import Settings, get_settings
 from app.scheduler import JOBS, parse_cron, saved_schedules, sync_user_jobs
-from app.services import pinterest
+from app.services import music, pinterest
 from app.services.drafts import posting_window
 from app.store import Db, catalog
 from app.store.records import Niche
@@ -13,7 +13,8 @@ router = APIRouter()
 
 
 def niche_dict(n: Niche) -> dict:
-    return {"id": n.id, "name": n.name, "keywords": n.keywords, "enabled": n.enabled}
+    return {"id": n.id, "name": n.name, "keywords": n.keywords, "enabled": n.enabled,
+            "mood": n.mood or music.style_for(n.name)}
 
 
 @router.get("/settings")
@@ -21,6 +22,7 @@ def get_all(db: Db = Depends(current_db), settings: Settings = Depends(get_setti
     # Only report whether secrets are set; never return their values.
     return {
         "niches": [niche_dict(n) for n in catalog.niches(db)],
+        "moods": [{"value": k, "label": s.name} for k, s in music.STYLES.items()],
         "schedules": saved_schedules(db),
         "posting_window": posting_window(db),
         "drafts_per_day": int(user(db).get("drafts_per_day") or DEFAULT_DRAFTS_PER_DAY),
@@ -46,6 +48,14 @@ class NicheIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     keywords: list[str]
     enabled: bool = True
+    mood: str | None = None  # a key of music.STYLES; None: the default for the name
+
+    @field_validator("mood")
+    @classmethod
+    def known_mood(cls, v: str | None) -> str | None:
+        if v is not None and v not in music.STYLES:
+            raise ValueError("unknown mood")
+        return v
 
 
 @router.put("/settings/niches")
@@ -54,7 +64,8 @@ def put_niches(body: list[NicheIn], db: Db = Depends(current_db)):
     if len(body) > MAX_NICHES:
         raise HTTPException(422, f"at most {MAX_NICHES} niches")
     catalog.save_niches(db, [Niche(id=item.id or "", name=item.name.strip(),
-                                   keywords=[k.strip() for k in item.keywords if k.strip()], enabled=item.enabled)
+                                   keywords=[k.strip() for k in item.keywords if k.strip()], enabled=item.enabled,
+                                   mood=item.mood)
                              for item in body])
     return [niche_dict(n) for n in catalog.niches(db)]
 

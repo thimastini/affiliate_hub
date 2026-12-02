@@ -14,6 +14,7 @@ class Niche:
     name: str
     keywords: list[str] = field(default_factory=list)
     enabled: bool = True
+    mood: str | None = None  # the music style of its videos (services/music.py); None: the default for its name
 
 
 @dataclass

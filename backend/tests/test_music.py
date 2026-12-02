@@ -14,10 +14,14 @@ needs_synth = pytest.mark.skipif(shutil.which("fluidsynth") is None or shutil.wh
                                  reason="FluidSynth and ffmpeg are in the Docker image")
 
 
-@pytest.mark.parametrize(("niche", "style"), [("Cozinha", "lofi"), ("Casa e decoração", "lofi"),
-                                              ("Eletrônicos", "synthwave"), ("Tech gamer", "synthwave"),
-                                              ("Beleza", "pop"), ("Moda feminina", "pop"), ("Outros", "lofi"),
-                                              (None, "lofi")])
+@pytest.mark.parametrize(("niche", "style"), [  # the default niche table, then a few others
+    ("Acessórios de Moda", "pop"), ("Animais Domésticos", "playful"), ("Beleza", "pop"),
+    ("Casa e Decoração", "lofi"), ("Celulares e Dispositivos", "synthwave"), ("Computadores e Acessórios", "synthwave"),
+    ("Câmeras e Drones", "synthwave"), ("Eletrodomésticos", "lofi"), ("Esportes e Atividades ao Ar Livre", "house"),
+    ("Hobbies e Coleções", "playful"), ("Jogos e Consoles", "chiptune"), ("Papelaria", "lofi"),
+    ("Peças e Acessórios para Veículos", "rock"), ("Relógios", "elegant"), ("Saúde", "zen"),
+    ("Viagens e Bagagens", "bossa"), ("Cozinha", "lofi"), ("Eletrônicos", "synthwave"), ("Outros", "lofi"),
+    (None, "lofi")])
 def test_each_niche_has_its_own_style(niche, style):
     assert music.style_for(niche) == style
 
@@ -66,7 +70,7 @@ def test_the_kept_copy_is_followed_by_an_identical_one_so_the_loop_point_is_seam
     second, third = left[n:2 * n], left[2 * n:3 * n]
     diff = sum((a - b) ** 2 for a, b in zip(second, third)) / n
     level = sum(a * a for a in second) / n
-    assert diff < level * 0.01  # the copies match to within 1% of the music's energy
+    assert diff < level * 0.0001  # nothing runs on its own clock: the copies match (rounding aside)
 
 
 @needs_synth

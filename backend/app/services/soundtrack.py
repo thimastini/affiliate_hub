@@ -17,12 +17,14 @@ from app.store.records import Draft
 
 log = logging.getLogger(__name__)
 VIDEO, MUSIC = "soundtrack-video.mp4", "soundtrack-music.wav"  # not shaped like media file names: never served
-DEFAULT_VOLUME = 100  # percent of the platforms' usual loudness
+DEFAULT_VOLUME = 50  # percent of the platforms' usual loudness: starts mid-way, room to go up or down
 
 
 def niche_style(db: Db, draft: Draft) -> str:
     product = catalog.get_product(db, draft.product_id)
     niche = catalog.get_niche(db, product.niche_id) if product and product.niche_id else None
+    if niche and niche.mood in music.STYLES:
+        return niche.mood
     return music.style_for(niche.name if niche else None)
 
 
