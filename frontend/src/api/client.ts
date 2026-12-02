@@ -224,10 +224,20 @@ export interface IntegrationsStatus {
   shopee: { enabled: boolean; configured: boolean };
   telegram: { enabled: boolean; configured: boolean };
   pinterest: { enabled: boolean; token: boolean; board: boolean; sandbox: boolean };
+  instagram: InstagramStatus;
   tiktok: TikTokStatus;
 }
 
-export type IntegrationName = "shopee" | "telegram" | "pinterest" | "tiktok";
+export interface InstagramStatus {
+  enabled: boolean;
+  configured: boolean;
+  redirect_uri: string;
+  connected: boolean;
+  username: string | null;
+  expires_at: number | null;
+}
+
+export type IntegrationName = "shopee" | "telegram" | "pinterest" | "instagram" | "tiktok";
 
 export interface LlmCall {
   id: number;

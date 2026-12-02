@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.api.instagram import _status as instagram_status
 from app.api.tiktok import _status as tiktok_status
 from app.config import Settings, get_settings
 from app.db import get_session
@@ -25,6 +26,7 @@ def list_integrations(session: Session = Depends(get_session), settings: Setting
             "board": bool(settings.pinterest_board_id),
             "sandbox": settings.pinterest_sandbox,
         },
+        "instagram": instagram_status(session, settings),
         "tiktok": tiktok_status(session, settings),
     }
 

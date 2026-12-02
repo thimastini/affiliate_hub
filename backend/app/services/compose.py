@@ -100,6 +100,8 @@ def for_channel(channel: str, draft: Draft, product: Product, offer: Offer | Non
     if channel == "pinterest":
         t = platform_texts(draft, product, offer)
         return t["pinterest_description"], {"title": t["pinterest_title"], "link": link}
+    if channel == "instagram":
+        return platform_texts(draft, product, offer)["instagram"], {}
     if channel == "tiktok":
         t = platform_texts(draft, product, offer)
         return t["video_caption"], {"title": t["shorts_title"]}

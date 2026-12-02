@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     # TikTok: our own TikTok app (Login Kit + Content Posting). Its login returns to hub_url.
     tiktok_client_key: str | None = None
     tiktok_client_secret: str | None = None
+    # Instagram: our own Meta app (Instagram API with Instagram Login). Its login returns to hub_url.
+    instagram_app_id: str | None = None
+    instagram_app_secret: str | None = None
     hub_url: str = "https://hub.fiders.com.br"
     publish_enabled: bool = False
     # Test only: let sample-data posts reach Telegram (point TELEGRAM_CHANNEL_ID at a private chat).

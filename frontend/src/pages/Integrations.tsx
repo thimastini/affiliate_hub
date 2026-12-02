@@ -1,4 +1,4 @@
-import { Film, Pin, Send, Store } from "lucide-react";
+import { Camera, Film, Pin, Send, Store } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import type { IntegrationName, IntegrationsStatus } from "../api/client";
@@ -6,12 +6,14 @@ import { useIntegrations, useToggleIntegration } from "../api/hooks";
 import { Switch, Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/controls";
 import { cn } from "../lib/utils";
 import { ErrorNote, Loading } from "../ui";
+import { InstagramSettings } from "./InstagramSettings";
 import { Check, TikTokSettings } from "./TikTokSettings";
 
 const tabs: { name: IntegrationName; label: string; icon: ReactNode; does: string }[] = [
   { name: "shopee", label: "Shopee", icon: <Store />, does: "De onde vêm os produtos, os links de afiliado e as comissões." },
   { name: "telegram", label: "Telegram", icon: <Send />, does: "O bot publica cada post aprovado no seu canal." },
   { name: "pinterest", label: "Pinterest", icon: <Pin />, does: "Cada post aprovado vira um pin, com foto e link rastreado." },
+  { name: "instagram", label: "Instagram", icon: <Camera />, does: "Cada post aprovado vai para o seu Instagram: o vídeo vira Reel; as fotos, post ou carrossel." },
   { name: "tiktok", label: "TikTok", icon: <Film />, does: "O vídeo (ou as fotos) de cada post vai para o seu TikTok." },
 ];
 
@@ -19,6 +21,7 @@ const offMeans: Record<IntegrationName, string> = {
   shopee: "Desligada, a busca de ofertas e a importação de comissões ficam pausadas.",
   telegram: "Desligado, os posts não vão para o Telegram.",
   pinterest: "Desligado, os posts não viram pins.",
+  instagram: "Desligado, nada vai para o Instagram. A legenda continua na aba Social para postar à mão.",
   tiktok: "Desligado, nada vai para o TikTok. A legenda continua na aba Vídeo para postar à mão.",
 };
 
@@ -26,6 +29,7 @@ function ready(name: IntegrationName, s: IntegrationsStatus): boolean {
   if (name === "shopee") return s.shopee.configured;
   if (name === "telegram") return s.telegram.configured;
   if (name === "pinterest") return s.pinterest.token && s.pinterest.board;
+  if (name === "instagram") return s.instagram.connected;
   return s.tiktok.inbox.connected;
 }
 
@@ -57,6 +61,8 @@ function Body({ name, s }: { name: IntegrationName; s: IntegrationsStatus }) {
           <p className="text-xs text-muted">Passo a passo em docs/11-pinterest-setup.md.</p>
         </>
       );
+    case "instagram":
+      return <InstagramSettings status={s.instagram} />;
     case "tiktok":
       return <TikTokSettings status={s.tiktok} />;
   }
@@ -69,7 +75,7 @@ export function Integrations() {
   if (error) return <ErrorNote error={error} />;
   if (isLoading || !data) return <Loading rows={2} />;
   return (
-    <Tabs defaultValue={window.location.hash === "#tiktok" ? "tiktok" : "shopee"}>
+    <Tabs defaultValue={tabs.find((t) => `#${t.name}` === window.location.hash)?.name ?? "shopee"}>
       <TabsList aria-label="Integrações" className="no-scrollbar mb-5 max-w-full overflow-x-auto">
         {tabs.map((t) => (
           <TabsTrigger key={t.name} value={t.name}>
