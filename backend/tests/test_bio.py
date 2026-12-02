@@ -139,7 +139,6 @@ def test_privacy_page_is_written_and_contact_is_optional(tmp_path):
     page = (tmp_path / "privacidade" / "index.html").read_text(encoding="utf-8")
     assert "Política de privacidade" in page and "LGPD" in page and "mailto:" not in page
     assert "Termos de uso" in (tmp_path / "termos" / "index.html").read_text(encoding="utf-8")
-    assert "API do Pinterest" not in page  # the app's own API use isn't visitor data
     html = bio.render_privacy(bio.DEFAULTS | {"contact_email": 'x@y.com"><script>'}, datetime(2026, 12, 2, tzinfo=UTC))
     assert "<script>" not in html and "mailto:" not in html  # an unsafe address isn't linked
     assert 'mailto:ana@exemplo.com' in bio.render_privacy(bio.DEFAULTS | {"contact_email": "ana@exemplo.com"}, datetime(2026, 12, 2, tzinfo=UTC))
@@ -156,8 +155,8 @@ def test_privacy_names_the_owner_or_falls_back_to_the_page_name():
     from datetime import UTC, datetime
 
     when = datetime(2026, 12, 2, tzinfo=UTC)
-    assert "mantida por FID Game Studio" in bio.render_privacy(bio.DEFAULTS | {"owner": "FID Game Studio"}, when)
-    assert "mantida por Achadinhos" in bio.render_privacy(bio.DEFAULTS, when)
+    assert "mantidos por FID Game Studio" in bio.render_privacy(bio.DEFAULTS | {"owner": "FID Game Studio"}, when)
+    assert "mantidos por Achadinhos" in bio.render_privacy(bio.DEFAULTS, when)
     assert "&lt;b&gt;" in bio.render_privacy(bio.DEFAULTS | {"owner": "<b>x</b>"}, when)
 
 
@@ -180,3 +179,21 @@ def test_automatic_posts_land_on_their_platform_page(client, db, did):  # noqa: 
     assert numbers("instagram") == [ig_auto]
     assert ig_manual not in numbers("instagram") and dry not in numbers("instagram")
     assert numbers("video") == [yt, tt]
+
+
+def test_privacy_covers_the_hub_app_and_its_connected_accounts():
+    """Pinterest denies apps whose policy doesn't describe them (re-application, Dec 2026)."""
+    html = bio.render_privacy(bio.DEFAULTS | {"contact_email": "ana@exemplo.com"}, datetime(2026, 12, 2, tzinfo=UTC))
+    for must in ("FID Achadinhos Hub", get_settings().hub_url, "Google", "Firestore",  # who signs in, where data lives
+                 "Pinterest", "pins:write", "Instagram", "TikTok", "YouTube",  # connected accounts and permissions
+                 "Desconectar", "90 dias",  # how to remove access, how long things are kept
+                 'lang="en"', "Privacy policy (English)", "We never sell", "mailto:ana@exemplo.com"):
+        assert must in html, must
+    assert html.count("mailto:ana@exemplo.com") == 2  # Portuguese and English both give the contact
+
+
+def test_terms_cover_the_hub_app():
+    html = bio.render_terms(bio.DEFAULTS, datetime(2026, 12, 2, tzinfo=UTC))
+    for must in ("FID Achadinhos Hub", "aprova", "Pinterest", "#publi", 'lang="en"', "Terms of use (English)",
+                 "approve each post"):
+        assert must in html, must

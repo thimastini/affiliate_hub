@@ -299,23 +299,25 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 """
 
 
-def render_privacy(cfg: dict, now: datetime) -> str:
-    """Privacy policy for the page and for the Pinterest app (Pinterest requires a public link)."""
-    title = _e(cfg["title"])
-    owner = _e((cfg.get("owner") or "").strip() or cfg["title"])
+APP_NAME = "FID Achadinhos Hub"
+
+
+def _contact(cfg: dict) -> tuple[str, str]:
+    """How to reach the owner, in Portuguese and English: the e-mail when it's set and safe to link."""
     email = (cfg.get("contact_email") or "").strip()
-    contact = (
-        f'pelo e-mail <a href="mailto:{_e(email)}">{_e(email)}</a>'
-        if email and "@" in email and all(c not in email for c in " <>\"'")
-        else "pelas redes sociais onde você encontrou este link"
-    )
-    updated = to_sp(now).strftime("%d/%m/%Y")
+    if email and "@" in email and all(c not in email for c in " <>\"'"):
+        link = f'<a href="mailto:{_e(email)}">{_e(email)}</a>'
+        return f"pelo e-mail {link}", f"by e-mail at {link}"
+    return "pelas redes sociais onde você encontrou este link", "through the social media profile where you found this link"
+
+
+def _legal_page(kind: str, title: str, body: str) -> str:
     return f"""<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Política de privacidade: {title}</title>
+<title>{kind}: {title}</title>
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/bio.css">
@@ -323,67 +325,117 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <body>
 <main class="legal">
 <p><a href="../">← Voltar aos achados</a></p>
-<h1>Política de privacidade</h1>
-<p class="sub">{title}. Atualizada em {updated}.</p>
+{body}
+</main>
+</body>
+</html>
+"""
+
+
+def render_privacy(cfg: dict, now: datetime) -> str:
+    """Privacy policy for the link page and for the hub app, whose platform apps (Pinterest, TikTok, Meta,
+    Google) require a public policy that describes them."""
+    title = _e(cfg["title"])
+    owner = _e((cfg.get("owner") or "").strip() or cfg["title"])
+    hub = _e(get_settings().hub_url.rstrip("/"))
+    contact, contact_en = _contact(cfg)
+    updated = to_sp(now).strftime("%d/%m/%Y")
+    updated_en = to_sp(now).strftime("%Y-%m-%d")
+    return _legal_page("Política de privacidade", title, f"""<h1>Política de privacidade</h1>
+<p class="sub">{title} e {APP_NAME}. Atualizada em {updated}. <a href="#en">English below.</a></p>
 <h2>Quem é o responsável</h2>
-<p>Esta página de achadinhos é mantida por {owner}, responsável (controlador) pelos dados tratados aqui, nos termos da Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD).</p>
-<h2>O que esta página faz</h2>
-<p>Ela reúne produtos que eu indico, cada um com um link de afiliado. Quando você compra por um desses links, a loja pode me pagar uma comissão, sem custo extra para você.</p>
-<h2>Dados que coletamos</h2>
-<p>Nenhum dado pessoal é pedido ou guardado por esta página: não há cadastro, formulário, cookies nem ferramentas de análise ou rastreamento.</p>
-<p>Ao abrir a página, o servidor e o serviço de proteção e entrega que ele usa (Cloudflare) registram dados técnicos da visita, como endereço IP, data e hora e tipo de navegador. Esses registros servem apenas para segurança e prevenção de abuso (base legal: legítimo interesse, art. 7º, IX da LGPD) e são guardados por tempo limitado.</p>
-<h2>Lojas, links de afiliado e imagens</h2>
-<p>As fotos dos produtos são carregadas dos servidores da loja (como a Shopee), que recebe dados técnicos da sua conexão para exibi-las. Ao clicar em um achado, você vai para o site ou aplicativo da loja, que usa cookies próprios para identificar a compra feita pelo link de afiliado. A partir daí vale a política de privacidade da loja, e esta política não se aplica a sites de terceiros.</p>
+<p>A página de achadinhos ({title}) e o app {APP_NAME} (<a href="{hub}">{hub}</a>) são mantidos por {owner}, responsável (controlador) pelos dados tratados aqui, nos termos da Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD).</p>
+
+<h2>Na página de achadinhos</h2>
+<p>Ela reúne produtos que indicamos, cada um com um link de afiliado. Quando você compra por um desses links, a loja pode nos pagar uma comissão, sem custo extra para você.</p>
+<p>Nenhum dado pessoal é pedido ou guardado por esta página: não há cadastro, formulário, cookies nem ferramentas de análise ou rastreamento. Ao abrir a página, o servidor e o serviço de proteção e entrega que ele usa (Cloudflare) registram dados técnicos da visita, como endereço IP, data e hora e tipo de navegador. Esses registros servem apenas para segurança e prevenção de abuso (base legal: legítimo interesse, art. 7º, IX da LGPD) e são guardados por tempo limitado.</p>
+<p>As fotos dos produtos são carregadas dos servidores da loja (como a Shopee), que recebe dados técnicos da sua conexão para exibi-las. Ao clicar em um achado, você vai para o site ou aplicativo da loja, que usa cookies próprios para identificar a compra feita pelo link de afiliado. A partir daí vale a política de privacidade da loja.</p>
+
+<h2>No app {APP_NAME}</h2>
+<p>O {APP_NAME} é a ferramenta em que criadores de conteúdo convidados preparam e publicam os próprios posts de achadinhos. Ele sugere produtos, escreve rascunhos de texto com ajuda de IA e, depois que a pessoa revisa e aprova cada post, publica esse post nas contas dela que ela mesma conectou. Nada é publicado sem a aprovação da pessoa.</p>
+<p><strong>Login.</strong> Você entra com a sua conta Google (pelo Firebase Authentication, do Google). Recebemos seu nome, seu e-mail e o identificador da conta, usados só para abrir a sua conta no app e manter seus dados separados dos de outras pessoas. Só entram e-mails convidados.</p>
+<p><strong>O que você cria no app.</strong> Seus rascunhos, textos, ajustes, fotos e vídeos enviados e o histórico de publicações ficam no Google Cloud Firestore (região de São Paulo) e no nosso servidor. Para escrever um rascunho, enviamos a modelos de IA (pelo OpenRouter) apenas os dados do produto, como nome, preço e avaliações, e nunca dados pessoais.</p>
+<p><strong>Contas que você conecta.</strong> Cada pessoa conecta as próprias contas, pela tela oficial de autorização de cada plataforma (OAuth). O app nunca vê a sua senha. Guardamos as chaves de acesso que a plataforma entrega, no nosso banco de dados, sem nunca exibi-las, e as usamos só para o que está abaixo:</p>
+<ul>
+<li><strong>Pinterest</strong> (permissões <code>boards:read</code>, <code>pins:read</code>, <code>pins:write</code>, <code>user_accounts:read</code>): mostrar o nome da sua conta conectada, listar as suas pastas para você escolher onde os pins vão e criar, nessa pasta, os pins que você aprovou. Guardamos apenas o nome da conta, a pasta escolhida e os identificadores dos pins criados.</li>
+<li><strong>Instagram</strong> (<code>instagram_basic</code>, <code>instagram_content_publish</code>): identificar a conta que você compartilhou e publicar nela os posts que você aprovou.</li>
+<li><strong>TikTok</strong> (<code>user.info.basic</code>, <code>video.upload</code>, <code>video.publish</code>): identificar a sua conta e enviar o vídeo ou as fotos que você aprovou, como rascunho no app ou como post privado.</li>
+<li><strong>YouTube</strong> (envio de vídeos e leitura do canal): mostrar o nome do seu canal e publicar nele os vídeos que você aprovou.</li>
+</ul>
+<p>Não lemos, guardamos nem usamos outros dados dessas contas, como seguidores, mensagens ou posts de outras pessoas.</p>
+<p><strong>Como remover o acesso.</strong> Em Ajustes → Integrações, o botão Desconectar apaga na hora as chaves de acesso daquela conta. Você também pode revogar o acesso nas configurações de segurança de cada plataforma.</p>
+<p><strong>Por quanto tempo guardamos.</strong> Rascunhos recusados ou vencidos são apagados depois de 90 dias. Registros de rotinas e de uso de IA são apagados depois de 30 dias. Cópias públicas de fotos e vídeos, que as plataformas baixam para publicar, são apagadas depois de 2 dias. O restante fica enquanto você usa o app. Se você pedir, apagamos a sua conta e todos os seus dados.</p>
+
 <h2>Compartilhamento</h2>
-<p>Não vendemos nem compartilhamos dados de visitantes. Eles só passam pelos provedores que mantêm a página no ar (hospedagem e Cloudflare). Os achados também são publicados nas nossas próprias contas em redes sociais, o que não envolve dados de quem visita esta página.</p>
+<p>Não vendemos dados e não os usamos para publicidade. Eles passam só pelos provedores que mantêm o serviço no ar (Google Firebase e Cloud Firestore, hospedagem, Cloudflare e, no caso dos dados de produto, OpenRouter) e pelas plataformas que você mesmo conectou, que recebem apenas os posts que você aprovou.</p>
 <h2>Seus direitos</h2>
 <p>Pela LGPD (art. 18), você pode pedir confirmação de que tratamos dados seus, acesso, correção, anonimização ou exclusão, e informações sobre compartilhamento. Para isso, fale conosco {contact}.</p>
 <h2>Mudanças nesta política</h2>
 <p>Se esta política mudar, a nova versão será publicada aqui, com a data de atualização no topo.</p>
-</main>
-</body>
-</html>
-"""
+
+<section lang="en" id="en">
+<h1>Privacy policy (English)</h1>
+<p class="sub">{title} and {APP_NAME}. Updated {updated_en}.</p>
+<p><strong>Who we are.</strong> The deals page ({title}) and the {APP_NAME} app (<a href="{hub}">{hub}</a>) are run by {owner}, the data controller under Brazil's data protection law (LGPD).</p>
+<p><strong>Deals page.</strong> It lists products with affiliate links. It asks for and stores no personal data: no sign-up, forms, cookies, analytics or tracking. The server and Cloudflare keep technical visit logs (IP address, time, browser) for security only, for a limited time.</p>
+<p><strong>{APP_NAME}.</strong> An app where invited content creators prepare and publish their own product-deal posts. It suggests products, drafts post copy with AI, and publishes a post to the creator's own connected accounts only after the creator reviews and approves that post. Nothing is published without the creator's approval.</p>
+<ul>
+<li><strong>Sign-in:</strong> with Google (Firebase Authentication). We receive your name, e-mail and account ID, used only to run your account and keep your data separate. Only invited e-mails can sign in.</li>
+<li><strong>Your content:</strong> drafts, settings, uploaded photos and videos and your publishing history are stored in Google Cloud Firestore (São Paulo region) and on our server. To draft copy we send AI models (via OpenRouter) only product data such as name, price and ratings, never personal data.</li>
+<li><strong>Connected accounts:</strong> each creator connects their own accounts through each platform's official authorization screen (OAuth); we never see your password. We store the access tokens on our server, never display them, and use them only to: Pinterest (<code>boards:read</code>, <code>pins:read</code>, <code>pins:write</code>, <code>user_accounts:read</code>), show your account name, list your boards so you can pick one, and create the pins you approved on that board, keeping only the account name, the chosen board and the IDs of pins we created; Instagram, TikTok and YouTube, identify your account or channel and publish the posts you approved. We do not read, store or use any other data from these accounts.</li>
+<li><strong>Removing access:</strong> "Desconectar" in Ajustes → Integrações deletes that account's tokens immediately. You can also revoke access in each platform's security settings.</li>
+<li><strong>Retention:</strong> rejected or expired drafts are deleted after 90 days, job and AI logs after 30 days, and public copies of media after 2 days. The rest is kept while you use the app. On request, we delete your account and all your data.</li>
+</ul>
+<p><strong>Sharing.</strong> We never sell data or use it for advertising. Data passes only through the providers that run the service (Google Firebase and Cloud Firestore, hosting, Cloudflare, and OpenRouter for product data) and through the platforms you connected, which receive only the posts you approved.</p>
+<p><strong>Your rights and contact.</strong> You may ask for access, correction, deletion or information about your data. Contact us {contact_en}.</p>
+</section>""")
 
 
 def render_terms(cfg: dict, now: datetime) -> str:
-    """Terms of use, linked from the page and required by TikTok's app form."""
+    """Terms of use for the link page and the hub app, linked from the page and from the platform app forms."""
     title = _e(cfg["title"])
     owner = _e((cfg.get("owner") or "").strip() or cfg["title"])
+    hub = _e(get_settings().hub_url.rstrip("/"))
+    contact, contact_en = _contact(cfg)
     updated = to_sp(now).strftime("%d/%m/%Y")
-    return f"""<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Termos de uso: {title}</title>
-<meta name="color-scheme" content="dark light">
-<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../assets/bio.css">
-</head>
-<body>
-<main class="legal">
-<p><a href="../">← Voltar aos achados</a></p>
-<h1>Termos de uso</h1>
-<p class="sub">{title}. Atualizados em {updated}.</p>
-<h2>O que é esta página</h2>
-<p>Uma lista de produtos indicados por {owner}, publicada também nas nossas próprias contas em redes sociais. Usar a página é gratuito e não exige cadastro.</p>
-<h2>Links de afiliado</h2>
-<p>Os links levam à loja (como a Shopee) e são links de afiliado: se você comprar, a loja pode nos pagar uma comissão, sem custo extra para você. A compra, a entrega, as trocas e o pagamento são feitos diretamente com a loja, sob os termos dela.</p>
-<h2>Preços e disponibilidade</h2>
-<p>Preços, cupons e estoque são definidos pela loja e podem mudar a qualquer momento. O que vale é o que aparece na loja na hora da compra.</p>
-<h2>Responsabilidade</h2>
-<p>Indicamos produtos de boa-fé, mas não somos vendedores nem fabricantes e não respondemos pelo produto, pela entrega ou pelo atendimento da loja.</p>
-<h2>Conteúdo</h2>
-<p>Textos, fotos e vídeos publicados por nós são nossos ou usados com permissão. Imagens de produtos pertencem às lojas e marcas.</p>
+    updated_en = to_sp(now).strftime("%Y-%m-%d")
+    return _legal_page("Termos de uso", title, f"""<h1>Termos de uso</h1>
+<p class="sub">{title} e {APP_NAME}. Atualizados em {updated}. <a href="#en">English below.</a></p>
+
+<h2>A página de achadinhos</h2>
+<p>Uma lista de produtos indicados por {owner}, publicada também em contas em redes sociais. Usar a página é gratuito e não exige cadastro.</p>
+<p>Os links levam à loja (como a Shopee) e são links de afiliado: se você comprar, a loja pode nos pagar uma comissão, sem custo extra para você. A compra, a entrega, as trocas e o pagamento são feitos diretamente com a loja, sob os termos dela. Preços, cupons e estoque são definidos pela loja e podem mudar a qualquer momento; vale o que aparece na loja na hora da compra.</p>
+<p>Indicamos produtos de boa-fé, mas não somos vendedores nem fabricantes e não respondemos pelo produto, pela entrega ou pelo atendimento da loja. Imagens de produtos pertencem às lojas e marcas.</p>
+
+<h2>O app {APP_NAME}</h2>
+<p>O {APP_NAME} (<a href="{hub}">{hub}</a>), mantido por {owner}, ajuda criadores de conteúdo convidados a preparar e publicar os próprios posts de achadinhos. O acesso é só por convite e pode ser encerrado a qualquer momento.</p>
+<ul>
+<li><strong>Você aprova cada post.</strong> O app sugere produtos e escreve rascunhos com ajuda de IA, mas só publica um post depois que você o revisa e aprova, no horário que você escolheu. Revise os textos: textos de IA podem ter erros.</li>
+<li><strong>Suas contas, suas publicações.</strong> Você conecta só contas que são suas (Pinterest, Instagram, TikTok, YouTube) e responde pelo que publica nelas.</li>
+<li><strong>Regras das plataformas.</strong> Você segue as regras de cada plataforma, incluindo as diretrizes do Pinterest. Cada post é identificado como publicidade (#publi) e leva o seu próprio link de afiliado. Não use o app para spam, conteúdo enganoso ou publicações em massa.</li>
+<li><strong>Desconectar.</strong> Você pode desconectar qualquer conta a qualquer momento em Ajustes → Integrações.</li>
+<li><strong>Sem garantia.</strong> O app é oferecido como está, sem garantia de funcionamento contínuo. As plataformas podem mudar ou limitar o acesso a qualquer momento.</li>
+</ul>
+
 <h2>Privacidade</h2>
 <p>Como tratamos dados está na <a href="../privacidade/">política de privacidade</a>.</p>
-<h2>Mudanças</h2>
-<p>Se estes termos mudarem, a nova versão será publicada aqui, com a data de atualização no topo. Vale a lei brasileira.</p>
-</main>
-</body>
-</html>
-"""
+<h2>Contato e mudanças</h2>
+<p>Fale conosco {contact}. Se estes termos mudarem, a nova versão será publicada aqui, com a data de atualização no topo. Vale a lei brasileira.</p>
+
+<section lang="en" id="en">
+<h1>Terms of use (English)</h1>
+<p class="sub">{title} and {APP_NAME}. Updated {updated_en}.</p>
+<p><strong>Deals page.</strong> A free list of products recommended by {owner}, with affiliate links: if you buy, the store may pay us a commission at no extra cost to you. Purchases, delivery, returns and prices are handled by the store under its own terms. We are not the seller or maker of any product.</p>
+<p><strong>{APP_NAME}</strong> (<a href="{hub}">{hub}</a>), run by {owner}, helps invited content creators prepare and publish their own product-deal posts. Access is by invitation only and may be ended at any time.</p>
+<ul>
+<li>The app suggests products and drafts copy with AI, but it publishes a post only after you review and approve each post, at the time you chose. Review the copy; AI text can contain mistakes.</li>
+<li>Connect only accounts you own (Pinterest, Instagram, TikTok, YouTube). You are responsible for what you publish.</li>
+<li>Follow each platform's rules, including Pinterest's guidelines. Every post is marked as an ad (#publi) and carries your own affiliate link. Do not use the app for spam, misleading content or bulk posting.</li>
+<li>You can disconnect any account at any time in Ajustes → Integrações.</li>
+<li>The app is provided as is, without warranty; platforms may change or limit access at any time.</li>
+</ul>
+<p>How we handle data is in the <a href="../privacidade/#en">privacy policy</a>. Contact us {contact_en}. Brazilian law applies.</p>
+</section>""")
 
 
 def _write(path: Path, data: str | bytes) -> None:
