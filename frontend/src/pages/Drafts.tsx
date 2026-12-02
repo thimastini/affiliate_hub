@@ -1,6 +1,8 @@
 import {
   CalendarClock,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ExternalLink,
   Film,
@@ -50,6 +52,7 @@ import {
 import { isHttpsUrl, parsePrice } from "../lib/copy";
 import { formatBRL, formatDateSP, formatUSD, spLocalToISO } from "../lib/format";
 import { type Pool, regenPool, writingCopy } from "../lib/pool";
+import { queueIndex } from "../lib/queue";
 import { cn } from "../lib/utils";
 import { DraftMediaPanel } from "./DraftMedia";
 import { CopyButton, Empty, ErrorNote, Loading, PageHeader, PriceTag } from "../ui";
@@ -617,6 +620,78 @@ function DraftCard({ draft }: { draft: Draft }) {
   );
 }
 
+/** One tile on the queue shelf: enough to recognize the product and spot one still being written. */
+function QueueTile({ draft, current, onSelect }: { draft: Draft; current: boolean; onSelect: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (current) ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [current]);
+  return (
+    <li className="shrink-0">
+      <button
+        ref={ref}
+        type="button"
+        onClick={onSelect}
+        aria-current={current || undefined}
+        className={cn(
+          "flex w-60 items-center gap-3 rounded-xl p-2 pr-3 text-left ring-1 transition-colors",
+          current ? "bg-selected ring-2 ring-primary" : "bg-surface ring-line hover:bg-raised",
+        )}
+      >
+        {draft.image_url ? (
+          <img src={draft.image_url} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg object-cover" />
+        ) : (
+          <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-raised text-muted">
+            <ImageIcon className="size-5" />
+          </span>
+        )}
+        <span className="min-w-0">
+          <span className="line-clamp-2 text-sm font-medium leading-snug">{draft.product_title}</span>
+          <span className="nums mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-muted">
+            {formatBRL(draft.effective_price)}
+            {writingCopy(draft) && <LoaderCircle className="size-3.5 animate-spin text-primary-text" aria-label="IA escrevendo" />}
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** The drafts of a tab as a shelf of tiles, one open below at full width. */
+function DraftQueue({ drafts }: { drafts: Draft[] }) {
+  const [chosen, setChosen] = useState<{ id: string; index: number } | null>(null);
+  const index = queueIndex(drafts.map((d) => d.id), chosen);
+  const open = (i: number) => setChosen({ id: drafts[i].id, index: i });
+  const draft = drafts[index];
+  return (
+    <div className="space-y-5">
+      {drafts.length > 1 && (
+        <nav aria-label="Rascunhos desta lista" className="space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <p className="nums text-sm text-muted">
+              Rascunho <strong className="text-ink">{index + 1}</strong> de {drafts.length}
+            </p>
+            <div className="flex gap-1">
+              <Button size="sm" variant="ghost" onClick={() => open(index - 1)} disabled={index === 0} aria-label="Rascunho anterior">
+                <ChevronLeft />
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => open(index + 1)} disabled={index === drafts.length - 1} aria-label="Próximo rascunho">
+                <ChevronRight />
+              </Button>
+            </div>
+          </div>
+          <ol className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-1">
+            {drafts.map((d, i) => (
+              <QueueTile key={d.id} draft={d} current={i === index} onSelect={() => open(i)} />
+            ))}
+          </ol>
+        </nav>
+      )}
+      <DraftCard key={draft.id} draft={draft} />
+    </div>
+  );
+}
+
 export default function Drafts() {
   const [status, setStatus] = useState<DraftStatus>("pending");
   const { data, isLoading, error } = useDrafts(status);
@@ -657,11 +732,7 @@ export default function Drafts() {
       ) : data.length === 0 ? (
         <Empty title={empty.title}>{empty.body}</Empty>
       ) : (
-        <div className="space-y-8">
-          {data.map((d) => (
-            <DraftCard key={d.id} draft={d} />
-          ))}
-        </div>
+        <DraftQueue key={status} drafts={data} />
       )}
     </>
   );

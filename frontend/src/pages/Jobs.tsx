@@ -79,7 +79,6 @@ export default function Jobs() {
                   <div className="nums w-40 text-sm">
                     <span className="block text-muted">Próxima</span>
                     {formatDateSP(job.next_run)}
-                    <code className="mt-0.5 block text-xs text-muted">{job.cron}</code>
                   </div>
                   <div className="w-40 text-sm">
                     <span className="block text-muted">Última</span>

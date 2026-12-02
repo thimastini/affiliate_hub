@@ -1,4 +1,4 @@
-import { ChartArea, Package, Receipt, Send, ShoppingBag, Store } from "lucide-react";
+import { ChartArea, Package, Send, Store } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useOverview } from "../api/hooks";
@@ -9,14 +9,11 @@ import { Empty, ErrorNote, Loading, PageHeader, Panel, PriceTag, Skeleton } from
 
 const programNames: Record<string, string> = { shopee: "Shopee", fixture: "Dados de exemplo" };
 
-function Stat({ icon, label, value }: { icon: ReactNode; label: string; value: ReactNode }) {
+function Stat({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex items-center gap-3">
-      <span className="grid size-10 place-items-center rounded-lg bg-raised text-muted [&_svg]:size-5">{icon}</span>
-      <div>
-        <p className="nums font-display text-xl font-semibold leading-tight">{value}</p>
-        <p className="text-sm text-muted">{label}</p>
-      </div>
+    <div className="border-l border-line pl-4">
+      <p className="nums font-display text-2xl font-semibold leading-tight">{value}</p>
+      <p className="text-sm text-muted">{label}</p>
     </div>
   );
 }
@@ -95,86 +92,91 @@ export default function Overview() {
         </div>
       ) : (
         <div className="space-y-8">
-          <section aria-label="Comissão no período" className="flex flex-wrap items-end justify-between gap-8">
+          <section aria-label="Comissão no período" className="flex flex-wrap items-end gap-x-12 gap-y-6">
             <div>
               <p className="mb-3 text-muted">Comissão nos últimos {days} dias</p>
               <PriceTag value={data.total} size="text-7xl md:text-8xl" />
             </div>
-            <div className="flex flex-wrap gap-x-10 gap-y-4 pb-2">
-              <Stat icon={<ShoppingBag />} label="pedidos" value={data.orders} />
-              <Stat
-                icon={<Receipt />}
-                label="por pedido, em média"
-                value={data.orders ? formatBRL(Number(data.total) / data.orders) : "—"}
-              />
+            <div className="flex flex-wrap gap-x-8 gap-y-4 pb-2">
+              <Stat label="pedidos" value={data.orders} />
+              <Stat label="por pedido, em média" value={data.orders ? formatBRL(Number(data.total) / data.orders) : "—"} />
               {Number(data.unattributed) > 0 && (
-                <Stat icon={<Store />} label="de links sem post identificado" value={formatBRL(data.unattributed)} />
+                <Stat label="de links sem post identificado" value={formatBRL(data.unattributed)} />
               )}
             </div>
           </section>
 
-          <Panel className="p-5">
-            <h2 className="mb-4 flex items-center gap-2 font-display text-base font-semibold">
-              <ChartArea className="size-4 text-muted" /> Comissão por dia
-            </h2>
-            {data.by_day.length === 0 ? (
-              <Empty title="Nenhuma venda no período">
-                As comissões aparecem aqui depois que a rotina "Importar comissões" encontra pedidos dos seus links.
-              </Empty>
-            ) : (
-              <div className="h-64">
-                <ResponsiveContainer>
-                  <AreaChart data={fillDays(data.start, data.end, data.by_day)} margin={{ left: 0, right: 8, top: 8 }}>
-                    <defs>
-                      <linearGradient id="commissionFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" style={{ stopColor: "var(--success)", stopOpacity: 0.35 }} />
-                        <stop offset="100%" style={{ stopColor: "var(--success)", stopOpacity: 0 }} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
-                    <XAxis dataKey="day" tickFormatter={formatDay} stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} />
-                    <YAxis
-                      tickFormatter={(v) => formatBRL(v).replace(",00", "")}
-                      stroke="var(--muted)"
-                      fontSize={12}
-                      width={72}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <Tooltip content={<ChartTooltip />} cursor={{ stroke: "var(--border)" }} />
-                    <Area type="monotone" dataKey="commission" name="Comissão" stroke="var(--success)" strokeWidth={2} fill="url(#commissionFill)" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </Panel>
+          {data.orders === 0 && data.by_day.length === 0 ? (
+            <Empty title={`Nenhuma venda nos últimos ${days} dias`} icon={<ChartArea />}>
+              As comissões, o gráfico e os rankings aparecem aqui depois que a rotina "Importar comissões" encontra
+              pedidos dos seus links. Ligue "Dados de exemplo" para ver como fica.
+            </Empty>
+          ) : (
+            <>
+              <Panel className="p-5">
+                <h2 className="mb-4 flex items-center gap-2 font-display text-base font-semibold">
+                  <ChartArea className="size-4 text-muted" /> Comissão por dia
+                </h2>
+                {data.by_day.length === 0 ? (
+                  <Empty title="Nenhuma venda no período">
+                    As comissões aparecem aqui depois que a rotina "Importar comissões" encontra pedidos dos seus links.
+                  </Empty>
+                ) : (
+                  <div className="h-64">
+                    <ResponsiveContainer>
+                      <AreaChart data={fillDays(data.start, data.end, data.by_day)} margin={{ left: 0, right: 8, top: 8 }}>
+                        <defs>
+                          <linearGradient id="commissionFill" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" style={{ stopColor: "var(--success)", stopOpacity: 0.35 }} />
+                            <stop offset="100%" style={{ stopColor: "var(--success)", stopOpacity: 0 }} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+                        <XAxis dataKey="day" tickFormatter={formatDay} stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} />
+                        <YAxis
+                          tickFormatter={(v) => formatBRL(v).replace(",00", "")}
+                          stroke="var(--muted)"
+                          fontSize={12}
+                          width={72}
+                          tickLine={false}
+                          axisLine={false}
+                        />
+                        <Tooltip content={<ChartTooltip />} cursor={{ stroke: "var(--border)" }} />
+                        <Area type="monotone" dataKey="commission" name="Comissão" stroke="var(--success)" strokeWidth={2} fill="url(#commissionFill)" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </Panel>
 
-          <div className="grid gap-5 md:grid-cols-2">
-            <Ranking
-              title="Posts que mais renderam"
-              icon={<Send />}
-              empty="Nenhum post com vendas ainda."
-              rows={data.top_posts.map((r) => ({ key: r.post_id, label: `${channelNames[r.channel] ?? r.channel} ${r.sub_id}`, ...r }))}
-            />
-            <Ranking
-              title="Produtos que mais renderam"
-              icon={<Package />}
-              empty="Nenhum produto com vendas ainda."
-              rows={data.top_products.map((r) => ({ key: r.product_id, label: r.title, ...r }))}
-            />
-            <Ranking
-              title="Por canal"
-              icon={<Send />}
-              empty="Nenhuma venda atribuída a um canal ainda."
-              rows={data.by_channel.map((r) => ({ key: r.channel, label: channelNames[r.channel] ?? r.channel, ...r }))}
-            />
-            <Ranking
-              title="Por programa"
-              icon={<Store />}
-              empty="Nenhum programa com vendas no período."
-              rows={data.by_program.map((r) => ({ key: r.program, label: programNames[r.program] ?? r.program, ...r }))}
-            />
-          </div>
+              <div className="grid gap-5 md:grid-cols-2">
+                <Ranking
+                  title="Posts que mais renderam"
+                  icon={<Send />}
+                  empty="Nenhum post com vendas ainda."
+                  rows={data.top_posts.map((r) => ({ key: r.post_id, label: `${channelNames[r.channel] ?? r.channel} ${r.sub_id}`, ...r }))}
+                />
+                <Ranking
+                  title="Produtos que mais renderam"
+                  icon={<Package />}
+                  empty="Nenhum produto com vendas ainda."
+                  rows={data.top_products.map((r) => ({ key: r.product_id, label: r.title, ...r }))}
+                />
+                <Ranking
+                  title="Por canal"
+                  icon={<Send />}
+                  empty="Nenhuma venda atribuída a um canal ainda."
+                  rows={data.by_channel.map((r) => ({ key: r.channel, label: channelNames[r.channel] ?? r.channel, ...r }))}
+                />
+                <Ranking
+                  title="Por programa"
+                  icon={<Store />}
+                  empty="Nenhum programa com vendas no período."
+                  rows={data.by_program.map((r) => ({ key: r.program, label: programNames[r.program] ?? r.program, ...r }))}
+                />
+              </div>
+            </>
+          )}
         </div>
       )}
     </>

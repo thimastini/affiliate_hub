@@ -8,6 +8,7 @@ import { useSession } from "./components/AuthGate";
 import { Tooltip, TooltipProvider } from "./components/ui/controls";
 import { formatDateSP } from "./lib/format";
 import { useTheme } from "./lib/theme";
+import { BrandMark } from "./ui";
 import { cn } from "./lib/utils";
 import Drafts from "./pages/Drafts";
 import Jobs from "./pages/Jobs";
@@ -99,11 +100,15 @@ function Sidebar() {
   return (
     <aside className="flex items-center gap-2 border-b border-line bg-surface px-3 py-2 md:sticky md:top-0 md:h-screen md:flex-col md:items-stretch md:gap-0 md:border-r md:border-b-0 md:px-3 md:py-5">
       <NavLink to="/" className="flex shrink-0 items-center gap-2.5 px-2 md:mb-7">
-        <img src="/favicon.svg" alt="" className="size-7" />
-        <span className="hidden font-display text-lg font-bold leading-tight sm:inline">Affiliate Hub</span>
+        <BrandMark className="text-xl" />
+        <span className="font-display text-lg font-bold leading-tight">Achadinhos Hub</span>
       </NavLink>
-      <nav aria-label="Principal" className="min-w-0 flex-1">
-        <ul className="no-scrollbar flex gap-0.5 overflow-x-auto md:flex-col">
+      {/* Phones: a bottom tab bar with every section in reach of the thumb. Desktop: the sidebar list. */}
+      <nav
+        aria-label="Principal"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:static md:min-w-0 md:flex-1 md:border-0 md:bg-transparent md:pb-0"
+      >
+        <ul className="grid grid-cols-6 md:flex md:flex-col md:gap-0.5">
           {nav.map(({ to, label, icon: Icon }) => (
             <li key={to}>
               <NavLink
@@ -113,17 +118,17 @@ function Sidebar() {
                 onFocus={() => prefetchRoute(qc, to)}
                 className={({ isActive }) =>
                   cn(
-                    "relative flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-[0.95rem] font-medium transition-colors",
+                    "relative flex flex-col items-center gap-0.5 whitespace-nowrap px-1 py-2 text-[0.7rem] font-medium transition-colors md:flex-row md:gap-3 md:rounded-lg md:px-3 md:text-[0.95rem]",
                     isActive
-                      ? "bg-selected text-ink before:absolute before:inset-y-2 before:-left-3 before:hidden before:w-1 before:rounded-r before:bg-primary md:before:block"
-                      : "text-muted hover:bg-raised hover:text-ink",
+                      ? "text-primary-text md:bg-selected md:text-ink before:absolute before:inset-y-2 before:-left-3 before:hidden before:w-1 before:rounded-r before:bg-primary md:before:block"
+                      : "text-muted hover:text-ink md:hover:bg-raised",
                   )
                 }
               >
-                <Icon className="size-[18px] shrink-0" />
-                <span className="hidden sm:inline">{label}</span>
+                <Icon className="size-5 shrink-0 md:size-[18px]" />
+                <span>{label}</span>
                 {to === "/rascunhos" && pending > 0 && (
-                  <span className="nums ml-auto rounded-full bg-primary px-1.5 text-xs font-bold leading-5 text-on-primary">
+                  <span className="nums absolute top-1 left-[calc(50%+0.3rem)] rounded-full bg-primary px-1.5 text-xs font-bold leading-5 text-on-primary md:static md:ml-auto">
                     {pending}
                   </span>
                 )}
@@ -132,7 +137,7 @@ function Sidebar() {
           ))}
         </ul>
       </nav>
-      <div className="flex shrink-0 items-center gap-2 md:flex-col md:items-start md:gap-3 md:px-1">
+      <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0 md:flex-col md:items-start md:gap-3 md:px-1">
         <TestModeChip />
         <ThemeToggle />
         <SignOutButton />
@@ -149,7 +154,7 @@ export default function App() {
         <Sidebar />
         <div className="min-w-0">
           <AiAlertBanner />
-          <main className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:py-10">
+          <main className="mx-auto max-w-6xl px-5 pt-8 pb-28 md:px-10 md:py-10">
             <Routes>
               <Route path="/" element={<Overview />} />
               <Route path="/rascunhos" element={<Drafts />} />
@@ -161,7 +166,7 @@ export default function App() {
           </main>
         </div>
       </div>
-      <Toaster theme={theme} position="bottom-right" richColors closeButton />
+      <Toaster theme={theme} position="bottom-right" mobileOffset={{ bottom: 88 }} richColors closeButton />
     </TooltipProvider>
   );
 }

@@ -27,6 +27,15 @@ export function PriceTag({ value, size = "text-5xl", hole }: { value: number | s
   );
 }
 
+/** The app's mark: the "A" on a little price tag, the same monogram as the public deals page. */
+export function BrandMark({ className, hole = "var(--surface)" }: { className?: string; hole?: string }) {
+  return (
+    <span className={cn("price-tag shrink-0", className)} style={{ "--hole-bg": hole } as React.CSSProperties} aria-hidden>
+      A
+    </span>
+  );
+}
+
 export function PageHeader({ title, intro, children }: { title: string; intro?: string; children?: ReactNode }) {
   return (
     <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
