@@ -1,4 +1,4 @@
-// Search by number or name, filter by type. The page works without this script; it only narrows the list.
+// Search by name (or #number), filter by type. The page works without this script; it only narrows the list.
 (function () {
   "use strict";
   var form = document.querySelector(".find");
@@ -9,11 +9,11 @@
   var niche = "";
 
   function fold(s) {
-    return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   }
 
   function apply() {
-    var raw = input.value.trim().replace(/^n[ºo°]?\s*/i, "");
+    var raw = input.value.trim().replace(/^(#|n[ºo°]?)\s*/i, "");
     var number = /^\d+$/.test(raw) ? raw : null;
     var words = fold(raw);
     var shown = 0;

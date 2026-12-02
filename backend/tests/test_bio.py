@@ -36,8 +36,8 @@ def test_only_plain_https_urls_pass(url):
 
 def test_card_shows_number_price_and_new_badge():
     html = bio.render(bio.DEFAULTS, "instagram", [item(), item(number=7, added=NOW - timedelta(days=5))], NOW)
-    assert 'id="n42"' in html and "42 <em>novo</em>" in html
-    assert 'id="n7"' in html and "7 <em>" not in html
+    assert 'id="n42"' in html and "#42</span><em>novo</em>" in html
+    assert 'id="n7"' in html and "#7</span><em>" not in html
     assert 'rel="sponsored noopener"' in html and "29<sup>,90</sup>" in html
 
 
@@ -75,7 +75,7 @@ def test_bio_settings_validate_links(client):
     assert r["title"] == "Achados da Ana" and r["enabled"] is False
 
 
-def test_captions_carry_the_number_placeholder(client, did):  # noqa: F811
+def test_captions_just_point_to_the_bio(client, did):  # noqa: F811
     texts = client.get(f"/api/drafts/{did}/texts").json()
-    assert "achado nº [nº]" in texts["instagram"] and "achado nº [nº]" in texts["video_caption"]
-    assert texts["number_placeholder"] == "[nº]"
+    assert texts["instagram"].count("🛍️ Link na bio") == 1 and "nº" not in texts["instagram"]
+    assert "🛍️ Link no perfil" in texts["video_caption"]

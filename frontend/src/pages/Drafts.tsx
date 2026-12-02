@@ -74,7 +74,6 @@ const emptyText: Record<DraftStatus, { title: string; body: string }> = {
 
 const poolNames = { free: "grátis", paid: "pago", template: "texto padrão" } as const;
 const LINK_PLACEHOLDER = "[cole o link]"; // compose.LINK_PLACEHOLDER on the server
-const NUMBER_PLACEHOLDER = "[nº]"; // the item's number on the link-in-bio page
 
 const required = (max: number) =>
   z.string().trim().min(1, "Não pode ficar vazio.").max(max, `No máximo ${max} caracteres.`);
@@ -206,20 +205,21 @@ function TagsField({ draft, section, initial, max }: { draft: Draft; section: st
   );
 }
 
-/** Copy that swaps "[cole o link]" for the real link (the draft's own, or this platform's tracked one) and
- * "[nº]" for the item's number on the link-in-bio page. */
+const BIO_CHANNELS: LinkChannel[] = ["instagram", "video"]; // platforms whose bio points to the link page
+
+/** Copying a platform's text makes its tracked link (or uses the draft's own) and swaps it in for
+ * "[cole o link]". For Instagram and video it also puts the item on the link-in-bio page. */
 function useLinkedCopy(draft: Draft, channel?: LinkChannel) {
   const copyLink = useCopyLink();
   return (text: string) =>
-    channel && (text.includes(LINK_PLACEHOLDER) || text.includes(NUMBER_PLACEHOLDER))
+    channel
       ? async () => {
-          const { link, sub_id, number } = await copyLink.mutateAsync({ id: draft.id, channel });
-          const onBio = text.includes(NUMBER_PLACEHOLDER);
+          const { link, sub_id } = await copyLink.mutateAsync({ id: draft.id, channel });
           return {
-            text: text.replaceAll(LINK_PLACEHOLDER, link).replaceAll(NUMBER_PLACEHOLDER, String(number)),
+            text: text.replaceAll(LINK_PLACEHOLDER, link),
             note: [
               sub_id ? `Link rastreado ${sub_id}: as vendas aparecem em Resultados.` : "Com o seu link.",
-              onBio && `Já está na página de links como achado nº ${number}.`,
+              BIO_CHANNELS.includes(channel) && "O achado já está na página de links.",
             ]
               .filter(Boolean)
               .join(" "),

@@ -121,8 +121,8 @@ def _card(item: Item, now: datetime) -> str:
         f'<a href="{_e(link)}" rel="sponsored noopener" target="_blank">'
         f'<span class="pic">{image}</span>'
         f'<span class="body">'
-        f'<span class="num"><span class="nlabel">nº</span>{item.number}{" <em>novo</em>" if is_new else ""}</span>'
         f'<span class="name">{_e(item.name)}</span>'
+        f'<span class="meta"><span class="num">#{item.number}</span>{"<em>novo</em>" if is_new else ""}</span>'
         f'<span class="tag" aria-label="R$ {_e(whole)},{_e(cents)}"><small>R$</small>{_e(whole)}<sup>,{_e(cents)}</sup></span>'
         f"</span>"
         f'<span class="go" aria-hidden="true">Ver</span>'
@@ -182,9 +182,9 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 {f'<nav class="groups" aria-label="Meus grupos">{groups}</nav>' if groups else ""}
 </header>
 <form class="find" role="search" action="#" autocomplete="off">
-<label for="q">Qual o número do achado?</label>
-<div class="field"><span aria-hidden="true">nº</span><input id="q" name="q" type="search" inputmode="search" placeholder="Número ou nome, ex.: 42 ou gaveta" enterkeyhint="search"></div>
-<p class="hint">O número está na legenda dos meus {page_kind}.</p>
+<label for="q">Procurar achado</label>
+<div class="field"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><input id="q" name="q" type="search" inputmode="search" placeholder="Busque pelo nome, ex.: gaveta" enterkeyhint="search"></div>
+<p class="hint">Os achados dos meus {page_kind} mais novos ficam no topo.</p>
 </form>
 {chips}
 <p class="none" hidden>Nenhum achado com essa busca. Os mais novos estão no topo.</p>

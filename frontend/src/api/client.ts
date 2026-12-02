@@ -159,7 +159,6 @@ export interface DraftTexts {
   telegram_text: string;
   link: string;
   link_placeholder: string;
-  number_placeholder: string;
   whatsapp: string;
   pinterest_title: string;
   pinterest_description: string;

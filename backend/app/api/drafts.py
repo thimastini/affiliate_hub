@@ -235,7 +235,6 @@ def texts(draft_id: int, session: Session = Depends(get_session)):
         "telegram_text": compose.telegram_text(d, p, offer, d.link_override or compose.LINK_PLACEHOLDER),
         "link": d.link_override or compose.LINK_PLACEHOLDER,
         "link_placeholder": compose.LINK_PLACEHOLDER,
-        "number_placeholder": compose.NUMBER_PLACEHOLDER,
         **compose.platform_texts(d, p, offer),
         "labels": compose.PLATFORM_LABELS,
     }
