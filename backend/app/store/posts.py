@@ -1,0 +1,73 @@
+"""Posts (one per channel per draft) and the commissions they earned."""
+
+from datetime import datetime
+
+from google.cloud import firestore
+from google.cloud.firestore_v1.base_query import FieldFilter
+
+from app.store.base import Db, encode, index
+from app.store.records import Conversion, Post, dump, load
+
+index("posts", ("channel", "ASCENDING"), ("published_at", "DESCENDING"))
+
+
+def create(db: Db, post: Post) -> Post:
+    post.number = db.next_post_number()
+    db.col("posts").document(str(post.number)).set(dump(post))
+    return post
+
+
+def update(db: Db, post: Post) -> None:
+    db.col("posts").document(str(post.number)).set(dump(post))
+
+
+def delete(db: Db, number: int) -> None:
+    db.col("posts").document(str(number)).delete()
+
+
+def get(db: Db, number: int) -> Post | None:
+    snap = db.col("posts").document(str(number)).get()
+    return load(Post, snap) if snap.exists else None
+
+
+def for_draft(db: Db, draft_id: str, channel: str | None = None) -> list[Post]:
+    query = db.col("posts").where(filter=FieldFilter("draft_id", "==", draft_id))
+    if channel:
+        query = query.where(filter=FieldFilter("channel", "==", channel))
+    return sorted((load(Post, s) for s in query.stream()), key=lambda p: p.number)
+
+
+def recent(db: Db, channels: list[str] | None, limit: int) -> list[Post]:
+    query = db.col("posts")
+    if channels:
+        query = query.where(filter=FieldFilter("channel", "in", channels))
+    query = query.order_by("published_at", direction=firestore.Query.DESCENDING).limit(limit)
+    return [load(Post, s) for s in query.stream()]
+
+
+def by_sub_ids(db: Db, sub_ids: list[str]) -> dict[str, Post]:
+    wanted = [s for s in dict.fromkeys(sub_ids) if s]
+    out = {}
+    for i in range(0, len(wanted), 30):  # Firestore "in" takes up to 30 values
+        query = db.col("posts").where(filter=FieldFilter("sub_id", "in", wanted[i:i + 30]))
+        out.update({p.sub_id: p for p in (load(Post, s) for s in query.stream())})
+    return out
+
+
+def _conversion_id(c: Conversion) -> str:
+    return f"{c.program}_{c.external_order_id}_{c.sub_id or 'none'}".replace("/", "_")
+
+
+def save_conversion(db: Db, c: Conversion) -> bool:
+    """Insert or update by (program, order, sub-ID). True when it's new."""
+    ref = db.col("conversions").document(_conversion_id(c))
+    new = not ref.get().exists
+    c.id = ref.id
+    ref.set(dump(c))
+    return new
+
+
+def conversions_between(db: Db, start: datetime, end: datetime) -> list[Conversion]:
+    query = (db.col("conversions").where(filter=FieldFilter("ordered_at", ">=", encode(start)))
+             .where(filter=FieldFilter("ordered_at", "<", encode(end))).order_by("ordered_at"))
+    return [load(Conversion, s) for s in query.stream()]

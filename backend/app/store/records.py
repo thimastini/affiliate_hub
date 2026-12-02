@@ -76,6 +76,8 @@ class Post:
     niche: str = ""
     headline: str | None = None
     program: str = "shopee"
+    product_id: str = ""
+    commission: Decimal = Decimal(0)  # its non-cancelled commissions, refreshed on each import
 
 
 @dataclass
@@ -91,6 +93,7 @@ class Conversion:
     channel: str | None = None  # copied from the matching post
     niche: str | None = None
     product_title: str | None = None
+    product_id: str | None = None
 
 
 @dataclass
