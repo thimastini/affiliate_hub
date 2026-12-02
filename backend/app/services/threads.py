@@ -8,6 +8,7 @@ cleanup run, so an unused login keeps going. Tokens stay in private settings, ne
 import logging
 import secrets
 import time
+from contextlib import nullcontext
 from urllib.parse import urlencode
 
 import httpx
@@ -23,6 +24,8 @@ GRAPH = f"{BASE}/v1.0"
 SCOPES = "threads_basic,threads_content_publish"
 SECRET = "threads_tokens"
 RENEW_AFTER = 7 * 86400
+NAME_TTL = 600
+_names: dict[str, tuple[float, dict]] = {}
 
 
 class ThreadsError(Exception):
@@ -55,9 +58,9 @@ def _json(resp: httpx.Response) -> dict:
     return data
 
 
-def _save(db: Db, token: str, expires_in: int, user_id: str, username: str | None) -> None:
+def _save(db: Db, token: str, expires_in: int, user_id: str) -> None:
     now = time.time()
-    put_secret(db, SECRET, {"access_token": token, "user_id": user_id, "username": username,
+    put_secret(db, SECRET, {"access_token": token, "user_id": user_id,
                             "issued_at": now, "expires_at": now + expires_in})
 
 
@@ -70,18 +73,39 @@ def finish_login(db: Db, settings: Settings, code: str, state: str, client: http
     }))["access_token"]
     long = _json(client.get(f"{BASE}/access_token", params={
         "grant_type": "th_exchange_token", "client_secret": settings.threads_app_secret, "access_token": short}))
-    me = _json(client.get(f"{GRAPH}/me", params={"fields": "id,username", "access_token": long["access_token"]}))
-    _save(db, long["access_token"], int(long["expires_in"]), str(me["id"]), me.get("username"))
+    me = _json(client.get(f"{GRAPH}/me", params={"fields": "id", "access_token": long["access_token"]}))
+    _save(db, long["access_token"], int(long["expires_in"]), str(me["id"]))
 
 
 def status(db: Db) -> dict:
-    """"ready", "not_connected" or "expired", with the @username; never a token."""
+    """"ready", "not_connected" or "expired". Local only; never a token."""
     tokens = get_secret(db, SECRET)
     if not tokens:
-        return {"state": "not_connected", "name": None}
+        return {"state": "not_connected"}
     if time.time() >= tokens["expires_at"]:
-        return {"state": "expired", "name": None}
-    return {"state": "ready", "name": tokens.get("username")}
+        return {"state": "expired"}
+    return {"state": "ready"}
+
+
+def names(db: Db, client: httpx.Client | None = None) -> dict:
+    """The @username, read from Threads and kept in memory for a while, never stored. None when unreadable."""
+    if not ready(db):
+        return {"name": None}
+    tokens = get_secret(db, SECRET)
+    if "username" in tokens:  # saved by an older version: drop it
+        put_secret(db, SECRET, {k: v for k, v in tokens.items() if k != "username"})
+    hit = _names.get(db.uid)
+    if hit and time.time() - hit[0] < NAME_TTL:
+        return hit[1]
+    try:
+        with (nullcontext(client) if client else httpx.Client(timeout=10)) as c:
+            out = {"name": _json(c.get(f"{GRAPH}/me", params={
+                "fields": "username", "access_token": tokens["access_token"]})).get("username")}
+    except (ThreadsError, httpx.HTTPError, ValueError):
+        return {"name": None}
+    if out["name"]:
+        _names[db.uid] = (time.time(), out)
+    return out
 
 
 def ready(db: Db) -> bool:
@@ -99,7 +123,7 @@ def renew(db: Db, client: httpx.Client | None = None) -> None:
     except (ThreadsError, httpx.HTTPError):
         log.warning("threads token renewal failed for %s", db.uid, exc_info=True)
         return
-    _save(db, data["access_token"], int(data["expires_in"]), tokens["user_id"], tokens.get("username"))
+    _save(db, data["access_token"], int(data["expires_in"]), tokens["user_id"])
 
 
 def account(db: Db, client: httpx.Client | None = None) -> tuple[str, str]:
@@ -112,4 +136,5 @@ def account(db: Db, client: httpx.Client | None = None) -> tuple[str, str]:
 
 
 def disconnect(db: Db) -> None:
+    _names.pop(db.uid, None)
     put_secret(db, SECRET, None)

@@ -215,6 +215,8 @@ export const useSetTikTokMode = () =>
 
 export const useDisconnectMeta = () => useInvalidating(() => api.post("/meta/disconnect"), [["integrations"]]);
 
+export const useDeleteAccount = () => useMutation({ mutationFn: (body: { email: string }) => api.post("/account/delete", body) });
+
 export const useDisconnectThreads = () => useInvalidating(() => api.post("/threads/disconnect"), [["integrations"]]);
 
 export const useDisconnectPinterest = () =>

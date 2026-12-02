@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
+from app.api.integrations import get_http as integrations_http
 from app.connectors.fixture import FixtureConnector
 from app.jobs.publishing import publish_due
 from app.config import Settings
@@ -149,14 +150,13 @@ def test_login_asks_only_for_the_scopes_it_uses_and_keeps_the_account(db):
     with pytest.raises(pinterest_svc.PinterestError, match="doesn't match"):
         pinterest_svc.finish_login(db, SETTINGS, "c", "forged", client)
     pinterest_svc.finish_login(db, SETTINGS, "code1", _state(db), client)
-    token_req, account_req = seen
+    (token_req,) = seen  # no account read at login: names are read live, not stored
     assert str(token_req.url) == f"{SANDBOX}/oauth/token" and token_req.headers["authorization"] == BASIC
     form = parse_qs(token_req.content.decode())
     assert form == {"grant_type": ["authorization_code"], "code": ["code1"],
                     "redirect_uri": ["https://hub.example/api/pinterest/callback"]}
-    assert str(account_req.url) == f"{SANDBOX}/user_account" and account_req.headers["authorization"] == "Bearer pina_1"
-    assert pinterest_svc.connection(db, SETTINGS) == {"connected": True, "username": "achados", "board_id": None,
-                                                      "board_name": None}
+    assert pinterest_svc.connection(db, SETTINGS) == {"connected": True, "board_id": None}
+    assert pinterest_svc.names(db, SETTINGS, client) == {"username": "achados", "board_name": None}
     assert pinterest_svc.access_token(db, SETTINGS) == "pina_1"
 
 
@@ -171,7 +171,7 @@ def test_production_logins_use_the_production_api(db):
         return httpx.Response(200, json={"username": "u"})
 
     pinterest_svc.finish_login(db, s, "c", _state(db), httpx.Client(transport=httpx.MockTransport(handler)))
-    assert urls == [f"{PRODUCTION}/oauth/token", f"{PRODUCTION}/user_account"]
+    assert urls == [f"{PRODUCTION}/oauth/token"]
 
 
 def test_renewal_saves_the_new_refresh_token(db):
@@ -222,7 +222,7 @@ def test_boards_page_through_and_only_a_listed_board_can_be_chosen(db):
     with pytest.raises(pinterest_svc.PinterestError, match="not one of your boards"):
         pinterest_svc.set_board(db, SETTINGS, "someone-elses", listed)
     pinterest_svc.set_board(db, SETTINGS, "b2", listed)
-    assert pinterest_svc.connection(db, SETTINGS)["board_name"] == "Casa"
+    assert pinterest_svc.connection(db, SETTINGS)["board_id"] == "b2"
 
 
 def test_context_adds_pinterest_per_person_once_a_board_is_chosen(db):
@@ -239,6 +239,8 @@ def test_context_adds_pinterest_per_person_once_a_board_is_chosen(db):
 
 def test_status_and_routes_never_show_tokens(client, db):
     _connect(db)
+    client.app.dependency_overrides[integrations_http] = lambda: httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"username": "achados"} if r.url.path.endswith("/user_account") else {"name": "Cozinha"})))
     body = client.get("/api/integrations").json()["pinterest"]
     assert body["connected"] and body["username"] == "achados" and body["board_name"] == "Cozinha"
     assert "pina_at" not in str(body) and "pinr_rt" not in str(body)

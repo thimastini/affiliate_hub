@@ -14,12 +14,13 @@ def get_http() -> httpx.Client:
     return httpx.Client(timeout=30)
 
 
-def _status(db: Db, settings: Settings, channel: str) -> dict:
+def _status(db: Db, settings: Settings, channel: str, http: httpx.Client | None = None) -> dict:
     return {
         "enabled": integrations.enabled(db, channel),
         "configured": meta.configured(settings),
         "redirect_uri": meta.redirect_uri(settings),
         **meta.channel_status(db, channel),
+        **meta.names(db, channel, http),
     }
 
 
@@ -48,6 +49,8 @@ def callback(code: str | None = None, state: str | None = None, error: str | Non
 
 
 @router.post("/meta/disconnect")
-def disconnect(db: Db = Depends(current_db)):
+def disconnect(db: Db = Depends(current_db), http: httpx.Client = Depends(get_http)):
+    with http:
+        meta.revoke(db, http)
     meta.disconnect(db)
     return {"disconnected": True}

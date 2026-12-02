@@ -11,7 +11,7 @@ def _reset_process_state(tmp_path, monkeypatch):
     from app import scheduler
     from app.config import get_settings
     from app.llm import openrouter
-    from app.services import bio, copywriter
+    from app.services import bio, copywriter, meta, pinterest, telegram, threads, youtube
     from app.store import catalog
 
     copywriter.COOLDOWNS.clear()
@@ -19,6 +19,11 @@ def _reset_process_state(tmp_path, monkeypatch):
     scheduler.STATUS.clear()
     scheduler.CRONS.clear()
     bio._owner.clear()
+    pinterest._names.clear()
+    youtube._names.clear()
+    meta._names.clear()
+    threads._names.clear()
+    telegram._names.clear()
     catalog._searched.clear()
     monkeypatch.setattr(get_settings(), "data_dir", str(tmp_path / "data"))
     monkeypatch.setattr(get_settings(), "media_dir", str(tmp_path / "media"))

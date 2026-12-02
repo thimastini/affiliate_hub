@@ -9,8 +9,10 @@ Tokens from TikTok's login last 2 hours and renew with a refresh token that last
 replaced on every renewal. They're kept in the settings table and never returned by the API.
 """
 
+import logging
 import secrets
 import time
+from contextlib import nullcontext
 from urllib.parse import urlencode
 
 import httpx
@@ -21,6 +23,8 @@ from app.store.users import get_secret, get_setting, put_oauth_state, put_secret
 
 AUTH_URL = "https://www.tiktok.com/v2/auth/authorize/"
 TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/"
+REVOKE_URL = "https://open.tiktokapis.com/v2/oauth/revoke/"
+log = logging.getLogger(__name__)
 SCOPES = "user.info.basic,video.upload,video.publish"  # video.publish: direct (private) posts
 MODES = ("off", "direct", "inbox")  # "off" is the switch turned off; the rest are modes
 APP_MODES = ("direct", "inbox")
@@ -124,6 +128,21 @@ def connection(db: Db) -> dict:
         return {"connected": False, "expires_at": None}
     return {"connected": time.time() < tokens.get("refresh_expires_at", 0),
             "expires_at": tokens.get("refresh_expires_at")}
+
+
+def revoke(db: Db, settings: Settings, client: httpx.Client | None = None) -> None:
+    """Ask TikTok to drop the hub's access, as its docs ask on disconnect. Never raises."""
+    token = get_secret(db, "tiktok_tokens").get("access_token")
+    if not token:
+        return
+    try:
+        with (nullcontext(client) if client else httpx.Client(timeout=10)) as c:
+            resp = c.post(REVOKE_URL, data={"client_key": settings.tiktok_client_key,
+                                            "client_secret": settings.tiktok_client_secret, "token": token})
+        if resp.status_code >= 400:
+            log.warning("tiktok revoke refused for %s: %s", db.uid, resp.status_code)
+    except httpx.HTTPError:
+        log.warning("tiktok revoke failed for %s", db.uid, exc_info=True)
 
 
 def disconnect(db: Db) -> None:

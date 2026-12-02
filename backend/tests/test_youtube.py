@@ -9,6 +9,7 @@ import pytest
 
 from app.store.users import get_secret, put_secret
 
+from app.api.integrations import get_http as integrations_http
 from app.config import Settings
 from app.publishers.base import SkipChannel
 from app.publishers.youtube import YouTubePublisher
@@ -46,7 +47,8 @@ def test_login_asks_for_offline_access_and_keeps_the_channel(db):
     form = parse_qs(seen[0].content.decode())
     assert form["code"] == ["code1"] and form["grant_type"] == ["authorization_code"] and form["client_secret"] == ["csec"]
     assert seen[1].headers["authorization"] == "Bearer at1"
-    assert youtube.connection(db) == {"connected": True, "channel": "Achados"}
+    assert youtube.connection(db) == {"connected": True}
+    assert "channel_title" not in get_secret(db, "youtube_tokens")  # the name is read live, not stored
     assert youtube.access_token(db, SETTINGS) == "at1"
 
 
@@ -155,6 +157,8 @@ def test_context_adds_youtube_only_when_connected_and_switched_on(db):
 
 def test_status_lists_youtube_without_secrets(client, db):
     _connect(db)
+    client.app.dependency_overrides[integrations_http] = lambda: httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"items": [{"id": "UC1", "snippet": {"title": "Achados"}}]})))
     body = client.get("/api/integrations").json()["youtube"]
     assert body["connected"] and body["channel"] == "Achados" and "secret-rt" not in str(body.values())
     assert client.get("/api/youtube/callback?code=x&state=forged", follow_redirects=False).headers["location"].endswith("youtube=failed#youtube")

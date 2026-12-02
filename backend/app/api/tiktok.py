@@ -69,6 +69,9 @@ def callback(code: str | None = None, state: str | None = None, error: str | Non
 
 
 @router.post("/tiktok/disconnect")
-def disconnect(db: Db = Depends(current_db), settings: Settings = Depends(get_settings)):
+def disconnect(db: Db = Depends(current_db), settings: Settings = Depends(get_settings),
+               http: httpx.Client = Depends(get_http)):
+    with http:
+        tiktok.revoke(db, settings, http)
     tiktok.disconnect(db)
     return _status(db, settings)

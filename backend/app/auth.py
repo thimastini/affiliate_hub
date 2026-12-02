@@ -71,7 +71,8 @@ def session_claims(cookie: str) -> dict:
         return hit[1]
     try:
         claims = auth.verify_session_cookie(cookie, check_revoked=True, app=firebase_app())
-    except (auth.InvalidSessionCookieError, auth.RevokedSessionCookieError, auth.UserDisabledError, ValueError):
+    except (auth.InvalidSessionCookieError, auth.RevokedSessionCookieError, auth.UserDisabledError,
+            auth.UserNotFoundError, ValueError):  # UserNotFound: the account was deleted
         raise HTTPException(401, "sign in again") from None
     for key in [k for k, (until, _) in list(_checked.items()) if until <= now]:  # other requests add meanwhile
         del _checked[key]

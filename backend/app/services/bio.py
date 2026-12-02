@@ -384,17 +384,17 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <ul>
 <li><strong>Shopee (programa de afiliados):</strong> o ID e a chave do seu app de afiliado, que você cola no app. Servem para buscar ofertas, criar os seus links de afiliado e mostrar as suas comissões.</li>
 <li><strong>Telegram:</strong> o canal que você informa. O bot do app publica nele os posts que você aprovou.</li>
-<li><strong>Pinterest:</strong> ver o nome da sua conta e as suas pastas, para você escolher onde os pins vão, e criar nessa pasta os pins que você aprovou. Guardamos só o nome da conta, a pasta escolhida e os identificadores dos pins criados.</li>
+<li><strong>Pinterest:</strong> ver o nome da sua conta e as suas pastas, para você escolher onde os pins vão, e criar nessa pasta os pins que você aprovou. Guardamos só a pasta escolhida e os identificadores dos pins criados.</li>
 <li><strong>Instagram e Facebook</strong> (um login da Meta): identificar a conta profissional do Instagram e a Página do Facebook que você escolheu no login e publicar nelas os posts que você aprovou.</li>
 <li><strong>Threads:</strong> identificar o seu perfil e publicar nele os posts que você aprovou.</li>
 <li><strong>TikTok:</strong> identificar a sua conta e enviar o vídeo ou as fotos que você aprovou, como rascunho no app ou como post privado.</li>
 <li><strong>YouTube:</strong> o app usa os Serviços de API do YouTube (YouTube API Services) para mostrar o nome do seu canal e publicar nele os vídeos que você aprovou. O Google trata esses dados conforme a <a href="https://policies.google.com/privacy">Política de Privacidade do Google</a>.</li>
 </ul>
-<p>Não lemos, guardamos nem usamos outros dados dessas contas, como seguidores, mensagens, estatísticas ou posts de outras pessoas.</p>
+<p>De cada conta guardamos só as chaves de acesso e os identificadores necessários para publicar. Nomes de conta, de canal e de pasta são lidos da plataforma quando você abre os Ajustes, e não ficam guardados. Não lemos, guardamos nem usamos outros dados dessas contas, como seguidores, mensagens, estatísticas ou posts de outras pessoas.</p>
 
 <h2>Como remover o acesso e apagar seus dados</h2>
-<p>Em Ajustes → Integrações, o botão Desconectar apaga na hora as chaves de acesso daquela conta. Você também pode revogar o acesso nas configurações de cada plataforma. Para o YouTube e o login com Google, use a <a href="https://security.google.com/settings/security/permissions">página de permissões da sua conta Google</a>.</p>
-<p>Para apagar a sua conta no app e todos os seus dados, escreva {contact}. Apagamos em até 7 dias e confirmamos por e-mail.</p>
+<p>Em Ajustes → Integrações, o botão Desconectar apaga na hora as chaves de acesso daquela conta e, no Google (YouTube), TikTok e Meta, também cancela o acesso na própria plataforma. Você também pode revogar o acesso nas configurações de cada plataforma. Para o YouTube e o login com Google, use a <a href="https://security.google.com/settings/security/permissions">página de permissões da sua conta Google</a>.</p>
+<p>Para apagar a sua conta e todos os seus dados, use Ajustes → Sua conta → Apagar minha conta: tudo é apagado na hora. Se preferir, escreva {contact}; apagamos em até 7 dias e confirmamos por e-mail.</p>
 <p><strong>Por quanto tempo guardamos.</strong> Rascunhos recusados ou vencidos são apagados depois de 90 dias. Registros de rotinas e de uso de IA são apagados depois de 30 dias. Cópias públicas de fotos e vídeos, que as plataformas baixam para publicar, são apagadas depois de 2 dias. O restante fica enquanto você usa o app.</p>
 
 <h2>Compartilhamento</h2>
@@ -436,17 +436,17 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <ul>
 <li><strong>Shopee (affiliate program):</strong> the ID and key of your affiliate app, which you paste into the app. They are used to find deals, create your affiliate links and show your commissions.</li>
 <li><strong>Telegram:</strong> the channel you name. The app's bot posts there the posts you approved.</li>
-<li><strong>Pinterest:</strong> see your account name and your boards, so you can pick where Pins go, and create on that board the Pins you approved. We keep only the account name, the chosen board and the IDs of the Pins created.</li>
+<li><strong>Pinterest:</strong> see your account name and your boards, so you can pick where Pins go, and create on that board the Pins you approved. We keep only the chosen board and the IDs of the Pins created.</li>
 <li><strong>Instagram and Facebook</strong> (one Meta login): identify the Instagram professional account and the Facebook Page you picked in the login, and publish there the posts you approved.</li>
 <li><strong>Threads:</strong> identify your profile and publish there the posts you approved.</li>
 <li><strong>TikTok:</strong> identify your account and send the video or photos you approved, as a draft in the app or as a private post.</li>
 <li><strong>YouTube:</strong> the app uses YouTube API Services to show your channel name and publish there the videos you approved. Google handles this data under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>
 </ul>
-<p>We do not read, store or use any other data from these accounts, such as followers, messages, analytics or other people's posts.</p>
+<p>From each account we keep only the access keys and the IDs needed to publish. Account, channel and board names are read from the platform when you open Ajustes, and are not stored. We do not read, store or use any other data from these accounts, such as followers, messages, analytics or other people's posts.</p>
 
 <h2>Removing access and deleting your data</h2>
-<p>In Ajustes → Integrações, the Desconectar (disconnect) button deletes that account's access keys immediately. You can also revoke access in each platform's settings. For YouTube and Google sign-in, use your <a href="https://security.google.com/settings/security/permissions">Google Account permissions page</a>.</p>
-<p>To delete your app account and all your data, write to us {contact_en}. We delete it within 7 days and confirm by e-mail.</p>
+<p>In Ajustes → Integrações, the Desconectar (disconnect) button deletes that account's access keys immediately and, for Google (YouTube), TikTok and Meta, also revokes the access at the platform. You can also revoke access in each platform's settings. For YouTube and Google sign-in, use your <a href="https://security.google.com/settings/security/permissions">Google Account permissions page</a>.</p>
+<p>To delete your account and all your data, use Ajustes → Sua conta → Apagar minha conta: everything is deleted immediately. Or write to us {contact_en}; we delete it within 7 days and confirm by e-mail.</p>
 <p><strong>How long we keep data.</strong> Rejected or expired drafts are deleted after 90 days, job and AI logs after 30 days, and public copies of photos and videos, which platforms download to publish, after 2 days. The rest is kept while you use the app.</p>
 
 <h2>Sharing</h2>

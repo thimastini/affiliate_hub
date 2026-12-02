@@ -6,13 +6,14 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 
+from app.api.integrations import get_http as integrations_http
 from app.config import Settings
 from app.publishers.base import SkipChannel
 from app.publishers.facebook import FacebookPublisher
 from app.publishers.instagram import InstagramPublisher
 from app.scheduler import make_context
 from app.services import integrations, meta
-from app.store.users import put_secret
+from app.store.users import get_secret, put_secret
 
 SETTINGS = Settings(meta_app_id="app", meta_app_secret="sec", meta_config_id="cfg", hub_url="https://hub.example")
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 50
@@ -22,8 +23,8 @@ ALL = [{"scope": "instagram_content_publish"}, {"scope": "pages_manage_posts", "
 def _connect(db, expires_at=None, instagram=True, facebook=True):
     put_secret(db, meta.SECRET, {
         "access_token": "lt", "expires_at": expires_at,
-        "instagram": {"user_id": "17841", "username": "achados", "can_publish": True} if instagram else None,
-        "facebook": {"page_id": "555", "name": "Achados da Ana", "page_token": "pt", "can_publish": True} if facebook else None,
+        "instagram": {"user_id": "17841", "can_publish": True} if instagram else None,
+        "facebook": {"page_id": "555", "page_token": "pt", "can_publish": True} if facebook else None,
     })
 
 
@@ -40,6 +41,8 @@ def meta_http(scopes=ALL, ig=True, pages=True, seen=None):
             return httpx.Response(200, json={"data": [{"id": "17841", "username": "achados"}] if ig else []})
         if path.endswith("/me/accounts"):
             return httpx.Response(200, json={"data": [{"id": "555", "name": "Achados da Ana", "access_token": "pt"}] if pages else []})
+        if path.endswith("/17841"):
+            return httpx.Response(200, json={"id": "17841", "username": "achados"})
         if path.endswith("/555"):
             return httpx.Response(200, json={"id": "555", "name": "Achados da Ana", "access_token": "pt"})
         return httpx.Response(404, json={"error": {"message": "unexpected"}})
@@ -68,15 +71,20 @@ def test_one_login_connects_instagram_and_the_page(db):
     _login(db, meta_http(seen=seen))
     assert seen[0][1] == {"client_id": "app", "client_secret": "sec", "code": "code123",
                           "redirect_uri": "https://hub.example/api/meta/callback"}
-    assert meta.channel_status(db, "instagram") == {"state": "ready", "name": "achados"}
-    assert meta.channel_status(db, "facebook") == {"state": "ready", "name": "Achados da Ana"}
+    assert meta.channel_status(db, "instagram") == {"state": "ready"}
+    assert meta.channel_status(db, "facebook") == {"state": "ready"}
+    saved = get_secret(db, meta.SECRET)
+    assert "username" not in saved["instagram"] and "name" not in saved["facebook"]  # names are read live
+    assert meta.names(db, "instagram", meta_http()) == {"name": "achados"}
+    assert meta.names(db, "facebook", meta_http()) == {"name": "Achados da Ana"}
     assert meta.instagram_account(db) == ("17841", "suat") and meta.facebook_page(db) == ("555", "pt")
 
 
 def test_a_channel_not_picked_in_the_login_says_so(db):
     _login(db, meta_http(pages=False, scopes=[{"scope": "instagram_content_publish"}]))
     assert meta.channel_status(db, "instagram")["state"] == "ready"
-    assert meta.channel_status(db, "facebook") == {"state": "missing", "name": None}
+    assert meta.channel_status(db, "facebook") == {"state": "missing"}
+    assert meta.names(db, "facebook", meta_http()) == {"name": None}
     with pytest.raises(meta.MetaError, match="Page isn't connected"):
         meta.facebook_page(db)
 
@@ -241,6 +249,7 @@ def test_context_adds_each_channel_only_when_ready_and_switched_on(db):
 
 def test_status_lists_both_channels_without_secrets(client, db):
     _connect(db, facebook=False)
+    client.app.dependency_overrides[integrations_http] = meta_http
     body = client.get("/api/integrations").json()
     assert body["instagram"]["state"] == "ready" and body["instagram"]["name"] == "achados"
     assert body["facebook"]["state"] == "missing" and body["facebook"]["supported"] == ["video", "photo", "text"]
@@ -248,3 +257,13 @@ def test_status_lists_both_channels_without_secrets(client, db):
     assert client.get("/api/meta/callback?code=x&state=forged", follow_redirects=False).headers["location"].endswith("meta=failed#instagram")
     client.post("/api/meta/disconnect")
     assert client.get("/api/integrations").json()["facebook"]["state"] == "not_connected"
+
+
+def test_names_an_older_version_saved_are_dropped_and_unreadable_names_show_as_unknown(db):
+    put_secret(db, meta.SECRET, {"access_token": "lt", "expires_at": None,
+                                 "instagram": {"user_id": "17841", "username": "old", "can_publish": True},
+                                 "facebook": {"page_id": "555", "name": "Old", "page_token": "pt", "can_publish": True}})
+    down = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500, json={"error": {"message": "x"}})))
+    assert meta.names(db, "instagram", down) == {"name": None} and meta.names(db, "facebook", down) == {"name": None}
+    saved = get_secret(db, meta.SECRET)
+    assert "username" not in saved["instagram"] and "name" not in saved["facebook"]

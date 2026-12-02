@@ -14,12 +14,13 @@ def get_http() -> httpx.Client:
     return httpx.Client(timeout=30)
 
 
-def _status(db: Db, settings: Settings) -> dict:
+def _status(db: Db, settings: Settings, http: httpx.Client | None = None) -> dict:
     return {
         "enabled": integrations.enabled(db, "threads"),
         "configured": threads.configured(settings),
         "redirect_uri": threads.redirect_uri(settings),
         **threads.status(db),
+        **threads.names(db, http),
     }
 
 

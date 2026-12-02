@@ -9,6 +9,7 @@ import { Field, Input, Select } from "../components/ui/field";
 import { ALL_DAYS, DAY_NAMES, EVERY_HOURS, EVERY_MINUTES, type Schedule, describeSchedule, fromCron, toCron } from "../lib/schedule";
 import { cn } from "../lib/utils";
 import { ErrorNote, Loading, PageHeader, Panel } from "../ui";
+import { AccountSettings } from "./AccountSettings";
 import { AiModels } from "./AiModels";
 import { BioSettings } from "./BioSettings";
 import { Integrations } from "./Integrations";
@@ -22,6 +23,7 @@ const sections = [
   { id: "nichos", label: "Nichos" },
   { id: "horarios", label: "Horários de publicação" },
   { id: "agenda", label: "Agenda das rotinas" },
+  { id: "conta", label: "Sua conta" },
 ];
 
 function Section({ id, title, intro, children }: { id: string; title: string; intro?: string; children: ReactNode }) {
@@ -314,6 +316,9 @@ export default function Settings() {
           </Section>
           <Section id="agenda" title="Agenda das rotinas" intro="Horário de São Paulo.">
             <SchedulesEditor initial={data.schedules} />
+          </Section>
+          <Section id="conta" title="Sua conta">
+            <AccountSettings />
           </Section>
         </div>
       </div>

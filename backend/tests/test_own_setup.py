@@ -95,8 +95,9 @@ def test_connecting_a_channel_needs_the_bot_as_a_posting_admin(other):
     with pytest.raises(telegram.TelegramError, match="@achadinhos_hub_bot"):
         telegram.connect(other, s, "@achados_da_ana", tg_http(status="member"))
     telegram.connect(other, s, "t.me/achados_da_ana", tg_http())
-    assert telegram.channel(other, s) == {"chat_id": "-1001", "title": "Achados da Ana", "username": "achados_da_ana",
-                                          "source": "own"}
+    assert telegram.channel(other, s) == {"chat_id": "-1001", "source": "own"}  # names are read live, not stored
+    telegram._names.clear()
+    assert telegram.names(telegram.channel(other, s), s, tg_http()) == {"title": "Achados da Ana", "username": "achados_da_ana"}
 
 
 def test_each_person_posts_to_their_own_channel_through_the_shared_bot(person, other):

@@ -4,7 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
-from app.api import bio, drafts, health, integrations, jobs, llm, media, meta, overview, pinterest, posts, products, session, threads, tiktok, youtube
+from app.api import account, bio, drafts, health, integrations, jobs, llm, media, meta, overview, pinterest, posts, products, session, threads, tiktok, youtube
 from app.api import settings as settings_api
 from app.config import get_settings
 
@@ -54,7 +54,7 @@ def create_app(*, start_scheduler: bool = True, static_dir: str | None = None) -
 
     app = FastAPI(title="Achadinhos Hub", lifespan=lifespan)
     app.state.scheduler = None
-    for router in (health, session, overview, products, drafts, posts, jobs, settings_api, llm, bio, media, tiktok, meta, threads, youtube, pinterest, integrations):
+    for router in (health, session, account, overview, products, drafts, posts, jobs, settings_api, llm, bio, media, tiktok, meta, threads, youtube, pinterest, integrations):
         app.include_router(router.router, prefix="/api")
     mount_spa(app, Path(static_dir or get_settings().static_dir))
     return app

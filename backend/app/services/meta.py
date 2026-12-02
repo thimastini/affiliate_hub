@@ -9,8 +9,10 @@ After the login the hub checks what it actually got, per channel: the account or
 post on it (debug_token's granular_scopes). Tokens are kept in private settings and never returned by the API.
 """
 
+import logging
 import secrets
 import time
+from contextlib import nullcontext
 from urllib.parse import urlencode
 
 import httpx
@@ -24,6 +26,9 @@ GRAPH = f"https://graph.facebook.com/{VERSION}"
 DIALOG_URL = "https://www.facebook.com/dialog/oauth"  # as in the Login URL the App Dashboard generates
 SECRET = "meta_tokens"
 # The permission that lets the hub post on each channel's account.
+log = logging.getLogger(__name__)
+NAME_TTL = 600
+_names: dict[tuple[str, str], tuple[float, dict]] = {}
 PUBLISH_SCOPE = {"instagram": "instagram_content_publish", "facebook": "pages_manage_posts"}
 
 
@@ -77,7 +82,7 @@ def _page(client: httpx.Client, token: str, scopes: list[dict]) -> dict | None:
     if not pages:
         return None
     p = pages[0]
-    return {"page_id": str(p["id"]), "name": p.get("name"), "page_token": p.get("access_token"),
+    return {"page_id": str(p["id"]), "page_token": p.get("access_token"),
             "can_publish": bool(p.get("access_token")) and _can_publish(scopes, "facebook", str(p["id"]))}
 
 
@@ -97,8 +102,7 @@ def finish_login(db: Db, settings: Settings, code: str, state: str, client: http
     instagram = None
     if accounts:
         ig_id = str(accounts[0]["id"])
-        instagram = {"user_id": ig_id, "username": accounts[0].get("username"),
-                     "can_publish": _can_publish(scopes, "instagram", ig_id)}
+        instagram = {"user_id": ig_id, "can_publish": _can_publish(scopes, "instagram", ig_id)}
     facebook = _page(client, access, scopes)
     expires_in = int(token.get("expires_in") or 0)  # 0: the token never expires
     put_secret(db, SECRET, {"access_token": access, "expires_at": time.time() + expires_in if expires_in else None,
@@ -114,17 +118,40 @@ def _tokens(db: Db) -> dict:
 
 def channel_status(db: Db, channel: str) -> dict:
     """What a channel's tab shows: "ready", "not_connected" (no login yet), "missing" (not picked in the
-    login) or "no_permission" (picked, but posting wasn't allowed). Names only; never a token."""
+    login) or "no_permission" (picked, but posting wasn't allowed). Local only; never a token."""
     tokens = get_secret(db, SECRET)
     if not tokens:
-        return {"state": "not_connected", "name": None}
+        return {"state": "not_connected"}
     if tokens.get("expires_at") and time.time() >= tokens["expires_at"]:
-        return {"state": "expired", "name": None}
+        return {"state": "expired"}
     asset = tokens.get(channel)
     if not asset:
-        return {"state": "missing", "name": None}
-    name = asset.get("username") if channel == "instagram" else asset.get("name")
-    return {"state": "ready" if asset.get("can_publish") else "no_permission", "name": name}
+        return {"state": "missing"}
+    return {"state": "ready" if asset.get("can_publish") else "no_permission"}
+
+
+def names(db: Db, channel: str, client: httpx.Client | None = None) -> dict:
+    """The @username (Instagram) or Page name (Facebook), read from Meta and kept in memory for a while,
+    never stored. None when it can't be read."""
+    tokens = _tokens(db)
+    asset = tokens.get(channel) or {}
+    if not asset:
+        return {"name": None}
+    if "username" in asset or "name" in asset:  # saved by an older version: drop it
+        put_secret(db, SECRET, {**tokens, channel: {k: v for k, v in asset.items() if k not in ("username", "name")}})
+    hit = _names.get((db.uid, channel))
+    if hit and time.time() - hit[0] < NAME_TTL:
+        return hit[1]
+    field, obj, token = (("username", asset.get("user_id"), tokens["access_token"]) if channel == "instagram"
+                         else ("name", asset.get("page_id"), asset.get("page_token") or tokens["access_token"]))
+    try:
+        with (nullcontext(client) if client else httpx.Client(timeout=10)) as c:
+            out = {"name": _json(c.get(f"{GRAPH}/{obj}", params={"fields": field, "access_token": token})).get(field)}
+    except (MetaError, httpx.HTTPError, ValueError):
+        return {"name": None}
+    if out["name"]:
+        _names[(db.uid, channel)] = (time.time(), out)
+    return out
 
 
 def ready(db: Db, channel: str) -> bool:
@@ -147,5 +174,21 @@ def facebook_page(db: Db) -> tuple[str, str]:
     return page["page_id"], page["page_token"]
 
 
+def revoke(db: Db, client: httpx.Client | None = None) -> None:
+    """Remove the hub's permissions from the person's Meta login (Instagram and Facebook). Never raises."""
+    token = get_secret(db, SECRET).get("access_token")
+    if not token:
+        return
+    try:
+        with (nullcontext(client) if client else httpx.Client(timeout=10)) as c:
+            resp = c.delete(f"{GRAPH}/me/permissions", params={"access_token": token})
+        if resp.status_code >= 400:
+            log.warning("meta revoke refused for %s: %s", db.uid, resp.status_code)
+    except httpx.HTTPError:
+        log.warning("meta revoke failed for %s", db.uid, exc_info=True)
+
+
 def disconnect(db: Db) -> None:
+    for key in [k for k in _names if k[0] == db.uid]:
+        del _names[key]
     put_secret(db, SECRET, None)

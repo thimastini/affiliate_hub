@@ -5,6 +5,7 @@ the channel's name, not the bot's. The channel in .env (phase 1) stays the owner
 """
 
 import re
+import time
 
 import httpx
 
@@ -16,6 +17,8 @@ from app.store.users import get_setting, put_setting
 KEY = "telegram_channel"
 TEST_TEXT = "✅ Teste do Achadinhos Hub: os posts aprovados vão aparecer neste canal."
 _bots: dict[str, str] = {}  # bot token -> @username, asked once per process
+NAME_TTL = 600
+_names: dict[str, tuple[float, dict]] = {}  # chat id -> title and @name, read from Telegram
 
 
 class TelegramError(Exception):
@@ -70,18 +73,34 @@ def connect(db: Db, settings: Settings, typed: str, client: httpx.Client) -> Non
         member.get("status") == "administrator" and (chat.get("type") != "channel" or member.get("can_post_messages")))
     if not can_post:
         raise TelegramError(f"Adicione o bot @{me['username']} como administrador do canal, com permissão de publicar.")
-    put_setting(db, KEY, {"chat_id": str(chat["id"]), "title": chat.get("title") or chat_id,
-                          "username": chat.get("username")})
+    put_setting(db, KEY, {"chat_id": str(chat["id"])})
+    _names[str(chat["id"])] = (time.time(), {"title": chat.get("title") or chat_id, "username": chat.get("username")})
 
 
 def channel(db: "Db | None", settings: Settings) -> dict:
     own = get_setting(db, KEY) if db is not None else {}
     if own.get("chat_id"):
-        return {**own, "source": "own"}
+        if set(own) != {"chat_id"}:  # an older version also saved the title and @name: drop them
+            put_setting(db, KEY, {"chat_id": own["chat_id"]})
+        return {"chat_id": own["chat_id"], "source": "own"}
     if settings.telegram_channel_id and shares_keys(db):
-        return {"chat_id": settings.telegram_channel_id, "title": settings.telegram_channel_id, "username": None,
-                "source": "server"}
+        return {"chat_id": settings.telegram_channel_id, "source": "server"}
     return {}
+
+
+def names(channel: dict, settings: Settings, client: httpx.Client) -> dict:
+    """The channel's title and @name, read from Telegram and kept in memory for a while, never stored."""
+    chat_id = channel["chat_id"]
+    hit = _names.get(chat_id)
+    if hit and time.time() - hit[0] < NAME_TTL:
+        return hit[1]
+    try:
+        chat = _call(settings, client, "getChat", chat_id=chat_id)
+    except (TelegramError, httpx.HTTPError, ValueError):
+        return {"title": chat_id, "username": None}
+    out = {"title": chat.get("title") or chat_id, "username": chat.get("username")}
+    _names[chat_id] = (time.time(), out)
+    return out
 
 
 def send_test(db: Db, settings: Settings, client: httpx.Client) -> None:

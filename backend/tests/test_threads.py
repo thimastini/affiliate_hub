@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 
+from app.api.integrations import get_http as integrations_http
 from app.config import Settings
 from app.publishers.base import SkipChannel
 from app.publishers.threads import ThreadsPublisher
@@ -19,7 +20,7 @@ DAY = 86400
 
 def _connect(db, issued=None, expires=None):
     now = time.time()
-    put_secret(db, threads.SECRET, {"access_token": "lt", "user_id": "77", "username": "achados",
+    put_secret(db, threads.SECRET, {"access_token": "lt", "user_id": "77",
                                     "issued_at": issued or now, "expires_at": expires or now + 60 * DAY})
 
 
@@ -58,14 +59,15 @@ def test_login_trades_the_code_for_a_60_day_token(db):
     threads.finish_login(db, SETTINGS, "code1#_", state, threads_http(seen))
     assert seen[0][2]["code"] == ["code1"] and seen[0][2]["client_secret"] == ["tsec"]  # Threads adds "#_"
     assert seen[1][2] == {"grant_type": "th_exchange_token", "client_secret": "tsec", "access_token": "short"}
-    assert threads.status(db) == {"state": "ready", "name": "achados"}
+    assert threads.status(db) == {"state": "ready"} and "username" not in get_secret(db, threads.SECRET)
+    assert threads.names(db, threads_http()) == {"name": "achados"}  # read live, not stored
     assert threads.account(db) == ("77", "long")
 
 
 def test_no_login_and_an_expired_login_read_clearly(db):
-    assert threads.status(db) == {"state": "not_connected", "name": None}
+    assert threads.status(db) == {"state": "not_connected"} and threads.names(db) == {"name": None}
     _connect(db, expires=time.time() - 1)
-    assert threads.status(db) == {"state": "expired", "name": None} and not threads.ready(db)
+    assert threads.status(db) == {"state": "expired"} and not threads.ready(db)
     with pytest.raises(threads.ThreadsError, match="connect it again"):
         threads.account(db)
 
@@ -180,6 +182,7 @@ def test_context_adds_threads_only_when_connected_and_switched_on(db):
 
 def test_status_api_and_disconnect(client, db):
     _connect(db)
+    client.app.dependency_overrides[integrations_http] = threads_http
     body = client.get("/api/integrations").json()["threads"]
     assert body["state"] == "ready" and body["name"] == "achados" and "lt" not in str(body.values())
     assert body["supported"] == ["video", "carousel", "photo", "text"]

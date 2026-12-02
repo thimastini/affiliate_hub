@@ -163,3 +163,12 @@ def test_an_email_taken_off_the_list_is_asked_to_sign_in_again(raw_client, auth_
     signed_in(raw_client, auth_emulator, "ana@example.com")
     monkeypatch.setattr(get_settings(), "allowed_emails", "bia@example.com")
     assert raw_client.get("/api/drafts").status_code == 401
+
+
+def test_a_deleted_accounts_cookie_is_asked_to_sign_in_again(raw_client, auth_emulator):
+    signed_in(raw_client, auth_emulator, "ana@example.com")
+    cookie = raw_client.cookies.get("__session")
+    assert raw_client.post("/api/account/delete", json={"email": "ana@example.com"}).status_code == 204
+    raw_client.cookies.set("__session", cookie)  # a tab still open, or a request already on its way
+    assert raw_client.get("/api/drafts").status_code == 401
+    assert raw_client.delete("/api/session").status_code == 401

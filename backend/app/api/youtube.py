@@ -14,12 +14,13 @@ def get_http() -> httpx.Client:
     return httpx.Client(timeout=30)
 
 
-def _status(db: Db, settings: Settings) -> dict:
+def _status(db: Db, settings: Settings, http: httpx.Client | None = None) -> dict:
     return {
         "enabled": integrations.enabled(db, "youtube"),
         "configured": youtube.configured(settings),
         "redirect_uri": youtube.redirect_uri(settings),
         **youtube.connection(db),
+        **youtube.names(db, settings, http),
     }
 
 
@@ -48,6 +49,9 @@ def callback(code: str | None = None, state: str | None = None, error: str | Non
 
 
 @router.post("/youtube/disconnect")
-def disconnect(db: Db = Depends(current_db), settings: Settings = Depends(get_settings)):
+def disconnect(db: Db = Depends(current_db), settings: Settings = Depends(get_settings),
+               http: httpx.Client = Depends(get_http)):
+    with http:
+        youtube.revoke(db, http)  # YouTube's policies: revoke at Google, not only forget the token
     youtube.disconnect(db)
     return _status(db, settings)
