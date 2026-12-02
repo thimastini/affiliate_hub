@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.api.instagram import _status as instagram_status
+from app.api.pinterest import _status as pinterest_status
 from app.api.youtube import _status as youtube_status
 from app.api.tiktok import _status as tiktok_status
 from app.config import Settings, get_settings
@@ -21,12 +22,7 @@ def list_integrations(db: Db = Depends(current_db), settings: Settings = Depends
         "shopee": {"enabled": on["shopee"], "configured": bool(settings.shopee_app_id and settings.shopee_app_secret)},
         "telegram": {"enabled": on["telegram"],
                      "configured": bool(settings.telegram_bot_token and settings.telegram_channel_id)},
-        "pinterest": {
-            "enabled": on["pinterest"],
-            "token": bool(settings.pinterest_access_token),
-            "board": bool(settings.pinterest_board_id),
-            "sandbox": settings.pinterest_sandbox,
-        },
+        "pinterest": pinterest_status(db, settings),
         "instagram": instagram_status(db, settings),
         "youtube": youtube_status(db, settings),
         "tiktok": tiktok_status(db, settings),

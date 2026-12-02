@@ -1,9 +1,11 @@
-"""Pinterest pins through API v5. Sandbox (api-sandbox.pinterest.com) until Standard access is approved:
-sandbox pins are visible only to the app owner. Field limits from the pins/create reference (Dec 2026)."""
+"""Pinterest pins through API v5, with the person's own login. Sandbox (api-sandbox.pinterest.com) until
+Standard access is approved: sandbox pins are visible only to their owner. Field limits from the
+pins/create reference (Dec 2026)."""
 
 import base64
 import logging
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx
@@ -23,17 +25,17 @@ def unauthorized_reason(resp: httpx.Response) -> str:
         code = None
     if code == 3:
         return "pinterest: the app isn't approved yet (Trial access pending); calls work once Pinterest approves it"
-    return "pinterest: access token expired or invalid; generate a new one in the Pinterest app"
+    return "pinterest: the login expired or was revoked; connect it again in Ajustes"
 
 
 class PinterestPublisher:
     channel = "pinterest"
     channel_code = "pin"
 
-    def __init__(self, token: str | None, board_id: str | None, enabled: bool, sandbox: bool = True,
+    def __init__(self, get_token: Callable[[], str], board_id: str | None, enabled: bool, sandbox: bool = True,
                  client: httpx.Client | None = None):
-        self.token, self.board_id, self.sandbox = token, board_id, sandbox
-        self.enabled = enabled and bool(token and board_id)
+        self.get_token, self.board_id, self.sandbox = get_token, board_id, sandbox
+        self.enabled = enabled and bool(board_id)
         self.base = SANDBOX if sandbox else PRODUCTION
         self.client = client or httpx.Client(timeout=60)
 
@@ -60,9 +62,11 @@ class PinterestPublisher:
             "alt_text": title[: LIMITS["alt_text"]],
             "media_source": media,
         }
-        resp = self.client.post(f"{self.base}/pins", json=body, headers={"Authorization": f"Bearer {self.token}"})
+        resp = self.client.post(f"{self.base}/pins", json=body, headers={"Authorization": f"Bearer {self.get_token()}"})
         if resp.status_code == 401:
             raise RuntimeError(unauthorized_reason(resp))
+        if resp.status_code == 403 and "PINNER_DATA_ACCESS_DENIED" in resp.text:
+            raise RuntimeError("pinterest: this account can't be used by the app yet; switch it to a Pinterest business account")
         if resp.status_code >= 400:
             try:
                 detail = resp.json().get("message", resp.text[:200])

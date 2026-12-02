@@ -11,9 +11,10 @@ class Settings(BaseSettings):
     telegram_bot_token: str | None = None
     telegram_channel_id: str | None = None
     openrouter_api_key: str | None = None
-    # Pinterest API v5. Sandbox pins are visible only to the app owner (safe for testing, even with sample data).
-    pinterest_access_token: str | None = None
-    pinterest_board_id: str | None = None
+    # Pinterest API v5: our own Pinterest app; each person signs in with their own account (OAuth) and picks a
+    # board. Sandbox pins are visible only to their owner (safe for testing, even with sample data).
+    pinterest_app_id: str | None = None
+    pinterest_app_secret: str | None = None
     pinterest_sandbox: bool = True
     # TikTok: our own TikTok app (Login Kit + Content Posting). Its login returns to hub_url.
     tiktok_client_key: str | None = None

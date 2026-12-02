@@ -2,13 +2,20 @@
 
 import base64
 import json
+import time
 from datetime import timedelta
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
 from app.connectors.fixture import FixtureConnector
 from app.jobs.publishing import publish_due
-from app.publishers.pinterest import SANDBOX, PinterestPublisher
+from app.config import Settings
+from app.publishers.pinterest import PRODUCTION, SANDBOX, PinterestPublisher
+from app.scheduler import make_context
+from app.services import integrations
+from app.services import pinterest as pinterest_svc
+from app.store.users import get_secret, put_secret
 from app.services.drafts import approve_draft
 from app.store import drafts as store
 from app.store import posts as post_store
@@ -18,7 +25,7 @@ JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 50
 
 
 def pinterest(handler, **kw):
-    return PinterestPublisher("tok", "board1", True, client=httpx.Client(transport=httpx.MockTransport(handler)), **kw)
+    return PinterestPublisher(lambda: "tok", "board1", True, client=httpx.Client(transport=httpx.MockTransport(handler)), **kw)
 
 
 def test_pin_uses_the_cover_photo_and_sandbox(tmp_path):
@@ -54,12 +61,12 @@ def test_pin_falls_back_to_the_store_image_and_respects_limits():
 def test_pin_errors_are_clear():
     with pytest.raises(RuntimeError, match="needs a photo"):
         pinterest(lambda r: httpx.Response(201, json={"id": "1"})).publish("d", None, title="t", link="l")
-    with pytest.raises(RuntimeError, match="token expired"):
+    with pytest.raises(RuntimeError, match="connect it again"):
         pinterest(lambda r: httpx.Response(401, json={"code": 2})).publish("d", "https://i", title="t", link="l")
 
 
 def test_dry_run_without_publishing_enabled():
-    pub = PinterestPublisher("tok", "board1", False, client=httpx.Client(transport=httpx.MockTransport(lambda r: 1 / 0)))
+    pub = PinterestPublisher(lambda: 1 / 0, "board1", False, client=httpx.Client(transport=httpx.MockTransport(lambda r: 1 / 0)))
     assert pub.publish("d", "https://i", title="t", link="l").startswith("dry-run-")
 
 
@@ -103,10 +110,138 @@ def test_pending_app_approval_is_explained():
             "d", "https://i", title="t", link="l")
 
 
-def test_pinterest_is_left_out_until_the_board_is_set(monkeypatch):
-    from app.config import Settings
-    from app.scheduler import make_context
+def test_a_business_only_refusal_is_explained():
+    with pytest.raises(RuntimeError, match="business account"):
+        pinterest(lambda r: httpx.Response(403, json={"code": 403, "message": "PINNER_DATA_ACCESS_DENIED"})).publish(
+            "d", "https://i", title="t", link="l")
 
-    base = dict(pinterest_access_token="pina_x", publish_enabled=True)
-    assert "pinterest" not in make_context(Settings(**base)).publishers
-    assert "pinterest" in make_context(Settings(**base, pinterest_board_id="123")).publishers
+
+# --- Each person's own Pinterest login (OAuth) -------------------------------------------------
+
+SETTINGS = Settings(pinterest_app_id="pid", pinterest_app_secret="psec", hub_url="https://hub.example")
+BASIC = "Basic " + base64.b64encode(b"pid:psec").decode()
+
+
+def _connect(db, expires_at=None, sandbox=True, board=True):
+    put_secret(db, "pinterest_tokens", {
+        "access_token": "pina_at", "refresh_token": "pinr_rt", "expires_at": expires_at or time.time() + 30 * 86400,
+        "sandbox": sandbox, "username": "achados", **({"board_id": "b1", "board_name": "Cozinha"} if board else {})})
+
+
+def _state(db):
+    return parse_qs(urlparse(pinterest_svc.start_login(db, SETTINGS)).query)["state"][0]
+
+
+def test_login_asks_only_for_the_scopes_it_uses_and_keeps_the_account(db):
+    q = parse_qs(urlparse(pinterest_svc.start_login(db, SETTINGS)).query)
+    assert q["client_id"] == ["pid"] and q["response_type"] == ["code"]
+    assert q["redirect_uri"] == ["https://hub.example/api/pinterest/callback"]
+    assert set(q["scope"][0].split(",")) == {"boards:read", "pins:read", "pins:write", "user_accounts:read"}
+    seen = []
+
+    def handler(req):
+        seen.append(req)
+        if req.url.path.endswith("/oauth/token"):
+            return httpx.Response(200, json={"access_token": "pina_1", "refresh_token": "pinr_1", "expires_in": 2592000})
+        return httpx.Response(200, json={"username": "achados"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with pytest.raises(pinterest_svc.PinterestError, match="doesn't match"):
+        pinterest_svc.finish_login(db, SETTINGS, "c", "forged", client)
+    pinterest_svc.finish_login(db, SETTINGS, "code1", _state(db), client)
+    token_req, account_req = seen
+    assert str(token_req.url) == f"{SANDBOX}/oauth/token" and token_req.headers["authorization"] == BASIC
+    form = parse_qs(token_req.content.decode())
+    assert form == {"grant_type": ["authorization_code"], "code": ["code1"],
+                    "redirect_uri": ["https://hub.example/api/pinterest/callback"]}
+    assert str(account_req.url) == f"{SANDBOX}/user_account" and account_req.headers["authorization"] == "Bearer pina_1"
+    assert pinterest_svc.connection(db, SETTINGS) == {"connected": True, "username": "achados", "board_id": None,
+                                                      "board_name": None}
+    assert pinterest_svc.access_token(db, SETTINGS) == "pina_1"
+
+
+def test_production_logins_use_the_production_api(db):
+    s = Settings(pinterest_app_id="pid", pinterest_app_secret="psec", pinterest_sandbox=False)
+    urls = []
+
+    def handler(req):
+        urls.append(str(req.url))
+        if req.url.path.endswith("/oauth/token"):
+            return httpx.Response(200, json={"access_token": "a", "refresh_token": "r", "expires_in": 10})
+        return httpx.Response(200, json={"username": "u"})
+
+    pinterest_svc.finish_login(db, s, "c", _state(db), httpx.Client(transport=httpx.MockTransport(handler)))
+    assert urls == [f"{PRODUCTION}/oauth/token", f"{PRODUCTION}/user_account"]
+
+
+def test_renewal_saves_the_new_refresh_token(db):
+    _connect(db, expires_at=time.time() - 1)
+    seen = []
+
+    def handler(req):
+        seen.append(req)
+        return httpx.Response(200, json={"access_token": "pina_new", "refresh_token": "pinr_new", "expires_in": 2592000})
+
+    assert pinterest_svc.access_token(db, SETTINGS, httpx.Client(transport=httpx.MockTransport(handler))) == "pina_new"
+    assert parse_qs(seen[0].content.decode()) == {"grant_type": ["refresh_token"], "refresh_token": ["pinr_rt"]}
+    saved = get_secret(db, "pinterest_tokens")
+    assert saved["refresh_token"] == "pinr_new" and saved["board_id"] == "b1"  # the board choice survives
+
+
+def test_a_refused_renewal_disconnects(db):
+    _connect(db, expires_at=time.time() - 1)
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(400, json={"code": 1, "message": "Invalid refresh token"})))
+    with pytest.raises(pinterest_svc.PinterestError, match="connect it again"):
+        pinterest_svc.access_token(db, SETTINGS, client)
+    assert not pinterest_svc.connection(db, SETTINGS)["connected"]
+
+
+def test_a_login_from_the_other_environment_counts_as_disconnected(db):
+    _connect(db, sandbox=False)  # tokens from production don't work in the sandbox, and the other way round
+    assert pinterest_svc.connection(db, SETTINGS)["connected"] is False
+    with pytest.raises(pinterest_svc.PinterestError, match="connect it again"):
+        pinterest_svc.access_token(db, SETTINGS)
+
+
+def test_boards_page_through_and_only_a_listed_board_can_be_chosen(db):
+    _connect(db, board=False)
+    pages = iter([{"items": [{"id": "b1", "name": "Cozinha"}], "bookmark": "n"},
+                  {"items": [], "bookmark": "m"},  # the sandbox can send empty pages with a bookmark
+                  {"items": [{"id": "b2", "name": "Casa"}], "bookmark": None}])
+    seen = []
+
+    def handler(req):
+        seen.append(req)
+        return httpx.Response(200, json=next(pages))
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    assert pinterest_svc.boards(db, SETTINGS, client) == [{"id": "b1", "name": "Cozinha"}, {"id": "b2", "name": "Casa"}]
+    assert seen[0].url.params["page_size"] == "250" and seen[1].url.params["bookmark"] == "n"
+    listed = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"items": [{"id": "b2", "name": "Casa"}]})))
+    with pytest.raises(pinterest_svc.PinterestError, match="not one of your boards"):
+        pinterest_svc.set_board(db, SETTINGS, "someone-elses", listed)
+    pinterest_svc.set_board(db, SETTINGS, "b2", listed)
+    assert pinterest_svc.connection(db, SETTINGS)["board_name"] == "Casa"
+
+
+def test_context_adds_pinterest_per_person_once_a_board_is_chosen(db):
+    s = Settings(pinterest_app_id="pid", pinterest_app_secret="psec", publish_enabled=True)
+    assert "pinterest" not in make_context(s, db).publishers
+    _connect(db, board=False)
+    assert "pinterest" not in make_context(s, db).publishers  # no board yet: skip, don't dry-run
+    _connect(db)
+    pub = make_context(s, db).publishers["pinterest"]
+    assert pub.board_id == "b1" and pub.enabled  # sandbox pins are private, so sample data may go there
+    integrations.set_enabled(db, "pinterest", False)
+    assert "pinterest" not in make_context(s, db).publishers
+
+
+def test_status_and_routes_never_show_tokens(client, db):
+    _connect(db)
+    body = client.get("/api/integrations").json()["pinterest"]
+    assert body["connected"] and body["username"] == "achados" and body["board_name"] == "Cozinha"
+    assert "pina_at" not in str(body) and "pinr_rt" not in str(body)
+    assert client.get("/api/pinterest/callback?code=x&state=forged", follow_redirects=False).headers["location"].endswith(
+        "pinterest=failed#pinterest")
+    assert client.post("/api/pinterest/disconnect").json()["connected"] is False

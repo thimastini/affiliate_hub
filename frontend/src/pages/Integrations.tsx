@@ -7,6 +7,7 @@ import { Switch, Tabs, TabsContent, TabsList, TabsTrigger } from "../components/
 import { cn } from "../lib/utils";
 import { ErrorNote, Loading } from "../ui";
 import { InstagramSettings } from "./InstagramSettings";
+import { PinterestSettings } from "./PinterestSettings";
 import { Check, TikTokSettings } from "./TikTokSettings";
 import { YouTubeSettings } from "./YouTubeSettings";
 
@@ -31,7 +32,7 @@ const offMeans: Record<IntegrationName, string> = {
 function ready(name: IntegrationName, s: IntegrationsStatus): boolean {
   if (name === "shopee") return s.shopee.configured;
   if (name === "telegram") return s.telegram.configured;
-  if (name === "pinterest") return s.pinterest.token && s.pinterest.board;
+  if (name === "pinterest") return s.pinterest.connected && !!s.pinterest.board_id;
   if (name === "instagram") return s.instagram.connected;
   if (name === "youtube") return s.youtube.connected;
   return s.tiktok.inbox.connected;
@@ -55,16 +56,7 @@ function Body({ name, s }: { name: IntegrationName; s: IntegrationsStatus }) {
         </>
       );
     case "pinterest":
-      return (
-        <>
-          <Check ok={s.pinterest.token}>{s.pinterest.token ? "Token salvo no servidor." : "Falta PINTEREST_ACCESS_TOKEN no servidor."}</Check>
-          <Check ok={s.pinterest.board}>{s.pinterest.board ? "Pasta (board) definida." : "Falta a pasta (board): criada depois da aprovação do app."}</Check>
-          <Check ok={!s.pinterest.sandbox}>
-            {s.pinterest.sandbox ? "Sandbox: os pins só aparecem para você, para testar." : "Produção: os pins saem no seu perfil."}
-          </Check>
-          <p className="text-xs text-muted">Passo a passo em docs/11-pinterest-setup.md.</p>
-        </>
-      );
+      return <PinterestSettings status={s.pinterest} />;
     case "instagram":
       return <InstagramSettings status={s.instagram} />;
     case "tiktok":

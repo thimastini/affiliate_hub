@@ -230,10 +230,21 @@ export interface IntegrationsStatus {
   publish_enabled: boolean;
   shopee: { enabled: boolean; configured: boolean };
   telegram: { enabled: boolean; configured: boolean };
-  pinterest: { enabled: boolean; token: boolean; board: boolean; sandbox: boolean };
+  pinterest: PinterestStatus;
   instagram: InstagramStatus;
   tiktok: TikTokStatus;
   youtube: YouTubeStatus;
+}
+
+export interface PinterestStatus {
+  enabled: boolean;
+  configured: boolean;
+  sandbox: boolean;
+  redirect_uri: string;
+  connected: boolean;
+  username: string | null;
+  board_id: string | null;
+  board_name: string | null;
 }
 
 export interface YouTubeStatus {

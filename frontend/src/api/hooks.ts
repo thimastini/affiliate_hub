@@ -18,6 +18,7 @@ import {
   type SettingsData,
   type IntegrationName,
   type IntegrationsStatus,
+  type PinterestStatus,
   type TikTokMode,
   type TikTokStatus,
 } from "./client";
@@ -193,6 +194,19 @@ export const useSetTikTokMode = () =>
 
 export const useDisconnectInstagram = () =>
   useInvalidating(() => api.post("/instagram/disconnect"), [["integrations"]]);
+
+export const useDisconnectPinterest = () =>
+  useInvalidating(() => api.post("/pinterest/disconnect"), [["integrations"], ["pinterestBoards"]]);
+
+export const usePinterestBoards = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["pinterestBoards"],
+    queryFn: () => api.get<{ id: string; name: string }[]>("/pinterest/boards"),
+    enabled,
+  });
+
+export const useChoosePinterestBoard = () =>
+  useInvalidating((boardId: string) => api.put<PinterestStatus>("/pinterest/board", { board_id: boardId }), [["integrations"]]);
 
 export const useDisconnectYouTube = () =>
   useInvalidating(() => api.post("/youtube/disconnect"), [["integrations"]]);

@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.auth import current_db
 from app.config import Settings, get_settings
 from app.scheduler import JOBS, parse_cron, saved_schedules, sync_user_jobs
+from app.services import pinterest
 from app.services.drafts import posting_window
 from app.store import Db, catalog
 from app.store.records import Niche
@@ -29,7 +30,7 @@ def get_all(db: Db = Depends(current_db), settings: Settings = Depends(get_setti
             if settings.telegram_bot_token and settings.telegram_channel_id
             else "missing",
             "pinterest": (
-                "missing" if not (settings.pinterest_access_token and settings.pinterest_board_id)
+                "missing" if not pinterest.connection(db, settings)["board_id"]
                 else "sandbox" if settings.pinterest_sandbox else "configured"
             ),
             "publish_enabled": settings.publish_enabled,

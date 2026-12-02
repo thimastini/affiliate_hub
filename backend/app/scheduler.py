@@ -26,7 +26,7 @@ from app.publishers.pinterest import PinterestPublisher
 from app.publishers.telegram import TelegramPublisher
 from app.publishers.tiktok import TikTokInboxPublisher
 from app.publishers.youtube import YouTubePublisher
-from app.services import bio, instagram, integrations, tiktok, youtube
+from app.services import bio, instagram, integrations, pinterest, tiktok, youtube
 from app.services.drafts import expire_stale_drafts
 from app.store import Db, catalog, drafts, jobs
 from app.store.records import JobRun
@@ -117,15 +117,16 @@ def _publishers(settings: Settings, db: Db | None, connector: Connector) -> dict
     shared = shares_keys(db)  # someone else's channel and board are never used for a second person
     if shared and integrations.enabled(db, "telegram"):
         publishers["telegram"] = TelegramPublisher(settings.telegram_bot_token, settings.telegram_channel_id, enabled)
-    if shared and settings.pinterest_access_token and settings.pinterest_board_id and integrations.enabled(db, "pinterest"):  # no board yet: skip, don't dry-run
-        # Sandbox pins are private to the app owner, so sample data may go there.
-        pin_enabled = settings.publish_enabled and (
-            settings.pinterest_sandbox or connector.program != "fixture" or settings.allow_fixture_publish
-        )
-        publishers["pinterest"] = PinterestPublisher(
-            settings.pinterest_access_token, settings.pinterest_board_id, pin_enabled, sandbox=settings.pinterest_sandbox
-        )
-    if db is not None:  # Instagram's, YouTube's and TikTok's logins are stored per person
+    if db is not None:  # Pinterest's, Instagram's, YouTube's and TikTok's logins are stored per person
+        board = pinterest.connection(db, settings)["board_id"] if pinterest.configured(settings) else None
+        if board and integrations.enabled(db, "pinterest"):  # no board yet: skip, don't dry-run
+            # Sandbox pins are private to their owner, so sample data may go there.
+            pin_enabled = settings.publish_enabled and (
+                settings.pinterest_sandbox or connector.program != "fixture" or settings.allow_fixture_publish
+            )
+            publishers["pinterest"] = PinterestPublisher(
+                lambda: pinterest.access_token(db, settings), board, pin_enabled, sandbox=settings.pinterest_sandbox
+            )
         ig_user = instagram.user_id(db)
         if (instagram.configured(settings) and ig_user and instagram.connection(db)["connected"]
                 and integrations.enabled(db, "instagram")):
