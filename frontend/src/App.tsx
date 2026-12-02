@@ -1,7 +1,9 @@
 import { CalendarClock, ChartArea, FlaskConical, Moon, Package, PenLine, Send, Settings as SettingsIcon, Sparkles, Sun } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { NavLink, Route, Routes } from "react-router";
 import { Toaster } from "sonner";
-import { useAckLlm, useDrafts, useLlmStatus, useSettings } from "./api/hooks";
+import { prefetchRoute, useAckLlm, useDrafts, useLlmStatus, useSettings } from "./api/hooks";
 import { Button } from "./components/ui/button";
 import { Tooltip, TooltipProvider } from "./components/ui/controls";
 import { formatDateSP } from "./lib/format";
@@ -80,6 +82,12 @@ function ThemeToggle() {
 
 function Sidebar() {
   const pending = useDrafts("pending").data?.length ?? 0;
+  const qc = useQueryClient();
+  // Once the first page is up, quietly load the others so opening them doesn't flash a loading state.
+  useEffect(() => {
+    const t = setTimeout(() => nav.forEach(({ to }) => prefetchRoute(qc, to)), 1500);
+    return () => clearTimeout(t);
+  }, [qc]);
   return (
     <aside className="flex items-center gap-2 border-b border-line bg-surface px-3 py-2 md:sticky md:top-0 md:h-screen md:flex-col md:items-stretch md:gap-0 md:border-r md:border-b-0 md:px-3 md:py-5">
       <NavLink to="/" className="flex shrink-0 items-center gap-2.5 px-2 md:mb-7">
@@ -93,6 +101,8 @@ function Sidebar() {
               <NavLink
                 to={to}
                 end={to === "/"}
+                onPointerEnter={() => prefetchRoute(qc, to)}
+                onFocus={() => prefetchRoute(qc, to)}
                 className={({ isActive }) =>
                   cn(
                     "relative flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-[0.95rem] font-medium transition-colors",

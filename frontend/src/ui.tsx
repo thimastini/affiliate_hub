@@ -104,7 +104,7 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function Loading({ rows = 3 }: { rows?: number }) {
   return (
-    <div className="space-y-3" role="status" aria-label="Carregando">
+    <div className="delayed-show space-y-3" role="status" aria-label="Carregando">
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} className="h-14" />
       ))}

@@ -89,7 +89,7 @@ export default function Overview() {
       </PageHeader>
       <ErrorNote error={error} />
       {isLoading || !data ? (
-        <div className="space-y-6">
+        <div className="delayed-show space-y-6">
           <Skeleton className="h-28 w-80" />
           <Loading rows={2} />
         </div>

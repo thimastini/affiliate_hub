@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
   type Draft,
@@ -19,19 +19,21 @@ import {
 } from "./client";
 import { nextStatusPoll } from "../lib/pool";
 
-export const useOverview = (days: number, includeFixture: boolean) => {
-  const end = new Date();
-  const start = new Date(end.getTime() - (days - 1) * 86_400_000);
-  const iso = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-  return useQuery({
+// Query definitions shared by the hooks below and by prefetchRoute, so both use the same cache keys.
+const overviewQuery = (days: number, includeFixture: boolean) =>
+  queryOptions({
     queryKey: ["overview", days, includeFixture],
-    queryFn: () =>
-      api.get<Overview>(`/overview?start=${iso(start)}&end=${iso(end)}&include_fixture=${includeFixture}`),
+    queryFn: () => {
+      const end = new Date();
+      const start = new Date(end.getTime() - (days - 1) * 86_400_000);
+      const iso = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+      return api.get<Overview>(`/overview?start=${iso(start)}&end=${iso(end)}&include_fixture=${includeFixture}`);
+    },
   });
-};
 
-export const useProducts = (params: { q: string; nicheId: number | null; sort: string }) =>
-  useQuery({
+export const DEFAULT_PRODUCT_PARAMS = { q: "", nicheId: null as number | null, sort: "score" };
+const productsQuery = (params: { q: string; nicheId: number | null; sort: string }) =>
+  queryOptions({
     queryKey: ["products", params],
     queryFn: () => {
       const qs = new URLSearchParams({ sort: params.sort, limit: "100" });
@@ -41,17 +43,46 @@ export const useProducts = (params: { q: string; nicheId: number | null; sort: s
     },
   });
 
-export const useDrafts = (status: DraftStatus) =>
-  useQuery({ queryKey: ["drafts", status], queryFn: () => api.get<Draft[]>(`/drafts?status=${status}`) });
+export const draftsQuery = (status: DraftStatus) =>
+  queryOptions({ queryKey: ["drafts", status], queryFn: () => api.get<Draft[]>(`/drafts?status=${status}`) });
 
-export const usePosts = (includeFixture: boolean) =>
-  useQuery({
-    queryKey: ["posts", includeFixture],
-    queryFn: () => api.get<Post[]>(`/posts?limit=100&include_fixture=${includeFixture}`),
-  });
+const postsQuery = (includeFixture: boolean) =>
+  queryOptions({ queryKey: ["posts", includeFixture], queryFn: () => api.get<Post[]>(`/posts?limit=100&include_fixture=${includeFixture}`) });
 
-export const useJobs = () =>
-  useQuery({ queryKey: ["jobs"], queryFn: () => api.get<Job[]>("/jobs"), refetchInterval: 10_000 });
+const jobsQuery = queryOptions({ queryKey: ["jobs"], queryFn: () => api.get<Job[]>("/jobs") });
+const settingsQuery = queryOptions({ queryKey: ["settings"], queryFn: () => api.get<SettingsData>("/settings") });
+const llmSettingsQuery = queryOptions({ queryKey: ["llmSettings"], queryFn: () => api.get<LlmSettings>("/settings/llm") });
+const bioSettingsQuery = queryOptions({ queryKey: ["bioSettings"], queryFn: () => api.get<BioSettings>("/settings/bio") });
+const llmStatusQuery = queryOptions({ queryKey: ["llmStatus"], queryFn: () => api.get<LlmStatus>("/llm/status") });
+
+/** Start loading a page's data when its link is hovered or focused, so it's usually there by the click. */
+export function prefetchRoute(qc: QueryClient, path: string) {
+  const opts = { staleTime: 10_000 }; // hovering back and forth doesn't refetch
+  const routes: Record<string, () => unknown[]> = {
+    "/": () => [qc.prefetchQuery({ ...overviewQuery(30, false), ...opts })],
+    "/rascunhos": () => [qc.prefetchQuery({ ...draftsQuery("pending"), ...opts }), qc.prefetchQuery({ ...llmStatusQuery, ...opts })],
+    "/produtos": () => [qc.prefetchQuery({ ...productsQuery(DEFAULT_PRODUCT_PARAMS), ...opts }), qc.prefetchQuery({ ...settingsQuery, ...opts })],
+    "/publicados": () => [qc.prefetchQuery({ ...postsQuery(false), ...opts })],
+    "/rotinas": () => [qc.prefetchQuery({ ...jobsQuery, ...opts })],
+    "/ajustes": () => [
+      qc.prefetchQuery({ ...settingsQuery, ...opts }),
+      qc.prefetchQuery({ ...llmSettingsQuery, ...opts }),
+      qc.prefetchQuery({ ...bioSettingsQuery, ...opts }),
+      qc.prefetchQuery({ ...llmStatusQuery, ...opts }),
+    ],
+  };
+  routes[path]?.();
+}
+
+export const useOverview = (days: number, includeFixture: boolean) => useQuery(overviewQuery(days, includeFixture));
+
+export const useProducts = (params: { q: string; nicheId: number | null; sort: string }) => useQuery(productsQuery(params));
+
+export const useDrafts = (status: DraftStatus) => useQuery(draftsQuery(status));
+
+export const usePosts = (includeFixture: boolean) => useQuery(postsQuery(includeFixture));
+
+export const useJobs = () => useQuery({ ...jobsQuery, refetchInterval: 10_000 });
 
 export const useJobRuns = (name: string, enabled: boolean) =>
   useQuery({
@@ -61,7 +92,7 @@ export const useJobRuns = (name: string, enabled: boolean) =>
     refetchInterval: 10_000,
   });
 
-export const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => api.get<SettingsData>("/settings") });
+export const useSettings = () => useQuery(settingsQuery);
 
 function useInvalidating<TVars, TData = unknown>(fn: (vars: TVars) => Promise<TData>, keys: string[][]) {
   const qc = useQueryClient();
@@ -118,24 +149,21 @@ export const useReorderMedia = () =>
 export const useDraftTexts = (id: number, enabled: boolean) =>
   useQuery({ queryKey: ["texts", id], queryFn: () => api.get<DraftTexts>(`/drafts/${id}/texts`), enabled });
 
-export const useBioSettings = () =>
-  useQuery({ queryKey: ["bioSettings"], queryFn: () => api.get<BioSettings>("/settings/bio") });
+export const useBioSettings = () => useQuery(bioSettingsQuery);
 
 export const useSaveBioSettings = () =>
   useInvalidating((s: BioSettings) => api.put<BioSettings>("/settings/bio", s), [["bioSettings"]]);
 
 export const usePublishBio = () => useInvalidating(() => api.post<BioSettings>("/bio/publish"), [["bioSettings"]]);
 
-export const useLlmSettings = () =>
-  useQuery({ queryKey: ["llmSettings"], queryFn: () => api.get<LlmSettings>("/settings/llm") });
+export const useLlmSettings = () => useQuery(llmSettingsQuery);
 
 export const useSaveLlmSettings = () =>
   useInvalidating((s: LlmSettings) => api.put("/settings/llm", s), [["llmSettings"], ["llmStatus"]]);
 
 export const useLlmStatus = () =>
   useQuery({
-    queryKey: ["llmStatus"],
-    queryFn: () => api.get<LlmStatus>("/llm/status"),
+    ...llmStatusQuery,
     // Poll again right after the free models come back, so the UI switches back by itself.
     refetchInterval: (q) => nextStatusPoll(q.state.data?.free.available ?? true, q.state.data?.free.available_at ?? null),
   });

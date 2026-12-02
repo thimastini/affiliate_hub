@@ -150,8 +150,13 @@ function Connection({ ok, name, children }: { ok: boolean; name: string; childre
 
 export default function Settings() {
   const { data, isLoading, error } = useSettings();
-  if (error) return <ErrorNote error={error} />;
-  if (isLoading || !data) return <Loading rows={5} />;
+  if (error || isLoading || !data)
+    return (
+      <>
+        <PageHeader title="Ajustes" />
+        {error ? <ErrorNote error={error} /> : <Loading rows={5} />}
+      </>
+    );
   const c = data.connectors;
   return (
     <>

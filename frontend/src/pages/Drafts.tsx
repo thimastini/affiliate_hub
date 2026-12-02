@@ -16,6 +16,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -23,6 +24,7 @@ import type { Draft, DraftStatus, DraftTexts } from "../api/client";
 import {
   type DraftPatch,
   type LinkChannel,
+  draftsQuery,
   useApproveDraft,
   useCopyLink,
   useDraftTexts,
@@ -597,6 +599,7 @@ function DraftCard({ draft }: { draft: Draft }) {
 export default function Drafts() {
   const [status, setStatus] = useState<DraftStatus>("pending");
   const { data, isLoading, error } = useDrafts(status);
+  const qc = useQueryClient();
   const empty = emptyText[status];
 
   return (
@@ -605,7 +608,11 @@ export default function Drafts() {
       <Tabs value={status} onValueChange={(v) => setStatus(v as DraftStatus)}>
         <LineTabsList aria-label="Situação" className="mb-6">
           {statuses.map((t) => (
-            <LineTabsTrigger key={t.status} value={t.status}>
+            <LineTabsTrigger
+              key={t.status}
+              value={t.status}
+              onPointerEnter={() => qc.prefetchQuery({ ...draftsQuery(t.status), staleTime: 10_000 })}
+            >
               {t.label}
               {status === t.status && data && (
                 <span className="nums rounded-full bg-raised px-1.5 text-xs leading-5 text-muted">{data.length}</span>

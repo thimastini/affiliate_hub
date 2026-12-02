@@ -152,6 +152,20 @@ html {
   animation: shimmer 1.4s ease-in-out infinite;
   border-radius: 8px;
 }
+/* Loading placeholders only appear if loading takes longer than 300 ms: fast loads (the usual case)
+   go straight to the content instead of flashing a placeholder for a frame or two. */
+.delayed-show {
+  animation: delayed-show 0.15s ease-out 0.3s both;
+}
+@keyframes delayed-show {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes shimmer {
   from {
     background-position: 200% 0;
@@ -167,5 +181,9 @@ html {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+  /* Keep the delay (it prevents a flash), just without the fade. */
+  .delayed-show {
+    animation: delayed-show 1ms 0.3s both !important;
   }
 }
