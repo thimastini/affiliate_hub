@@ -211,13 +211,12 @@ export interface BioSettings {
   published?: Record<string, number> | null;
 }
 
-export type TikTokMode = "off" | "inbox" | "upload_post";
+export type TikTokMode = "off" | "direct" | "inbox";
 
 export interface TikTokStatus {
   enabled: boolean;
   mode: Exclude<TikTokMode, "off">;
   inbox: { configured: boolean; redirect_uri: string; connected: boolean; expires_at: number | null };
-  upload_post: { configured: boolean };
 }
 
 export interface IntegrationsStatus {

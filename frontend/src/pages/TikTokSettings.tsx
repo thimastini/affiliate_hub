@@ -7,10 +7,10 @@ import { Button } from "../components/ui/button";
 import { Segmented } from "../components/ui/controls";
 
 const explain = {
+  direct:
+    "No horário do post, o vídeo (ou as fotos) é publicado no seu perfil como “Só eu”: o TikTok só deixa apps não auditados postarem assim. Depois, no app do TikTok, mude o post para público e ligue “Divulgação de conteúdo”. Sua conta do TikTok precisa estar privada.",
   inbox:
-    "No horário do post, o vídeo (ou as fotos) vai como rascunho para a caixa de entrada do seu TikTok. Você abre a notificação, cola a legenda da aba Vídeo, liga “Divulgação de conteúdo” e publica. Grátis.",
-  upload_post:
-    "No horário do post, o Upload-Post publica no seu TikTok, público, com o selo de parceria paga. Precisa do plano pago deles (a partir de US$ 24/mês).",
+    "No horário do post, o vídeo (ou as fotos) vai como rascunho para a caixa de entrada do seu TikTok. Você abre a notificação, cola a legenda da aba Vídeo, liga “Divulgação de conteúdo” e publica.",
 };
 
 export function Check({ ok, children }: { ok: boolean; children: React.ReactNode }) {
@@ -22,7 +22,7 @@ export function Check({ ok, children }: { ok: boolean; children: React.ReactNode
   );
 }
 
-/** TikTok's mode (inbox draft or Upload-Post) and its setup. The on/off switch lives in the tab header. */
+/** TikTok's mode (private direct post or inbox draft) and its setup. The on/off switch lives in the tab header. */
 export function TikTokSettings({ status }: { status: TikTokStatus }) {
   const setMode = useSetTikTokMode();
   const disconnect = useDisconnectTikTok();
@@ -46,46 +46,37 @@ export function TikTokSettings({ status }: { status: TikTokStatus }) {
           setMode.mutate(mode, { onSuccess: () => toast.success("Modo do TikTok salvo"), onError: (e) => toast.error(e.message) })
         }
         options={[
+          { value: "direct", label: "Postagem direta (privada)" },
           { value: "inbox", label: "Rascunho no app" },
-          { value: "upload_post", label: "Automático (Upload-Post)" },
         ]}
       />
       <p className="max-w-2xl text-sm text-muted">{explain[status.mode]}</p>
 
-      {status.mode === "inbox" ? (
-        <div className="space-y-3">
-          <Check ok={status.inbox.configured}>
-            {status.inbox.configured ? "App do TikTok configurado no servidor." : "Falta TIKTOK_CLIENT_KEY e TIKTOK_CLIENT_SECRET no servidor."}
-          </Check>
-          <Check ok={status.inbox.connected}>
-            {status.inbox.connected ? "Sua conta do TikTok está conectada." : "Conta do TikTok ainda não conectada."}
-          </Check>
-          <p className="text-xs text-muted">
-            Redirect URI no app do TikTok: <code>{status.inbox.redirect_uri}</code>. Para fotos, verifique achados.fiders.com.br no mesmo app.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {status.inbox.configured && (
-              <Button variant="primary" size="sm" asChild>
-                <a href="/api/tiktok/connect">
-                  <ExternalLink /> {status.inbox.connected ? "Conectar de novo" : "Conectar TikTok"}
-                </a>
-              </Button>
-            )}
-            {status.inbox.connected && (
-              <Button size="sm" variant="ghost" onClick={() => disconnect.mutate(undefined, { onSuccess: () => toast("TikTok desconectado") })}>
-                <LogOut /> Desconectar
-              </Button>
-            )}
-          </div>
+      <div className="space-y-3">
+        <Check ok={status.inbox.configured}>
+          {status.inbox.configured ? "App do TikTok configurado no servidor." : "Falta TIKTOK_CLIENT_KEY e TIKTOK_CLIENT_SECRET no servidor."}
+        </Check>
+        <Check ok={status.inbox.connected}>
+          {status.inbox.connected ? "Sua conta do TikTok está conectada." : "Conta do TikTok ainda não conectada."}
+        </Check>
+        <p className="text-xs text-muted">
+          Redirect URI no app do TikTok: <code>{status.inbox.redirect_uri}</code>. Para fotos, verifique achados.fiders.com.br no mesmo app.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {status.inbox.configured && (
+            <Button variant="primary" size="sm" asChild>
+              <a href="/api/tiktok/connect">
+                <ExternalLink /> {status.inbox.connected ? "Conectar de novo" : "Conectar TikTok"}
+              </a>
+            </Button>
+          )}
+          {status.inbox.connected && (
+            <Button size="sm" variant="ghost" onClick={() => disconnect.mutate(undefined, { onSuccess: () => toast("TikTok desconectado") })}>
+              <LogOut /> Desconectar
+            </Button>
+          )}
         </div>
-      ) : (
-        <div className="space-y-2">
-          <Check ok={status.upload_post.configured}>
-            {status.upload_post.configured ? "Upload-Post configurado no servidor." : "Falta UPLOAD_POST_API_KEY e UPLOAD_POST_USER no servidor."}
-          </Check>
-          <p className="text-xs text-muted">Conecte o TikTok no painel do Upload-Post (Manage Users). UPLOAD_POST_USER é o nome do perfil de lá.</p>
-        </div>
-      )}
+      </div>
       <p className="text-xs text-muted">Rascunhos sem vídeo vão como carrossel de fotos. Sem vídeo e sem fotos suas, o TikTok fica de fora daquele post.</p>
     </div>
   );

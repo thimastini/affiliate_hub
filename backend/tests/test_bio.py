@@ -87,6 +87,7 @@ def test_privacy_page_is_written_and_contact_is_optional(session, tmp_path):
     bio.publish(session, tmp_path, now=datetime(2026, 12, 2, 15, tzinfo=UTC))
     page = (tmp_path / "privacidade" / "index.html").read_text(encoding="utf-8")
     assert "Política de privacidade" in page and "LGPD" in page and "mailto:" not in page
+    assert "Termos de uso" in (tmp_path / "termos" / "index.html").read_text(encoding="utf-8")
     assert "API do Pinterest" not in page  # the app's own API use isn't visitor data
     html = bio.render_privacy(bio.DEFAULTS | {"contact_email": 'x@y.com"><script>'}, datetime(2026, 12, 2, tzinfo=UTC))
     assert "<script>" not in html and "mailto:" not in html  # an unsafe address isn't linked

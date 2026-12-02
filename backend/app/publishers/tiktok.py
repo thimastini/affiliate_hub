@@ -1,4 +1,4 @@
-"""TikTok publishers. See services/tiktok.py for the two modes and why there are two.
+"""TikTok publisher (our own TikTok app). See services/tiktok.py for the two modes.
 
 Both post the draft's video when it has one, otherwise its photos as a carousel. Drafts with neither
 skip TikTok. TikTok's API drops line breaks, so captions are sent on one line.
@@ -17,7 +17,6 @@ from app.publishers.base import SkipChannel
 log = logging.getLogger(__name__)
 
 API = "https://open.tiktokapis.com/v2"
-UPLOAD_POST = "https://api.upload-post.com/api"
 CHUNK = 10 * 1024 * 1024  # TikTok chunks: 5-64 MB each, the last one may hold the remainder (up to 128 MB)
 MAX_PHOTOS = 35
 PHOTO_TITLE_MAX = 90
@@ -41,14 +40,20 @@ def _split(files: list[tuple[str, Path, str]]):
     return videos, photos
 
 
+# Direct posts from an unaudited app must be "Only me"; TikTok rejects branded content on private posts,
+# so the owner turns on "Divulgação de conteúdo" when making the post public in the app.
+PRIVATE = {"privacy_level": "SELF_ONLY", "brand_content_toggle": False, "brand_organic_toggle": False}
+
+
 class TikTokInboxPublisher:
-    """Our own TikTok app: sends the media to the owner's TikTok inbox as a draft to finish in the app."""
+    """Our own TikTok app. Inbox: sends the media as a draft to finish in the app. direct=True: posts it to
+    the profile as "Only me" (unaudited apps can't post publicly); the owner makes it public in the app."""
 
     channel, channel_code = "tiktok", "tt"
 
     def __init__(self, get_token: Callable[[], str], enabled: bool, photo_url: Callable[[Path], str | None],
-                 client: httpx.Client | None = None):
-        self.get_token, self.enabled, self.photo_url = get_token, enabled, photo_url
+                 client: httpx.Client | None = None, direct: bool = False):
+        self.get_token, self.enabled, self.photo_url, self.direct = get_token, enabled, photo_url, direct
         self.client = client or httpx.Client(timeout=120)
 
     def publish(self, text: str, image_url: str | None, files: list[tuple[str, Path, str]] | None = None,
@@ -60,26 +65,33 @@ class TikTokInboxPublisher:
             log.info("tiktok inbox dry run: %s", title)
             return f"dry-run-{uuid.uuid4().hex[:12]}"
         headers = {"Authorization": f"Bearer {self.get_token()}", "Content-Type": "application/json; charset=UTF-8"}
+        if self.direct:
+            options = self._call("post/publish/creator_info/query/", {}, headers).get("privacy_level_options", [])
+            if "SELF_ONLY" not in options:
+                raise RuntimeError("tiktok: this account can't post privately; set the TikTok account to private")
         if videos:
-            return self._video(videos[0][1], videos[0][2], headers)
+            return self._video(videos[0][1], videos[0][2], headers, text)
         urls = [u for u in (self.photo_url(p) for _, p, _ in photos) if u]
         if not urls:
             raise SkipChannel("photos need a public address for TikTok (link page folder not set)")
+        post_info = {"title": one_line(title)[:PHOTO_TITLE_MAX], "description": one_line(text)[:4000]}
         body = {
-            "post_info": {"title": one_line(title)[:PHOTO_TITLE_MAX], "description": one_line(text)[:4000]},
+            "post_info": {**post_info, **PRIVATE} if self.direct else post_info,
             "source_info": {"source": "PULL_FROM_URL", "photo_cover_index": 0, "photo_images": urls},
-            "post_mode": "MEDIA_UPLOAD",
+            "post_mode": "DIRECT_POST" if self.direct else "MEDIA_UPLOAD",
             "media_type": "PHOTO",
         }
         data = self._call("post/publish/content/init/", body, headers)
         return data["publish_id"]
 
-    def _video(self, path: Path, ctype: str, headers: dict) -> str:
+    def _video(self, path: Path, ctype: str, headers: dict, text: str) -> str:
         size = path.stat().st_size
         chunk_size, count = chunk_plan(size)
         body = {"source_info": {"source": "FILE_UPLOAD", "video_size": size, "chunk_size": chunk_size,
                                 "total_chunk_count": count}}
-        data = self._call("post/publish/inbox/video/init/", body, headers)
+        if self.direct:
+            body["post_info"] = {"title": one_line(text)[:2200], **PRIVATE}
+        data = self._call("post/publish/video/init/" if self.direct else "post/publish/inbox/video/init/", body, headers)
         with path.open("rb") as f:
             for i in range(count):
                 start = i * chunk_size
@@ -102,52 +114,3 @@ class TikTokInboxPublisher:
             raise RuntimeError(f"tiktok {path} failed: {error.get('message') or error.get('code') or resp.status_code}")
         return payload["data"]
 
-
-class UploadPostPublisher:
-    """Upload-Post's audited TikTok app: publishes publicly, with TikTok's paid-partnership label on."""
-
-    channel, channel_code = "tiktok", "tt"
-
-    def __init__(self, api_key: str | None, user: str | None, enabled: bool, client: httpx.Client | None = None):
-        self.api_key, self.user = api_key, user
-        self.enabled = enabled and bool(api_key and user)
-        self.client = client or httpx.Client(timeout=300)
-
-    def publish(self, text: str, image_url: str | None, files: list[tuple[str, Path, str]] | None = None,
-                title: str = "", **_: str) -> str:
-        videos, photos = _split(files or [])
-        if not videos and not photos:
-            raise SkipChannel("no video or photos for TikTok")
-        if not self.enabled:
-            log.info("upload-post dry run: %s", title)
-            return f"dry-run-{uuid.uuid4().hex[:12]}"
-        request_id = f"hub-{uuid.uuid4().hex}"
-        fields = {"user": self.user, "platform[]": "tiktok", "async_upload": "true", "request_id": request_id,
-                  # Affiliate posts are advertising (CONAR): TikTok's "paid partnership" label.
-                  "brand_content_toggle": "true"}
-        handles = []
-        try:
-            if videos:
-                _, path, ctype = videos[0]
-                handles.append(path.open("rb"))
-                fields["tiktok_title"] = one_line(text)[:2200]
-                upload = [("video", (path.name, handles[0], ctype))]
-                endpoint = "upload"
-            else:
-                fields.update(tiktok_title=one_line(title)[:PHOTO_TITLE_MAX], tiktok_description=one_line(text)[:4000],
-                              auto_add_music="true")
-                upload = []
-                for _, path, ctype in photos:
-                    handles.append(path.open("rb"))
-                    upload.append(("photos[]", (path.name, handles[-1], ctype)))
-                endpoint = "upload_photos"
-            resp = self.client.post(f"{UPLOAD_POST}/{endpoint}", data=fields, files=upload,
-                                    headers={"Authorization": f"Apikey {self.api_key}"})
-        finally:
-            for h in handles:
-                h.close()
-        payload = resp.json() if resp.content else {}
-        result = (payload.get("results") or {}).get("tiktok") or {}
-        if resp.status_code >= 400 or payload.get("success") is False or result.get("success") is False:
-            raise RuntimeError(f"upload-post failed: {result.get('error') or payload.get('message') or resp.status_code}")
-        return payload.get("request_id") or result.get("post_id") or request_id

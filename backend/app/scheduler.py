@@ -22,7 +22,7 @@ from app.models import JobRun, Setting
 from app.publishers.base import Publisher
 from app.publishers.pinterest import PinterestPublisher
 from app.publishers.telegram import TelegramPublisher
-from app.publishers.tiktok import TikTokInboxPublisher, UploadPostPublisher
+from app.publishers.tiktok import TikTokInboxPublisher
 from app.timeutil import now_utc
 
 log = logging.getLogger(__name__)
@@ -109,15 +109,12 @@ def make_context(settings: Settings, session: Session | None = None) -> JobConte
 
 def _tiktok(settings: Settings, session: Session, connector: Connector) -> Publisher | None:
     mode = tiktok.mode(session)
-    if mode == "inbox" and settings.tiktok_client_key and tiktok.connection(session)["connected"]:
-        # Inbox drafts are only visible to the owner until they finish the post, so sample data may go there.
+    if mode in ("inbox", "direct") and settings.tiktok_client_key and tiktok.connection(session)["connected"]:
+        # Inbox drafts and "Only me" posts are visible only to the owner, so sample data may go there.
         return TikTokInboxPublisher(
             lambda: tiktok.access_token(session, settings), settings.publish_enabled,
-            lambda path: bio.public_photo(session, path),
+            lambda path: bio.public_photo(session, path), direct=mode == "direct",
         )
-    if mode == "upload_post" and settings.upload_post_api_key and settings.upload_post_user:
-        enabled = settings.publish_enabled and (connector.program != "fixture" or settings.allow_fixture_publish)
-        return UploadPostPublisher(settings.upload_post_api_key, settings.upload_post_user, enabled)
     return None
 
 

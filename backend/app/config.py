@@ -16,13 +16,10 @@ class Settings(BaseSettings):
     pinterest_access_token: str | None = None
     pinterest_board_id: str | None = None
     pinterest_sandbox: bool = True
-    # TikTok, inbox mode: our own TikTok app (Login Kit + Content Posting). Its login returns to hub_url.
+    # TikTok: our own TikTok app (Login Kit + Content Posting). Its login returns to hub_url.
     tiktok_client_key: str | None = None
     tiktok_client_secret: str | None = None
     hub_url: str = "https://hub.fiders.com.br"
-    # TikTok, automatic mode: Upload-Post's API (the profile name you connected TikTok to there).
-    upload_post_api_key: str | None = None
-    upload_post_user: str | None = None
     publish_enabled: bool = False
     # Test only: let sample-data posts reach Telegram (point TELEGRAM_CHANNEL_ID at a private chat).
     allow_fixture_publish: bool = False

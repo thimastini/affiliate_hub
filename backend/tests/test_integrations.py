@@ -23,11 +23,11 @@ def test_switched_off_channels_leave_publishing(session):
 
 
 def test_tiktok_switch_keeps_the_chosen_mode(session):
-    tiktok.set_mode(session, "upload_post")
+    tiktok.set_mode(session, "inbox")
     integrations.set_enabled(session, "tiktok", False)
-    assert tiktok.mode(session) == "off" and tiktok.settings(session) == {"enabled": False, "mode": "upload_post"}
+    assert tiktok.mode(session) == "off" and tiktok.settings(session) == {"enabled": False, "mode": "inbox"}
     integrations.set_enabled(session, "tiktok", True)
-    assert tiktok.mode(session) == "upload_post"
+    assert tiktok.mode(session) == "inbox"
 
 
 def test_older_saved_tiktok_mode_off_reads_as_disabled(session):
@@ -35,7 +35,7 @@ def test_older_saved_tiktok_mode_off_reads_as_disabled(session):
 
     session.add(Setting(key="tiktok", value={"mode": "off"}))
     session.commit()
-    assert tiktok.settings(session) == {"enabled": False, "mode": "inbox"}
+    assert tiktok.settings(session) == {"enabled": False, "mode": "direct"}
 
 
 def test_shopee_off_pauses_offer_search_and_commission_import(session):

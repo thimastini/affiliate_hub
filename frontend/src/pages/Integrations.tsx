@@ -26,7 +26,7 @@ function ready(name: IntegrationName, s: IntegrationsStatus): boolean {
   if (name === "shopee") return s.shopee.configured;
   if (name === "telegram") return s.telegram.configured;
   if (name === "pinterest") return s.pinterest.token && s.pinterest.board;
-  return s.tiktok.mode === "inbox" ? s.tiktok.inbox.connected : s.tiktok.upload_post.configured;
+  return s.tiktok.inbox.connected;
 }
 
 function Body({ name, s }: { name: IntegrationName; s: IntegrationsStatus }) {

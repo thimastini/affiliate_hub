@@ -1,10 +1,9 @@
-"""TikTok: the posting mode switch, and the login (OAuth) for our own TikTok app.
+"""TikTok through our own TikTok app: the on/off switch, the posting mode, and the login (OAuth).
 
-Modes (Ajustes → TikTok):
-- off: TikTok isn't posted to.
-- inbox: our own TikTok app sends the video or photos to the owner's TikTok inbox as a draft; the owner
-  finishes the post in the app (our app can't post publicly: TikTok won't audit personal tools).
-- upload_post: Upload-Post's audited app publishes publicly through its API (paid plan).
+Modes (Ajustes → Integrações → TikTok):
+- direct (default): posts to the owner's profile as "Only me". Unaudited apps can't post publicly, and
+  TikTok won't audit personal tools, so the owner makes each post public in the TikTok app.
+- inbox: sends the video or photos to the owner's TikTok inbox as a draft to finish and post in the app.
 
 Tokens from TikTok's login last 2 hours and renew with a refresh token that lasts 180 days and is
 replaced on every renewal. They're kept in the settings table and never returned by the API.
@@ -22,8 +21,9 @@ from app.models import Setting
 
 AUTH_URL = "https://www.tiktok.com/v2/auth/authorize/"
 TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/"
-SCOPES = "user.info.basic,video.upload"
-MODES = ("off", "inbox", "upload_post")  # "off" is the switch turned off; the other two are the modes
+SCOPES = "user.info.basic,video.upload,video.publish"  # video.publish: direct (private) posts
+MODES = ("off", "direct", "inbox")  # "off" is the switch turned off; the rest are modes
+APP_MODES = ("direct", "inbox")
 STATE_TTL = 15 * 60  # seconds a login attempt stays valid
 REFRESH_MARGIN = 10 * 60  # renew the access token this long before it expires
 
@@ -50,11 +50,11 @@ def _put(session: Session, key: str, value: dict | None) -> None:
 
 
 def settings(session: Session) -> dict:
-    """{"enabled": bool, "mode": "inbox" | "upload_post"}; older saves used mode "off" for disabled."""
+    """{"enabled": bool, "mode": "direct" | "inbox"}; older saves used mode "off" for disabled."""
     saved = _get(session, "tiktok")
     stored = saved.get("mode", "off")
-    chosen = stored if stored in ("inbox", "upload_post") else "inbox"
-    return {"enabled": bool(saved.get("enabled", stored in ("inbox", "upload_post"))), "mode": chosen}
+    chosen = stored if stored in APP_MODES else "direct"
+    return {"enabled": bool(saved.get("enabled", stored in APP_MODES)), "mode": chosen}
 
 
 def mode(session: Session) -> str:

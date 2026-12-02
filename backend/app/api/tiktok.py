@@ -17,13 +17,12 @@ def get_http() -> httpx.Client:
 
 def _status(session: Session, settings: Settings) -> dict:
     return {
-        **tiktok.settings(session),  # enabled + the chosen mode (inbox | upload_post)
+        **tiktok.settings(session),  # enabled + the chosen mode (direct | inbox)
         "inbox": {
             "configured": bool(settings.tiktok_client_key and settings.tiktok_client_secret),
             "redirect_uri": tiktok.redirect_uri(settings),
             **tiktok.connection(session),
         },
-        "upload_post": {"configured": bool(settings.upload_post_api_key and settings.upload_post_user)},
     }
 
 

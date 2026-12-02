@@ -1,4 +1,4 @@
-"""TikTok: the inbox and Upload-Post publishers, login and token renewal, the mode switch."""
+"""TikTok: the direct (private) and inbox publisher, login and token renewal, the mode switch."""
 
 import json
 import time
@@ -14,7 +14,7 @@ from app.connectors.fixture import FixtureConnector
 from app.jobs.publishing import publish_due
 from app.models import Draft, Post
 from app.publishers.base import SkipChannel
-from app.publishers.tiktok import CHUNK, TikTokInboxPublisher, UploadPostPublisher, chunk_plan
+from app.publishers.tiktok import CHUNK, TikTokInboxPublisher, chunk_plan
 from app.scheduler import make_context
 from app.services import tiktok
 from app.services.drafts import approve_draft
@@ -78,51 +78,67 @@ def test_drafts_without_media_skip_tiktok(tmp_path):
     a.write_bytes(JPG)
     with pytest.raises(SkipChannel, match="public address"):
         pub.publish("x", None, files=[("image", a, "image/jpeg")])
-    with pytest.raises(SkipChannel):
-        UploadPostPublisher("k", "u", True).publish("x", None, files=None)
 
 
-def test_upload_post_video_and_photos(tmp_path):
-    seen = []
+def _direct(handler, photo_url=lambda p: None):
+    return TikTokInboxPublisher(lambda: "tok", True, photo_url, direct=True,
+                                client=httpx.Client(transport=httpx.MockTransport(handler)))
+
+
+def _creator(options):
+    return httpx.Response(200, json={"data": {"privacy_level_options": options}, "error": {"code": "ok"}})
+
+
+def test_direct_video_posts_privately(tmp_path):
+    calls = []
 
     def handler(req):
-        seen.append((req.url.path, req.headers["authorization"], req.content))
-        return httpx.Response(200, json={"success": True, "request_id": "req_9"})
+        calls.append((req.method, req.url.path, req.content))
+        if req.url.path.endswith("creator_info/query/"):
+            return _creator(["PUBLIC_TO_EVERYONE", "SELF_ONLY"])
+        if req.method == "POST":
+            return httpx.Response(200, json={"data": {"publish_id": "v_d", "upload_url": "https://up.example/u"},
+                                             "error": {"code": "ok"}})
+        return httpx.Response(201)
 
-    v, a = tmp_path / "v.mp4", tmp_path / "a.jpg"
+    v = tmp_path / "v.mp4"
     v.write_bytes(MP4)
-    a.write_bytes(JPG)
-    pub = UploadPostPublisher("KEY", "perfil", True, client=httpx.Client(transport=httpx.MockTransport(handler)))
-    assert pub.publish("Legenda\ncom quebra #publi", None, files=[("video", v, "video/mp4")], title="T") == "req_9"
-    path, auth, body = seen[-1]
-    assert path == "/api/upload" and auth == "Apikey KEY"
-    for part in (b'name="platform[]"', b"tiktok", b'name="brand_content_toggle"', b"Legenda com quebra #publi", b'name="video"'):
-        assert part in body
-    pub.publish("Desc", None, files=[("image", a, "image/jpeg")], title="Título")
-    path, _, body = seen[-1]
-    assert path == "/api/upload_photos" and b'name="photos[]"' in body and b'name="auto_add_music"' in body
+    assert _direct(handler).publish("Legenda\nlinha", None, files=[("video", v, "video/mp4")]) == "v_d"
+    paths = [c[1] for c in calls]
+    assert paths[:2] == ["/v2/post/publish/creator_info/query/", "/v2/post/publish/video/init/"]
+    info = json.loads(calls[1][2])["post_info"]
+    assert info["privacy_level"] == "SELF_ONLY" and info["title"] == "Legenda linha"
+    assert info["brand_content_toggle"] is False and info["brand_organic_toggle"] is False
 
 
-def test_upload_post_errors_surface():
+def test_direct_photos_post_privately(tmp_path):
+    seen = {}
+
     def handler(req):
-        return httpx.Response(403, json={"success": False, "message": "TikTok needs a paid plan"})
+        if req.url.path.endswith("creator_info/query/"):
+            return _creator(["SELF_ONLY"])
+        seen["body"] = json.loads(req.content)
+        return httpx.Response(200, json={"data": {"publish_id": "p_d"}, "error": {"code": "ok"}})
 
-    import tempfile
-    from pathlib import Path
+    a = tmp_path / "a.jpg"
+    a.write_bytes(JPG)
+    _direct(handler, lambda p: f"https://achados.example/m/{p.name}").publish("x", None, files=[("image", a, "image/jpeg")], title="T")
+    b = seen["body"]
+    assert b["post_mode"] == "DIRECT_POST" and b["post_info"]["privacy_level"] == "SELF_ONLY"
 
-    with tempfile.TemporaryDirectory() as d:
-        v = Path(d) / "v.mp4"
-        v.write_bytes(MP4)
-        pub = UploadPostPublisher("K", "u", True, client=httpx.Client(transport=httpx.MockTransport(handler)))
-        with pytest.raises(RuntimeError, match="paid plan"):
-            pub.publish("x", None, files=[("video", v, "video/mp4")])
+
+def test_direct_fails_when_the_account_cant_post_privately(tmp_path):
+    v = tmp_path / "v.mp4"
+    v.write_bytes(MP4)
+    with pytest.raises(RuntimeError, match="private"):
+        _direct(lambda req: _creator(["PUBLIC_TO_EVERYONE"])).publish("x", None, files=[("video", v, "video/mp4")])
 
 
 def test_login_state_is_checked_and_tokens_saved(session):
     url = tiktok.start_login(session, SETTINGS)
     q = parse_qs(urlparse(url).query)
     assert q["client_key"] == ["ck"] and q["redirect_uri"] == ["https://hub.example/api/tiktok/callback"]
-    assert "video.upload" in q["scope"][0]
+    assert "video.upload" in q["scope"][0] and "video.publish" in q["scope"][0]
     ok = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={
         "access_token": "a1", "refresh_token": "r1", "expires_in": 7200, "refresh_expires_in": 15552000, "open_id": "o"})))
     with pytest.raises(tiktok.TikTokError, match="doesn't match"):
@@ -152,15 +168,23 @@ def test_access_token_renews_and_keeps_the_new_refresh_token(session):
 
 def test_mode_switch_and_status_never_leak_tokens(client, session):
     assert client.put("/api/settings/tiktok", json={"mode": "nope"}).status_code == 422
-    body = client.put("/api/settings/tiktok", json={"mode": "upload_post"}).json()
-    assert body["mode"] == "upload_post" and "access_token" not in json.dumps(body)
+    assert client.put("/api/settings/tiktok", json={"mode": "upload_post"}).status_code == 422  # third party removed
+    body = client.put("/api/settings/tiktok", json={"mode": "inbox"}).json()
+    assert body["mode"] == "inbox" and "access_token" not in json.dumps(body)
     assert client.get("/api/tiktok/callback?code=x&state=forged", follow_redirects=False).headers["location"].endswith("tiktok=failed#tiktok")
 
 
 def test_context_picks_the_tiktok_publisher_by_mode(session):
-    tiktok.set_mode(session, "upload_post")
-    s = Settings(upload_post_api_key="k", upload_post_user="u", publish_enabled=True)
-    assert isinstance(make_context(s, session).publishers["tiktok"], UploadPostPublisher)
+    from app.models import Setting
+
+    session.add(Setting(key="tiktok_tokens", value={"access_token": "a", "refresh_token": "r",
+                                                    "expires_at": time.time() + 7200, "refresh_expires_at": time.time() + 9999}))
+    session.commit()
+    s = Settings(tiktok_client_key="ck", tiktok_client_secret="cs", publish_enabled=True)
+    tiktok.set_mode(session, "direct")
+    assert make_context(s, session).publishers["tiktok"].direct is True
+    tiktok.set_mode(session, "inbox")
+    assert make_context(s, session).publishers["tiktok"].direct is False
     tiktok.set_mode(session, "off")
     assert "tiktok" not in make_context(s, session).publishers
 
@@ -178,3 +202,11 @@ def test_a_skipped_channel_is_not_a_failure(session, drafts):  # noqa: F811
     assert publish_due(session, FixtureConnector(), {"telegram": tg, "tiktok": FakeTikTok()}, NOW) == 1
     assert session.get(Draft, drafts[0].id).status == "published"
     assert [p.channel for p in session.scalars(select(Post))] == ["telegram"]
+
+
+def test_a_legacy_upload_post_mode_reads_as_direct(session):
+    from app.models import Setting
+
+    session.add(Setting(key="tiktok", value={"enabled": True, "mode": "upload_post"}))
+    session.commit()
+    assert tiktok.mode(session) == "direct"

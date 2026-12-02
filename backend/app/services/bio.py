@@ -195,7 +195,7 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 <ol class="list">{cards}</ol>
 <footer>
 <p>Links de afiliado: posso ganhar uma comissão se você comprar, sem custo extra pra você. Preços podem mudar na loja.</p>
-<p>Atualizado em {_e(updated)}. <a href="{base}privacidade/">Privacidade</a></p>
+<p>Atualizado em {_e(updated)}. <a href="{base}privacidade/">Privacidade</a> · <a href="{base}termos/">Termos</a></p>
 </footer>
 </main>
 </body>
@@ -250,6 +250,46 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 """
 
 
+def render_terms(cfg: dict, now: datetime) -> str:
+    """Terms of use, linked from the page and required by TikTok's app form."""
+    title = _e(cfg["title"])
+    owner = _e((cfg.get("owner") or "").strip() or cfg["title"])
+    updated = to_sp(now).strftime("%d/%m/%Y")
+    return f"""<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Termos de uso: {title}</title>
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/bio.css">
+</head>
+<body>
+<main class="legal">
+<p><a href="../">← Voltar aos achados</a></p>
+<h1>Termos de uso</h1>
+<p class="sub">{title}. Atualizados em {updated}.</p>
+<h2>O que é esta página</h2>
+<p>Uma lista de produtos indicados por {owner}, publicada também nas nossas próprias contas em redes sociais. Usar a página é gratuito e não exige cadastro.</p>
+<h2>Links de afiliado</h2>
+<p>Os links levam à loja (como a Shopee) e são links de afiliado: se você comprar, a loja pode nos pagar uma comissão, sem custo extra para você. A compra, a entrega, as trocas e o pagamento são feitos diretamente com a loja, sob os termos dela.</p>
+<h2>Preços e disponibilidade</h2>
+<p>Preços, cupons e estoque são definidos pela loja e podem mudar a qualquer momento. O que vale é o que aparece na loja na hora da compra.</p>
+<h2>Responsabilidade</h2>
+<p>Indicamos produtos de boa-fé, mas não somos vendedores nem fabricantes e não respondemos pelo produto, pela entrega ou pelo atendimento da loja.</p>
+<h2>Conteúdo</h2>
+<p>Textos, fotos e vídeos publicados por nós são nossos ou usados com permissão. Imagens de produtos pertencem às lojas e marcas.</p>
+<h2>Privacidade</h2>
+<p>Como tratamos dados está na <a href="../privacidade/">política de privacidade</a>.</p>
+<h2>Mudanças</h2>
+<p>Se estes termos mudarem, a nova versão será publicada aqui, com a data de atualização no topo. Vale a lei brasileira.</p>
+</main>
+</body>
+</html>
+"""
+
+
 def _write(path: Path, data: str | bytes) -> None:
     """Atomic: the page is never half-written while Caddy serves it."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -269,6 +309,7 @@ def publish(session: Session, out_dir: Path, static_dir: Path | None = None, now
         if found and not (out_dir / "assets" / target).exists():
             shutil.copyfile(found[0], out_dir / "assets" / target)
     _write(out_dir / "privacidade" / "index.html", render_privacy(cfg, now))
+    _write(out_dir / "termos" / "index.html", render_terms(cfg, now))
     counts = {}
     for channel, page in PAGES.items():
         entries = items(session, channel, now)
