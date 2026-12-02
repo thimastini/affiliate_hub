@@ -502,7 +502,9 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
     );
   }
 
-  const src = video.music?.preview ?? video.url;
+  // While the music can change, the full-volume track (turned down here); once out, only the published file is kept.
+  const preview = editable ? video.music?.preview : undefined;
+  const src = preview ?? video.url;
   return (
     <div className="space-y-3">
       {/* With hub music it plays the track at full volume and turns itself down: a volume change keeps the file. */}
@@ -517,7 +519,7 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
         onLoadedMetadata={(e) => {
           setDuration(e.currentTarget.duration);
           e.currentTarget.playbackRate = Number(speed);
-          if (video.music) e.currentTarget.volume = video.music.on ? video.music.volume / 100 : 0;
+          if (preview && video.music) e.currentTarget.volume = video.music.on ? video.music.volume / 100 : 0;
           if (playNext.current) {
             playNext.current = false;
             void e.currentTarget.play().catch(() => {});

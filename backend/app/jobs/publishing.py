@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 
 from app.connectors.base import Connector
 from app.publishers.base import Publisher, SkipChannel
-from app.services import bio, compose, formats, media
+from app.services import bio, compose, formats, media, soundtrack
 from app.services.drafts import PRICE_MAX_AGE, posting_window
 from app.services.links import MANUAL, new_post
 from app.store import Db, catalog, drafts, posts
@@ -84,6 +84,8 @@ def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], 
         draft.last_published_at = now
     draft.status = "failed" if errors else "published"
     drafts.update(db, draft, "status", "last_published_at")
+    if draft.status == "published":  # its music can't change any more: only the published video stays
+        soundtrack.discard(media.media_root(db.uid) / draft.id)
     if errors:
         raise RuntimeError("; ".join(errors))
     return sent

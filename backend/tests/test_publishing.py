@@ -268,3 +268,22 @@ def test_import_copies_the_post_onto_the_order_and_totals_the_post(person, draft
 def test_last_slot_of_the_day_goes_out(person, drafts, run_at, published):
     approve_draft(person, drafts[0].id, when=sp(2026, 12, 1, 22, 0))
     assert publish_due(person, FixtureConnector(), {"telegram": RecordingPublisher()}, run_at) == published
+
+
+def test_publishing_drops_the_music_working_files_but_keeps_the_video(person, drafts, tmp_path, monkeypatch):
+    """Once out, the music can't change: only the published video stays (services/soundtrack.py)."""
+    from app.config import get_settings
+    from app.services import media, soundtrack
+
+    monkeypatch.setattr(get_settings(), "media_dir", str(tmp_path / "media"))
+    approve_all_due(person, drafts)
+    folders = [media.media_root(person.uid) / d.id for d in drafts]
+    for folder in folders:
+        folder.mkdir(parents=True)
+        for name in (soundtrack.VIDEO, soundtrack.MUSIC, "soundtrack-preview-7.mp4", "a" * 32 + ".mp4"):
+            (folder / name).write_bytes(b"x")
+    publish_due(person, FixtureConnector(), {"telegram": RecordingPublisher()}, NOW)
+    [published] = [d for d in all_drafts(person) if d.status == "published"]
+    left = {f.name: sorted(p.name for p in f.iterdir()) for f in folders}
+    assert left[published.id] == ["a" * 32 + ".mp4"]
+    assert all(len(names) == 4 for d, names in left.items() if d != published.id)  # the others still can change
