@@ -1,4 +1,4 @@
-"""Instagram: Unified Login, the publisher (Reel, carousel, single photo), wiring."""
+"""Instagram and Facebook: one Meta login, what it got per channel, the publishers, wiring."""
 
 import time
 from urllib.parse import parse_qs, urlparse
@@ -6,67 +6,101 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 
-from app.store.users import put_secret
-
 from app.config import Settings
 from app.publishers.base import SkipChannel
+from app.publishers.facebook import FacebookPublisher
 from app.publishers.instagram import InstagramPublisher
 from app.scheduler import make_context
-from app.services import instagram, integrations
+from app.services import integrations, meta
+from app.store.users import put_secret
 
-SETTINGS = Settings(instagram_app_id="app", instagram_app_secret="sec", instagram_config_id="cfg", hub_url="https://hub.example")
+SETTINGS = Settings(meta_app_id="app", meta_app_secret="sec", meta_config_id="cfg", hub_url="https://hub.example")
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 50
+ALL = [{"scope": "instagram_content_publish"}, {"scope": "pages_manage_posts", "target_ids": ["555"]}]
 
 
-def _connect(db, expires_at=None):
-    put_secret(db, "instagram_tokens", {"access_token": "lt", "expires_at": expires_at,
-                                                       "user_id": "17841", "username": "achados"})
+def _connect(db, expires_at=None, instagram=True, facebook=True):
+    put_secret(db, meta.SECRET, {
+        "access_token": "lt", "expires_at": expires_at,
+        "instagram": {"user_id": "17841", "username": "achados", "can_publish": True} if instagram else None,
+        "facebook": {"page_id": "555", "name": "Achados da Ana", "page_token": "pt", "can_publish": True} if facebook else None,
+    })
 
 
-def test_login_uses_the_config_and_keeps_the_shared_account(db):
-    url = instagram.start_login(db, SETTINGS)
-    q = parse_qs(urlparse(url).query)
-    assert url.startswith("https://www.facebook.com/dialog/oauth?") and q["prompt"] == ["login"]
-    assert q["client_id"] == ["app"] and q["config_id"] == ["cfg"] and q["response_type"] == ["code"]
-    assert q["redirect_uri"] == ["https://hub.example/api/instagram/callback"]
-    seen = []
-
+def meta_http(scopes=ALL, ig=True, pages=True, seen=None):
     def handler(req):
-        seen.append((req.url.path, dict(req.url.params)))
-        if req.url.path.endswith("/oauth/access_token"):
+        path = req.url.path
+        if seen is not None:
+            seen.append((path, dict(req.url.params)))
+        if path.endswith("/oauth/access_token"):
             return httpx.Response(200, json={"access_token": "suat", "token_type": "bearer"})
-        return httpx.Response(200, json={"data": [{"id": "17841", "username": "achados"}]})
-
-    client = httpx.Client(transport=httpx.MockTransport(handler))
-    with pytest.raises(instagram.InstagramError, match="doesn't match"):
-        instagram.finish_login(db, SETTINGS, "c", "forged", client)
-    state = parse_qs(urlparse(instagram.start_login(db, SETTINGS)).query)["state"][0]
-    instagram.finish_login(db, SETTINGS, "code123", state, client)
-    assert seen[0][1] | {} == {"client_id": "app", "client_secret": "sec", "code": "code123",
-                               "redirect_uri": "https://hub.example/api/instagram/callback"}
-    assert seen[1][0] == "/v27.0/me/assigned_instagram_accounts"
-    assert instagram.connection(db) == {"connected": True, "username": "achados", "expires_at": None}
-    assert instagram.user_id(db) == "17841" and instagram.access_token(db) == "suat"
+        if path.endswith("/debug_token"):
+            return httpx.Response(200, json={"data": {"granular_scopes": scopes}})
+        if path.endswith("/assigned_instagram_accounts"):
+            return httpx.Response(200, json={"data": [{"id": "17841", "username": "achados"}] if ig else []})
+        if path.endswith("/me/accounts"):
+            return httpx.Response(200, json={"data": [{"id": "555", "name": "Achados da Ana", "access_token": "pt"}] if pages else []})
+        if path.endswith("/555"):
+            return httpx.Response(200, json={"id": "555", "name": "Achados da Ana", "access_token": "pt"})
+        return httpx.Response(404, json={"error": {"message": "unexpected"}})
+    return httpx.Client(transport=httpx.MockTransport(handler))
 
 
-def test_login_without_a_shared_account_fails_clearly(db):
-    def handler(req):
-        if req.url.path.endswith("/oauth/access_token"):
-            return httpx.Response(200, json={"access_token": "suat"})
-        return httpx.Response(200, json={"data": []})
-
-    state = parse_qs(urlparse(instagram.start_login(db, SETTINGS)).query)["state"][0]
-    with pytest.raises(instagram.InstagramError, match="no Instagram account"):
-        instagram.finish_login(db, SETTINGS, "c", state, httpx.Client(transport=httpx.MockTransport(handler)))
-    assert not instagram.connection(db)["connected"]
+def _login(db, client):
+    state = parse_qs(urlparse(meta.start_login(db, SETTINGS)).query)["state"][0]
+    meta.finish_login(db, SETTINGS, "code123", state, client)
 
 
-def test_an_expiring_token_reads_as_disconnected_once_expired(db):
+# --- One login, checked per channel ---------------------------------------------------------------
+
+def test_login_url_uses_the_meta_config(db):
+    q = parse_qs(urlparse(meta.start_login(db, SETTINGS)).query)
+    assert q["client_id"] == ["app"] and q["config_id"] == ["cfg"] and q["prompt"] == ["login"]
+    assert q["redirect_uri"] == ["https://hub.example/api/meta/callback"]
+    with pytest.raises(meta.MetaError, match="META_APP_ID"):
+        meta.start_login(db, Settings())
+
+
+def test_one_login_connects_instagram_and_the_page(db):
+    seen = []
+    with pytest.raises(meta.MetaError, match="doesn't match"):
+        meta.finish_login(db, SETTINGS, "c", "forged", meta_http())
+    _login(db, meta_http(seen=seen))
+    assert seen[0][1] == {"client_id": "app", "client_secret": "sec", "code": "code123",
+                          "redirect_uri": "https://hub.example/api/meta/callback"}
+    assert meta.channel_status(db, "instagram") == {"state": "ready", "name": "achados"}
+    assert meta.channel_status(db, "facebook") == {"state": "ready", "name": "Achados da Ana"}
+    assert meta.instagram_account(db) == ("17841", "suat") and meta.facebook_page(db) == ("555", "pt")
+
+
+def test_a_channel_not_picked_in_the_login_says_so(db):
+    _login(db, meta_http(pages=False, scopes=[{"scope": "instagram_content_publish"}]))
+    assert meta.channel_status(db, "instagram")["state"] == "ready"
+    assert meta.channel_status(db, "facebook") == {"state": "missing", "name": None}
+    with pytest.raises(meta.MetaError, match="Page isn't connected"):
+        meta.facebook_page(db)
+
+
+def test_picked_without_permission_to_post_says_so(db):
+    other_page = [{"scope": "instagram_basic"}, {"scope": "pages_manage_posts", "target_ids": ["999"]}]
+    _login(db, meta_http(scopes=other_page))
+    assert meta.channel_status(db, "instagram")["state"] == "no_permission"
+    assert meta.channel_status(db, "facebook")["state"] == "no_permission"
+
+
+def test_pages_come_from_the_permission_when_accounts_lists_none(db):
+    _login(db, meta_http(pages=False))
+    assert meta.facebook_page(db) == ("555", "pt")
+
+
+def test_no_login_and_an_expired_login_read_clearly(db):
+    assert meta.channel_status(db, "facebook")["state"] == "not_connected"
     _connect(db, expires_at=time.time() - 1)
-    assert not instagram.connection(db)["connected"]
-    with pytest.raises(instagram.InstagramError, match="expired"):
-        instagram.access_token(db)
+    assert meta.channel_status(db, "instagram")["state"] == "expired"
+    assert not meta.ready(db, "instagram")
 
+
+# --- Instagram publisher ----------------------------------------------------------------------------
 
 def _publisher(handler, enabled=True):
     return InstagramPublisher(lambda: "tok", "17841", enabled, lambda p: f"https://achados.example/m/{p.name}",
@@ -138,18 +172,79 @@ def test_processing_errors_and_graph_errors_surface(tmp_path):
         _publisher(bad).publish("x", "https://img")
 
 
-def test_context_adds_instagram_only_when_connected_and_switched_on(db):
-    s = Settings(instagram_app_id="app", instagram_app_secret="sec", instagram_config_id="cfg", publish_enabled=True)
-    assert "instagram" not in make_context(s, db).publishers
-    _connect(db)
-    pub = make_context(s, db).publishers["instagram"]
-    assert pub.user_id == "17841" and pub.enabled is False  # sample data never goes public
-    integrations.set_enabled(db, "instagram", False)
-    assert "instagram" not in make_context(s, db).publishers
+
+# --- Facebook publisher -----------------------------------------------------------------------------
+
+class FB:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, req):
+        form = parse_qs(req.content.decode()) if req.content else {}
+        self.calls.append((str(req.url), form, dict(req.headers)))
+        if req.url.path.endswith("/video_reels"):
+            return httpx.Response(200, json={"video_id": "v9", "upload_url": "x"} if form["upload_phase"] == ["start"] else {"success": True})
+        if req.url.host == "rupload.facebook.com":
+            return httpx.Response(200, json={"success": True})
+        if req.url.path.endswith("/photos"):
+            return httpx.Response(200, json={"id": "ph1", "post_id": "555_1"})
+        return httpx.Response(200, json={"id": "555_2"})
 
 
-def test_status_lists_instagram_without_secrets(client, db):
+def _fb(handler, enabled=True):
+    return FacebookPublisher(lambda: ("555", "pt"), enabled, lambda p: f"https://achados.example/m/{p.name}",
+                             client=httpx.Client(transport=httpx.MockTransport(handler)))
+
+
+def test_facebook_video_goes_out_as_a_reel(tmp_path):
+    v = tmp_path / "v.mp4"
+    v.write_bytes(b"\x00")
+    g = FB()
+    assert _fb(g).publish("Legenda", "https://img", files=[("video", v, "video/mp4")]) == "v9"
+    start, upload, finish = g.calls
+    assert start[0].endswith("/555/video_reels") and start[1]["access_token"] == ["pt"]
+    assert upload[0] == "https://rupload.facebook.com/video-upload/v27.0/v9"
+    assert upload[2]["file_url"] == "https://achados.example/m/v.mp4" and upload[2]["authorization"] == "OAuth pt"
+    assert finish[1]["video_state"] == ["PUBLISHED"] and finish[1]["description"] == ["Legenda"]
+
+
+def test_facebook_photo_and_text_posts():
+    g = FB()
+    assert _fb(g).publish("Legenda", "https://img") == "555_1"
+    assert g.calls[0][0].endswith("/555/photos") and g.calls[0][1]["url"] == ["https://img"]
+    g = FB()
+    assert _fb(g).publish("Texto", None, link="https://l.example/x") == "555_2"
+    assert g.calls[0][0].endswith("/555/feed") and g.calls[0][1]["link"] == ["https://l.example/x"]
+
+
+def test_facebook_revoked_login_asks_to_reconnect_and_dry_run_calls_nothing():
+    revoked = lambda r: httpx.Response(400, json={"error": {"code": 190, "message": "Error validating access token"}})
+    with pytest.raises(RuntimeError, match="connect Instagram and Facebook again"):
+        _fb(revoked).publish("x", "https://img")
+    g = FB()
+    assert _fb(g, enabled=False).publish("x", "https://img").startswith("dry-run-") and g.calls == []
+
+
+# --- Wiring -----------------------------------------------------------------------------------------
+
+def test_context_adds_each_channel_only_when_ready_and_switched_on(db):
+    s = Settings(meta_app_id="app", meta_app_secret="sec", meta_config_id="cfg", publish_enabled=True)
+    assert not {"instagram", "facebook"} & set(make_context(s, db).publishers)
+    _connect(db, instagram=False)
+    pubs = make_context(s, db).publishers
+    assert "instagram" not in pubs and pubs["facebook"].enabled is False  # sample data never goes public
     _connect(db)
-    body = client.get("/api/integrations").json()["instagram"]
-    assert body["connected"] and body["username"] == "achados" and "lt" not in str(body.values())
-    assert client.get("/api/instagram/callback?code=x&state=forged", follow_redirects=False).headers["location"].endswith("instagram=failed#instagram")
+    integrations.set_enabled(db, "facebook", False)
+    pubs = make_context(s, db).publishers
+    assert pubs["instagram"].user_id == "17841" and "facebook" not in pubs
+
+
+def test_status_lists_both_channels_without_secrets(client, db):
+    _connect(db, facebook=False)
+    body = client.get("/api/integrations").json()
+    assert body["instagram"]["state"] == "ready" and body["instagram"]["name"] == "achados"
+    assert body["facebook"]["state"] == "missing" and body["facebook"]["supported"] == ["video", "photo", "text"]
+    assert "lt" not in str(body["instagram"].values()) and "pt" not in str(body["facebook"].values())
+    assert client.get("/api/meta/callback?code=x&state=forged", follow_redirects=False).headers["location"].endswith("meta=failed#instagram")
+    client.post("/api/meta/disconnect")
+    assert client.get("/api/integrations").json()["facebook"]["state"] == "not_connected"

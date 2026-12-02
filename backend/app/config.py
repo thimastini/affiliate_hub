@@ -19,11 +19,11 @@ class Settings(BaseSettings):
     # TikTok: our own TikTok app (Login Kit + Content Posting). Its login returns to hub_url.
     tiktok_client_key: str | None = None
     tiktok_client_secret: str | None = None
-    # Instagram: our own Meta app (Instagram API with Unified Login). The Meta app's ID and secret, and
-    # the login configuration's ID (App Dashboard). Its login returns to hub_url.
-    instagram_app_id: str | None = None
-    instagram_app_secret: str | None = None
-    instagram_config_id: str | None = None
+    # Instagram and Facebook: our own Meta app, one login for both (Facebook Login for Business). The Meta
+    # app's ID and secret, and the login configuration's ID (App Dashboard). Its login returns to hub_url.
+    meta_app_id: str | None = None
+    meta_app_secret: str | None = None
+    meta_config_id: str | None = None
     # YouTube Shorts: our own Google Cloud project's OAuth client (Web application). Its login returns to hub_url.
     youtube_client_id: str | None = None
     youtube_client_secret: str | None = None

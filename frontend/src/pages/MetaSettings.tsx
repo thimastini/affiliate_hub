@@ -1,54 +1,181 @@
-import { ExternalLink, LogOut } from "lucide-react";
-import { useEffect } from "react";
+import { Camera, CircleAlert, CircleCheck, CircleDashed, Clapperboard, ExternalLink, LogOut } from "lucide-react";
+import { type ReactNode, useEffect } from "react";
 import { toast } from "sonner";
-import type { InstagramStatus } from "../api/client";
-import { useDisconnectInstagram } from "../api/hooks";
+import type { IntegrationsStatus, MetaChannelStatus } from "../api/client";
+import { useDisconnectMeta } from "../api/hooks";
 import { Button } from "../components/ui/button";
+import { cn } from "../lib/utils";
+import { SetupSteps } from "./SetupSteps";
 import { Check } from "./TikTokSettings";
 
-/** Instagram's setup and login. The on/off switch lives in the tab header. */
-export function InstagramSettings({ status }: { status: InstagramStatus }) {
-  const disconnect = useDisconnectInstagram();
+type MetaChannel = "instagram" | "facebook";
 
-  // Back from Instagram's login page: say how it went, then clean the address bar.
+const CHANNELS: { channel: MetaChannel; label: string; icon: ReactNode }[] = [
+  { channel: "instagram", label: "Instagram", icon: <Camera /> },
+  { channel: "facebook", label: "Facebook", icon: <Clapperboard /> },
+];
+
+const what = { instagram: "a sua conta do Instagram", facebook: "a sua Página do Facebook" };
+
+const intro = {
+  instagram:
+    "No horário do post, ele sai público no seu perfil com a legenda da aba Social, terminando em “Link na bio”. Com vídeo seu, vira Reel; com fotos suas (JPEG), post ou carrossel; sem nenhum dos dois, vai a foto do produto.",
+  facebook:
+    "No horário do post, ele sai público na sua Página com a legenda da aba Social e o link do produto. Com vídeo seu, vira Reel; sem vídeo, post com foto; se você ligar “Só texto com link”, também sai sem foto.",
+};
+
+/** One line per channel: what the shared login got for it, in the person's words. */
+function statusLine(channel: MetaChannel, s: MetaChannelStatus): { ok: boolean; warn: boolean; text: string } {
+  switch (s.state) {
+    case "ready":
+      return { ok: true, warn: false, text: channel === "instagram" ? `Publicando em @${s.name}` : `Publicando na Página ${s.name}` };
+    case "missing":
+      return { ok: false, warn: true, text: `Faltou escolher ${what[channel]} no login` };
+    case "no_permission":
+      return { ok: false, warn: true, text: `${channel === "instagram" ? "A conta" : "A Página"} foi escolhida, mas sem permissão para publicar` };
+    case "expired":
+      return { ok: false, warn: true, text: "O login expirou" };
+    default:
+      return { ok: false, warn: false, text: "Ainda não conectado" };
+  }
+}
+
+/** How to fix what's missing, or nothing when both channels are fine or nobody logged in yet. */
+function fixHint(s: IntegrationsStatus): string | null {
+  const states = CHANNELS.map(({ channel }) => s[channel].state);
+  if (states.includes("no_permission") || states.includes("expired"))
+    return "Clique em Conectar de novo e, na janela da Meta, deixe todas as permissões ligadas.";
+  const missing = CHANNELS.filter(({ channel }) => s[channel].state === "missing").map(({ channel }) => what[channel]);
+  return missing.length ? `Clique em Conectar de novo e, na janela da Meta, marque também ${missing.join(" e ")}.` : null;
+}
+
+/** "Conectado: Instagram @x. Faltou: Página do Facebook." right after Meta's login. */
+function loginSummary(s: IntegrationsStatus): string {
+  const got = CHANNELS.filter(({ channel }) => s[channel].state === "ready").map(({ channel, label }) =>
+    channel === "instagram" ? `${label} @${s.instagram.name}` : `Página ${s.facebook.name}`,
+  );
+  const lacking = CHANNELS.filter(({ channel }) => s[channel].state !== "ready").map(({ channel }) =>
+    channel === "instagram" ? "Instagram" : "Página do Facebook",
+  );
+  return [got.length && `Conectado: ${got.join(" e ")}.`, lacking.length && `Faltou: ${lacking.join(" e ")}.`].filter(Boolean).join(" ");
+}
+
+/** Instagram's or Facebook's tab. Both share one Meta login, so each shows the two channels side by side. */
+export function MetaSettings({ channel, s }: { channel: MetaChannel; s: IntegrationsStatus }) {
+  const disconnect = useDisconnectMeta();
+  const status = s[channel];
+  const connected = CHANNELS.some(({ channel: c }) => s[c].state !== "not_connected");
+
+  // Back from Meta's login page: say what it got and what's missing, then clean the address bar.
   useEffect(() => {
-    const result = new URLSearchParams(window.location.search).get("instagram");
+    const result = new URLSearchParams(window.location.search).get("meta");
     if (!result) return;
-    if (result === "connected") toast.success("Instagram conectado");
-    else if (result === "failed") toast.error("Não foi possível conectar o Instagram. Tente de novo.");
-    else toast("Conexão com o Instagram cancelada");
+    if (result === "connected") {
+      const allReady = CHANNELS.every(({ channel: c }) => s[c].state === "ready");
+      (allReady ? toast.success : toast.warning)(loginSummary(s));
+    } else if (result === "failed") toast.error("Não foi possível conectar com a Meta. Tente de novo.");
+    else toast("Login da Meta cancelado");
     window.history.replaceState(null, "", window.location.pathname + window.location.hash);
-  }, []);
+  }, [s]);
+
+  if (!status.configured) {
+    return (
+      <div className="space-y-3">
+        <p className="max-w-2xl text-sm text-muted">{intro[channel]}</p>
+        <Check ok={false}>Falta META_APP_ID, META_APP_SECRET ou META_CONFIG_ID no servidor.</Check>
+        <p className="text-xs text-muted">
+          Redirect URL na configuração de login da Meta: <code>{status.redirect_uri}</code>
+        </p>
+      </div>
+    );
+  }
+
+  const hint = fixHint(s);
+  const connectButton = (
+    <Button variant="primary" size="sm" asChild>
+      <a href="/api/meta/connect">
+        <ExternalLink /> {connected ? "Conectar de novo" : "Conectar Instagram e Facebook"}
+      </a>
+    </Button>
+  );
 
   return (
-    <div className="space-y-3">
-      <p className="max-w-2xl text-sm text-muted">
-        No horário do post, ele sai público no seu perfil com a legenda da aba Social, terminando em “Link na bio”. Com vídeo seu, vira Reel; com
-        fotos suas (JPEG), post ou carrossel; sem nenhum dos dois, vai a foto do produto.
-      </p>
-      <Check ok={status.configured}>
-        {status.configured ? "App da Meta configurado no servidor." : "Falta INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET ou INSTAGRAM_CONFIG_ID no servidor."}
-      </Check>
-      <Check ok={status.connected}>
-        {status.connected ? `Conectado como @${status.username}.` : "Conta do Instagram ainda não conectada."}
-      </Check>
+    <div className="space-y-5">
+      <p className="max-w-2xl text-sm text-muted">{intro[channel]}</p>
+      {!connected && (
+        <SetupSteps
+          steps={[
+            {
+              children: (
+                <p>
+                  Tenha uma conta <strong>profissional</strong> no Instagram (Empresa ou Criador de conteúdo) e uma <strong>Página</strong> no Facebook.
+                  Reels do Facebook só saem em Páginas, não no perfil pessoal.
+                </p>
+              ),
+            },
+            {
+              children: (
+                <>
+                  <p>Na janela da Meta, escolha a sua conta do Instagram e a sua Página, e deixe todas as permissões ligadas.</p>
+                  {connectButton}
+                </>
+              ),
+            },
+          ]}
+        />
+      )}
+      <section aria-label="Login da Meta" className="max-w-xl overflow-hidden rounded-xl bg-surface ring-1 ring-line">
+        <div className="border-b border-line px-4 py-3">
+          <h4 className="font-semibold">Login da Meta</h4>
+          <p className="text-sm text-muted">Um login só para o Instagram e o Facebook.</p>
+        </div>
+        <ul className="divide-y divide-line">
+          {CHANNELS.map(({ channel: c, label, icon }) => {
+            const line = statusLine(c, s[c]);
+            return (
+              <li
+                key={c}
+                aria-current={c === channel || undefined}
+                className={cn("flex items-start gap-3 px-4 py-3 text-sm [&_svg]:size-4", c === channel && "bg-raised")}
+              >
+                <span className="flex w-28 shrink-0 items-center gap-2 font-semibold">
+                  {icon} {label}
+                </span>
+                <span className={cn("flex min-w-0 items-start gap-1.5", line.ok ? "text-ink" : line.warn ? "text-warn" : "text-muted")}>
+                  {line.ok ? (
+                    <CircleCheck className="mt-0.5 shrink-0 text-earned" />
+                  ) : line.warn ? (
+                    <CircleAlert className="mt-0.5 shrink-0" />
+                  ) : (
+                    <CircleDashed className="mt-0.5 shrink-0" />
+                  )}
+                  {line.text}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        {connected && (
+          <div className="space-y-3 border-t border-line px-4 py-3">
+            {hint && <p className="text-sm">{hint}</p>}
+            <div className="flex flex-wrap gap-2">
+              {connectButton}
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={disconnect.isPending}
+                onClick={() => disconnect.mutate(undefined, { onSuccess: () => toast("Instagram e Facebook desconectados") })}
+              >
+                <LogOut /> Desconectar os dois
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
       <p className="text-xs text-muted">
-        Redirect URL na configuração de login da Meta: <code>{status.redirect_uri}</code>. A conta precisa ser profissional (Empresa ou Criador de conteúdo).
+        Para parar só {channel === "instagram" ? "o Instagram" : "o Facebook"}, use o botão Ligado no topo desta aba. Redirect URL na configuração de login da
+        Meta: <code>{status.redirect_uri}</code>
       </p>
-      <div className="flex flex-wrap gap-2">
-        {status.configured && (
-          <Button variant="primary" size="sm" asChild>
-            <a href="/api/instagram/connect">
-              <ExternalLink /> {status.connected ? "Conectar de novo" : "Conectar Instagram"}
-            </a>
-          </Button>
-        )}
-        {status.connected && (
-          <Button size="sm" variant="ghost" onClick={() => disconnect.mutate(undefined, { onSuccess: () => toast("Instagram desconectado") })}>
-            <LogOut /> Desconectar
-          </Button>
-        )}
-      </div>
     </div>
   );
 }

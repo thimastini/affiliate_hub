@@ -245,14 +245,15 @@ export interface TelegramStatus extends ChannelFormats {
   channel: { title: string; username: string | null; source: "own" | "server" } | null;
 }
 
-export type PublishingChannel = "telegram" | "pinterest" | "instagram" | "tiktok" | "youtube";
+export type PublishingChannel = "telegram" | "pinterest" | "instagram" | "facebook" | "tiktok" | "youtube";
 
 export interface IntegrationsStatus {
   publish_enabled: boolean;
   shopee: ShopeeStatus;
   telegram: TelegramStatus;
   pinterest: PinterestStatus & ChannelFormats;
-  instagram: InstagramStatus & ChannelFormats;
+  instagram: MetaChannelStatus & ChannelFormats;
+  facebook: MetaChannelStatus & ChannelFormats;
   tiktok: TikTokStatus & ChannelFormats;
   youtube: YouTubeStatus & ChannelFormats;
 }
@@ -276,16 +277,19 @@ export interface YouTubeStatus {
   channel: string | null;
 }
 
-export interface InstagramStatus {
+/** Instagram and Facebook share one Meta login; each channel says what that login got for it. */
+export type MetaState = "ready" | "not_connected" | "missing" | "no_permission" | "expired";
+
+export interface MetaChannelStatus {
   enabled: boolean;
   configured: boolean;
   redirect_uri: string;
-  connected: boolean;
-  username: string | null;
-  expires_at: number | null;
+  state: MetaState;
+  /** The Instagram username or the Facebook Page name. */
+  name: string | null;
 }
 
-export type IntegrationName = "shopee" | "telegram" | "pinterest" | "instagram" | "tiktok" | "youtube";
+export type IntegrationName = "shopee" | "telegram" | "pinterest" | "instagram" | "facebook" | "tiktok" | "youtube";
 
 export interface LlmCall {
   id: string;

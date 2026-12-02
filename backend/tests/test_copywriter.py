@@ -221,3 +221,11 @@ def test_copy_written_late_keeps_what_changed_meanwhile(person, draft):
     after = drafts.get(person, draft.id)
     assert (after.status, after.ai_cost, len(after.media)) == ("rejected", 0.5, 1)
     assert after.content["meta"]["pool"] == "template"
+
+
+def test_facebook_posts_carry_the_tracked_link(db, draft):
+    draft.content = {**VALID, "meta": {}}
+    product = catalog.get_product(db, draft.product_id)
+    text, extra = compose.for_channel("facebook", draft, product, "https://l.example/fb1")
+    assert "🛒 https://l.example/fb1" in text and extra == {"link": "https://l.example/fb1"}
+    assert text.count("#publi") == 1 and "#publi" in text[:160]

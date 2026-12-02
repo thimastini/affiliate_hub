@@ -1,4 +1,4 @@
-import { Camera, Film, MonitorPlay, Pin, Send, Store } from "lucide-react";
+import { Camera, Clapperboard, Film, MonitorPlay, Pin, Send, Store } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import type { IntegrationName, IntegrationsStatus, PostFormat, PublishingChannel } from "../api/client";
@@ -6,7 +6,7 @@ import { useIntegrations, useSaveFormats, useToggleIntegration } from "../api/ho
 import { Switch, Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/controls";
 import { cn } from "../lib/utils";
 import { ErrorNote, Loading } from "../ui";
-import { InstagramSettings } from "./InstagramSettings";
+import { MetaSettings } from "./MetaSettings";
 import { PinterestSettings } from "./PinterestSettings";
 import { ShopeeSettings } from "./ShopeeSettings";
 import { TelegramSettings } from "./TelegramSettings";
@@ -18,6 +18,7 @@ const tabs: { name: IntegrationName; label: string; icon: ReactNode; does: strin
   { name: "telegram", label: "Telegram", icon: <Send />, does: "Cada post aprovado sai no seu canal, com o nome do canal." },
   { name: "pinterest", label: "Pinterest", icon: <Pin />, does: "Cada post aprovado vira um pin, com foto e link rastreado." },
   { name: "instagram", label: "Instagram", icon: <Camera />, does: "Cada post aprovado vai para o seu Instagram como Reels, carrossel ou foto." },
+  { name: "facebook", label: "Facebook", icon: <Clapperboard />, does: "Cada post aprovado vai para a sua Página do Facebook como Reel, foto ou texto com link." },
   { name: "tiktok", label: "TikTok", icon: <Film />, does: "O vídeo (ou as fotos) de cada post vai para o seu TikTok." },
   { name: "youtube", label: "YouTube", icon: <MonitorPlay />, does: "O vídeo de cada post vira um Short público no seu canal." },
 ];
@@ -27,6 +28,7 @@ const offMeans: Record<IntegrationName, string> = {
   telegram: "Desligado, os posts não vão para o Telegram.",
   pinterest: "Desligado, os posts não viram pins.",
   instagram: "Desligado, nada vai para o Instagram. A legenda continua na aba Social para postar à mão.",
+  facebook: "Desligado, nada vai para o Facebook. O Instagram continua conectado.",
   tiktok: "Desligado, nada vai para o TikTok. A legenda continua na aba Vídeo para postar à mão.",
   youtube: "Desligado, nada vai para o YouTube. Título e descrição continuam na aba Vídeo para postar à mão.",
 };
@@ -35,7 +37,7 @@ function ready(name: IntegrationName, s: IntegrationsStatus): boolean {
   if (name === "shopee") return s.shopee.configured;
   if (name === "telegram") return s.telegram.configured;
   if (name === "pinterest") return s.pinterest.connected && !!s.pinterest.board_id;
-  if (name === "instagram") return s.instagram.connected;
+  if (name === "instagram" || name === "facebook") return s[name].state === "ready";
   if (name === "youtube") return s.youtube.connected;
   return s.tiktok.inbox.connected;
 }
@@ -49,7 +51,8 @@ function Body({ name, s }: { name: IntegrationName; s: IntegrationsStatus }) {
     case "pinterest":
       return <PinterestSettings status={s.pinterest} />;
     case "instagram":
-      return <InstagramSettings status={s.instagram} />;
+    case "facebook":
+      return <MetaSettings channel={name} s={s} />;
     case "tiktok":
       return <TikTokSettings status={s.tiktok} />;
     case "youtube":
@@ -61,6 +64,7 @@ function Body({ name, s }: { name: IntegrationName; s: IntegrationsStatus }) {
 const formatLabels: Record<PublishingChannel, Partial<Record<PostFormat, string>>> = {
   telegram: { video: "Vídeo", carousel: "Álbum de fotos", photo: "Foto", text: "Só texto" },
   instagram: { video: "Reels", carousel: "Carrossel", photo: "Foto" },
+  facebook: { video: "Reels", photo: "Foto", text: "Só texto com link" },
   tiktok: { video: "Vídeo", carousel: "Carrossel de fotos", photo: "Foto" },
   pinterest: { photo: "Pin com foto" },
   youtube: { video: "Shorts" },

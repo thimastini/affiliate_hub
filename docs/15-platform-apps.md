@@ -45,7 +45,7 @@ Two settings still carry older names and need renaming in their consoles: the Me
 - **Shopee:** the person pastes their own App ID and secret from affiliate.shopee.com.br → Open API. The hub runs one test search before saving, and the secret is never shown again. Commissions go to whoever's keys made the link. Without keys, the person gets sample products. Only the owner (the first email in `ALLOWED_EMAILS`) falls back to `SHOPEE_APP_ID`/`SHOPEE_APP_SECRET` from the server.
 - **Telegram:** one shared hub bot (`TELEGRAM_BOT_TOKEN`). The person adds the bot as an admin of their own channel with "Publicar mensagens", then types the `@canal` or `t.me/…` link. The hub checks the bot can post there before saving, and offers a test message. Only the owner falls back to `TELEGRAM_CHANNEL_ID`.
 - **O que publicar:** for each channel, the person picks the formats it may post (video, album/carousel, photo, text, as the platform allows). Each post uses the first allowed format the draft has. If the draft has none of them, it skips that channel.
-- Pinterest, Instagram, TikTok and YouTube are connected through each platform's own sign-in (sections below). Their app keys stay on the server.
+- Pinterest, Instagram and Facebook (one shared Meta login), TikTok and YouTube are connected through each platform's own sign-in (sections below). Their app keys stay on the server.
 
 ## Pinterest
 
@@ -111,9 +111,11 @@ Product and scope explanation (sent as typed):
 
 > FID Achadinhos Hub is a private tool used only by its owner to publish our own product-deal videos and photos to our own TikTok account. Login Kit (user.info.basic): the owner clicks "Conectar TikTok" in the hub settings, signs in with TikTok and authorizes the app; we store the tokens on our server and show only the connection status. Content Posting API (video.upload): in "Rascunho no app" mode, at the scheduled time the hub uploads the video (FILE_UPLOAD) or photos (PULL_FROM_URL from our verified domain) to the owner's TikTok inbox as a draft to finish in the app. Content Posting API (video.publish, Direct Post): in "Postagem direta" mode, the hub checks creator_info and posts the video or photo carousel directly to the owner's profile with privacy SELF_ONLY; the owner reviews it and makes it public in the TikTok app, turning on content disclosure when needed. No other users, no data sharing.
 
-## Meta (Instagram)
+## Meta (Instagram and Facebook)
 
 App `1010313608263542`, use case "Manage messaging & content on Instagram", with Instagram API with Unified Login.
+
+**Facebook Page publishing (added in code 2026-12-02):** one login for Instagram and the Page. To do in the App Dashboard: add the Page permissions (`pages_show_list`, `pages_read_engagement`, `pages_manage_posts`) and the Page asset to the login configuration (the Page permissions may need the "Manage everything on your Page" use case added to the app; not yet checked), and change its redirect URL to `https://hub.fiders.com.br/api/meta/callback`. Server keys are now `META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID` ([13-instagram-setup.md](13-instagram-setup.md)).
 
 | Field | What we sent |
 |---|---|

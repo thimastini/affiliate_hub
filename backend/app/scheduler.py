@@ -21,12 +21,13 @@ from app.jobs.publishing import publish_due, slot_open
 from app.jobs.retention import cleanup
 from app.llm.openrouter import OpenRouterClient
 from app.publishers.base import Publisher
+from app.publishers.facebook import FacebookPublisher
 from app.publishers.instagram import InstagramPublisher
 from app.publishers.pinterest import PinterestPublisher
 from app.publishers.telegram import TelegramPublisher
 from app.publishers.tiktok import TikTokInboxPublisher
 from app.publishers.youtube import YouTubePublisher
-from app.services import bio, instagram, integrations, pinterest, telegram, tiktok, youtube
+from app.services import bio, integrations, meta, pinterest, telegram, tiktok, youtube
 from app.services.drafts import expire_stale_drafts
 from app.store import Db, catalog, drafts, jobs
 from app.store.records import JobRun
@@ -118,7 +119,7 @@ def _publishers(settings: Settings, db: Db | None, connector: Connector) -> dict
     tg_channel = telegram.channel(db, settings)
     if (tg_channel or shares_keys(db)) and integrations.enabled(db, "telegram"):
         publishers["telegram"] = TelegramPublisher(settings.telegram_bot_token, tg_channel.get("chat_id"), enabled)
-    if db is not None:  # Pinterest's, Instagram's, YouTube's and TikTok's logins are stored per person
+    if db is not None:  # Pinterest's, Meta's, YouTube's and TikTok's logins are stored per person
         board = pinterest.connection(db, settings)["board_id"] if pinterest.configured(settings) else None
         if board and integrations.enabled(db, "pinterest"):  # no board yet: skip, don't dry-run
             # Sandbox pins are private to their owner, so sample data may go there.
@@ -128,12 +129,14 @@ def _publishers(settings: Settings, db: Db | None, connector: Connector) -> dict
             publishers["pinterest"] = PinterestPublisher(
                 lambda: pinterest.access_token(db, settings), board, pin_enabled, sandbox=settings.pinterest_sandbox
             )
-        ig_user = instagram.user_id(db)
-        if (instagram.configured(settings) and ig_user and instagram.connection(db)["connected"]
-                and integrations.enabled(db, "instagram")):
-            # Instagram posts are public, so sample data stays out (the same guard as Telegram).
+        # Instagram and Facebook share one Meta login. Their posts are public, so sample data stays out.
+        if meta.configured(settings) and meta.ready(db, "instagram") and integrations.enabled(db, "instagram"):
             publishers["instagram"] = InstagramPublisher(
-                lambda: instagram.access_token(db), ig_user, enabled, lambda path: bio.public_photo(db, path))
+                lambda: meta.instagram_account(db)[1], meta.instagram_account(db)[0], enabled,
+                lambda path: bio.public_photo(db, path))
+        if meta.configured(settings) and meta.ready(db, "facebook") and integrations.enabled(db, "facebook"):
+            publishers["facebook"] = FacebookPublisher(
+                lambda: meta.facebook_page(db), enabled, lambda path: bio.public_photo(db, path))
         if youtube.configured(settings) and youtube.connection(db)["connected"] and integrations.enabled(db, "youtube"):
             # YouTube videos go out public, so sample data stays out too.
             publishers["youtube"] = YouTubePublisher(lambda: youtube.access_token(db, settings), enabled)

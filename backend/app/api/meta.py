@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from app.config import Settings, get_settings
 from app.auth import current_db, signed_in_db
 from app.store import Db
-from app.services import instagram, integrations
+from app.services import integrations, meta
 
 router = APIRouter()
 
@@ -14,40 +14,40 @@ def get_http() -> httpx.Client:
     return httpx.Client(timeout=30)
 
 
-def _status(db: Db, settings: Settings) -> dict:
+def _status(db: Db, settings: Settings, channel: str) -> dict:
     return {
-        "enabled": integrations.enabled(db, "instagram"),
-        "configured": instagram.configured(settings),
-        "redirect_uri": instagram.redirect_uri(settings),
-        **instagram.connection(db),
+        "enabled": integrations.enabled(db, channel),
+        "configured": meta.configured(settings),
+        "redirect_uri": meta.redirect_uri(settings),
+        **meta.channel_status(db, channel),
     }
 
 
-@router.get("/instagram/connect")
+@router.get("/meta/connect")
 def connect(db: Db = Depends(current_db), settings: Settings = Depends(get_settings)):
-    """Sends the browser to Instagram's login; Instagram brings it back to /api/instagram/callback."""
+    """Sends the browser to Meta's login (Instagram and Facebook together); Meta brings it back to /api/meta/callback."""
     try:
-        return RedirectResponse(instagram.start_login(db, settings), status_code=307)
-    except instagram.InstagramError as exc:
+        return RedirectResponse(meta.start_login(db, settings), status_code=307)
+    except meta.MetaError as exc:
         raise HTTPException(409, str(exc)) from exc
 
 
-@router.get("/instagram/callback")
+@router.get("/meta/callback")
 def callback(code: str | None = None, state: str | None = None, error: str | None = None,
              db: Db | None = Depends(signed_in_db), settings: Settings = Depends(get_settings),
              http: httpx.Client = Depends(get_http)):
     if db is None:  # the session ended during the connect: back to the hub, which asks to sign in
-        return RedirectResponse("/ajustes?instagram=failed#instagram", status_code=303)
+        return RedirectResponse("/ajustes?meta=failed#instagram", status_code=303)
     if error or not code:
-        return RedirectResponse("/ajustes?instagram=cancelled#instagram", status_code=303)
+        return RedirectResponse("/ajustes?meta=cancelled#instagram", status_code=303)
     try:
-        instagram.finish_login(db, settings, code, state or "", http)
-    except instagram.InstagramError:
-        return RedirectResponse("/ajustes?instagram=failed#instagram", status_code=303)
-    return RedirectResponse("/ajustes?instagram=connected#instagram", status_code=303)
+        meta.finish_login(db, settings, code, state or "", http)
+    except meta.MetaError:
+        return RedirectResponse("/ajustes?meta=failed#instagram", status_code=303)
+    return RedirectResponse("/ajustes?meta=connected#instagram", status_code=303)
 
 
-@router.post("/instagram/disconnect")
-def disconnect(db: Db = Depends(current_db), settings: Settings = Depends(get_settings)):
-    instagram.disconnect(db)
-    return _status(db, settings)
+@router.post("/meta/disconnect")
+def disconnect(db: Db = Depends(current_db)):
+    meta.disconnect(db)
+    return {"disconnected": True}

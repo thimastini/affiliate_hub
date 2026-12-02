@@ -2,7 +2,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app.api.instagram import _status as instagram_status
+from app.api.meta import _status as meta_status
 from app.api.pinterest import _status as pinterest_status
 from app.api.youtube import _status as youtube_status
 from app.api.tiktok import _status as tiktok_status
@@ -40,7 +40,8 @@ def list_integrations(db: Db = Depends(current_db), settings: Settings = Depends
             "channel": {k: channel[k] for k in ("title", "username", "source")} if channel else None,
         }),
         "pinterest": _with_formats(db, "pinterest", pinterest_status(db, settings)),
-        "instagram": _with_formats(db, "instagram", instagram_status(db, settings)),
+        "instagram": _with_formats(db, "instagram", meta_status(db, settings, "instagram")),
+        "facebook": _with_formats(db, "facebook", meta_status(db, settings, "facebook")),
         "youtube": _with_formats(db, "youtube", youtube_status(db, settings)),
         "tiktok": _with_formats(db, "tiktok", tiktok_status(db, settings)),
     }

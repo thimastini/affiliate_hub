@@ -213,8 +213,7 @@ export const useTikTokStatus = () =>
 export const useSetTikTokMode = () =>
   useInvalidating((mode: TikTokMode) => api.put<TikTokStatus>("/settings/tiktok", { mode }), [["tiktok"], ["integrations"]]);
 
-export const useDisconnectInstagram = () =>
-  useInvalidating(() => api.post("/instagram/disconnect"), [["integrations"]]);
+export const useDisconnectMeta = () => useInvalidating(() => api.post("/meta/disconnect"), [["integrations"]]);
 
 export const useDisconnectPinterest = () =>
   useInvalidating(() => api.post("/pinterest/disconnect"), [["integrations"], ["pinterestBoards"]]);

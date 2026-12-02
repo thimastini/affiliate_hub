@@ -102,6 +102,10 @@ def for_channel(channel: str, draft: Draft, product: Product, link: str) -> tupl
         return t["pinterest_description"], {"title": t["pinterest_title"], "link": link}
     if channel == "instagram":
         return platform_texts(draft, product)["instagram"], {}
+    if channel == "facebook":  # Facebook posts may carry the link itself
+        c = content_of(draft, product)
+        caption, tags = with_publi(c["social"]["caption"]), _tags(c["social"]["hashtags"])
+        return f"{caption}\n\n🛒 {link}\n\n{tags}", {"link": link}
     if channel in ("tiktok", "youtube"):
         t = platform_texts(draft, product)
         return t["video_caption"], {"title": t["shorts_title"]}

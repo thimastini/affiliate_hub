@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 
 from app.publishers.base import SkipChannel
-from app.services.instagram import GRAPH
+from app.services.meta import GRAPH
 
 CAPTION_MAX = 2200
 MAX_ITEMS = 20
