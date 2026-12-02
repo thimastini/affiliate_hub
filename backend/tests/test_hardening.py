@@ -107,13 +107,21 @@ def test_shutdown_waits_for_a_run_started_by_hand():
     assert done == [1]
 
 
-def test_signing_in_twice_at_once_makes_one_niche(fs):
+def test_signing_in_twice_at_once_makes_one_set_of_niches(fs):
     threads = [threading.Thread(target=ensure_user, args=(fs, "twin", "t@example.com", "T")) for _ in range(4)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
-    assert len(catalog.niches(Db(fs, "twin"))) == 1
+    niches = catalog.niches(Db(fs, "twin"))
+    assert len(niches) == 16  # the Shopee affiliate categories, once each
+
+
+def test_a_new_person_starts_with_the_shopee_categories(fs):
+    ensure_user(fs, "new", "n@example.com", "N")
+    niches = {n.name: n for n in catalog.niches(Db(fs, "new"))}
+    assert {"Acessórios de Moda", "Celulares e Dispositivos", "Peças e Acessórios para Veículos", "Beleza"} <= set(niches)
+    assert all(n.enabled and len(n.keywords) == 2 for n in niches.values())
 
 
 def test_abandoned_connect_attempts_are_cleaned_up(person):

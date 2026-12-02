@@ -13,22 +13,42 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 from app.store.base import Db, decode, encode
 
 DEFAULT_DRAFTS_PER_DAY = 5
-# A new person starts with one niche so the first search has something to look for.
-DEFAULT_NICHE = {"name": "Casa e cozinha", "keywords": ["organizador cozinha", "organizador gaveta", "utensílios cozinha"],
-                 "enabled": True}
+# A new person starts with the Shopee affiliate program's categories, two concrete searches each: specific
+# products find better offers than a category name, and two keep the daily search near 100 Shopee calls (16 × 2 × up to 3 pages).
+DEFAULT_NICHES = [
+    ("Acessórios de Moda", ["bolsa feminina", "óculos de sol"]),
+    ("Eletrodomésticos", ["air fryer", "aspirador de pó"]),
+    ("Celulares e Dispositivos", ["fone bluetooth", "carregador turbo"]),
+    ("Viagens e Bagagens", ["mala de viagem", "organizador de mala"]),
+    ("Relógios", ["smartwatch", "relógio masculino"]),
+    ("Animais Domésticos", ["cama pet", "brinquedo para cachorro"]),
+    ("Jogos e Consoles", ["controle sem fio", "headset gamer"]),
+    ("Câmeras e Drones", ["câmera de segurança wifi", "drone com câmera"]),
+    ("Casa e Decoração", ["organizador cozinha", "luminária led"]),
+    ("Esportes e Atividades ao Ar Livre", ["garrafa térmica", "tapete de yoga"]),
+    ("Papelaria", ["caderno inteligente", "caneta marca texto"]),
+    ("Hobbies e Coleções", ["blocos de montar", "quebra-cabeça"]),
+    ("Computadores e Acessórios", ["mouse sem fio", "teclado mecânico"]),
+    ("Peças e Acessórios para Veículos", ["suporte celular carro", "aspirador automotivo"]),
+    ("Saúde", ["massageador elétrico", "balança digital"]),
+    ("Beleza", ["kit skincare", "escova secadora"]),
+]
 STATE_TTL = 15 * 60  # seconds a connect attempt stays valid
 
 
 def ensure_user(client: firestore.Client, uid: str, email: str, name: str | None) -> None:
     """Create the person on first sign-in; later sign-ins only refresh the email and name."""
     ref = client.collection("users").document(uid)
-    try:  # create() fails if the doc exists, so two tabs signing in at once make one person and one niche
+    try:  # create() fails if the doc exists, so two tabs signing in at once make one person and one set of niches
         ref.create({"email": email, "name": name, "post_seq": 0, "drafts_per_day": DEFAULT_DRAFTS_PER_DAY,
                     "settings": {}})
     except AlreadyExists:
         ref.set({"email": email, "name": name}, merge=True)
         return
-    ref.collection("niches").document().set(DEFAULT_NICHE)
+    batch = client.batch()
+    for name, keywords in DEFAULT_NICHES:
+        batch.set(ref.collection("niches").document(), {"name": name, "keywords": keywords, "enabled": True})
+    batch.commit()
 
 
 def all_uids(client: firestore.Client) -> list[str]:

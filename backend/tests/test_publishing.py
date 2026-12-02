@@ -147,7 +147,7 @@ def test_posts_carry_what_the_link_page_needs(person, drafts):
     product = catalog.get_product(person, draft.product_id)
     assert (post.title, post.product_id, post.program) == (product.title, product.id, "fixture")
     assert post.price == product.price and isinstance(post.price, Decimal)
-    assert post.image_url == (draft.image_url or product.image_url) and post.niche == "Casa e cozinha"
+    assert post.image_url == (draft.image_url or product.image_url) and post.niche == catalog.get_niche(person, product.niche_id).name
     assert post.headline == draft.headline and draft.last_published_at == NOW
 
 
