@@ -87,8 +87,8 @@ export function BioSettings() {
         </div>
       </div>
       <p className="text-sm text-muted">
-        Cole o endereço na bio do Instagram e do TikTok (a página dos vídeos fica em <code>/video/</code>). Cada achado entra lá
-        quando você copia a legenda ou o link dele, com o nome do produto e os mais novos no topo.
+        Cole o endereço na bio do Instagram. Para TikTok e YouTube, use a página dos vídeos, em <code>/video/</code>. Um achado entra
+        na página quando você copia a legenda ou o link dele.
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nome na página" error={errors.title}>

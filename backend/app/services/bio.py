@@ -16,6 +16,7 @@ import re
 import secrets
 import shutil
 import threading
+import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -252,9 +253,8 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
     )
     cards = "".join(_card(i, now) for i in entries)
     empty_all = (
-        '<p class="empty">Os achados aparecem aqui assim que eu postar. Volte daqui a pouquinho!</p>' if not entries else ""
+        '<p class="empty">Nenhum achado por enquanto. Os próximos aparecem aqui assim que forem postados.</p>' if not entries else ""
     )
-    page_kind = "vídeos" if channel == "video" else "posts"
     updated = to_sp(now).strftime("%d/%m às %H:%M")
     base = "../" if "/" in PAGES[channel] else ""
     return f"""<!doctype html>
@@ -276,7 +276,8 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 <script src="{base}assets/bio.js" defer></script>
 </head>
 <body>
-<main>
+<main class="page">
+<div class="side">
 <header class="top">
 <span class="mono" aria-hidden="true">{_e(initial)}</span>
 <h1>{_e(title)}</h1>
@@ -286,15 +287,18 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 </header>
 <form class="find" role="search" action="#" autocomplete="off">
 <label for="q">Procurar achado</label>
-<div class="field"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><input id="q" name="q" type="search" inputmode="search" placeholder="Busque pelo nome, ex.: gaveta" enterkeyhint="search"></div>
-<p class="hint">Os achados dos meus {page_kind} mais novos ficam no topo.</p>
+<div class="field"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><input id="q" name="q" type="search" inputmode="search" placeholder="Nome ou número, ex.: gaveta" enterkeyhint="search"></div>
+<p class="hint">Mais novos primeiro.</p>
 </form>
 {chips}
-<p class="none" hidden>Nenhum achado com essa busca. Os mais novos estão no topo.</p>
+</div>
+<div class="results">
+<p class="none" hidden>Nenhum achado com esse nome ou número.</p>
 {empty_all}
 <ol class="list">{cards}</ol>
+</div>
 <footer>
-<p>Links de afiliado: posso ganhar uma comissão se você comprar, sem custo extra pra você. Preços podem mudar na loja.</p>
+<p>Links de afiliado: se você comprar, posso ganhar uma comissão, sem custo extra. O preço final é o da loja.</p>
 <p>Atualizado em {_e(updated)}. <a href="{base}privacidade/">Privacidade</a> · <a href="{base}termos/">Termos</a></p>
 </footer>
 </main>
@@ -322,6 +326,32 @@ TABS = """<nav class="lang-tabs" aria-label="Idioma / Language">
 </nav>"""
 
 
+def _slug(text: str) -> str:
+    plain = unicodedata.normalize("NFKD", re.sub(r"<[^>]+>|&[a-z]+;", "", text)).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
+
+
+def _with_index(body: str) -> str:
+    """Gives each section heading an anchor and puts an index of them beside the text (shown on wide screens)."""
+
+    def section(m: re.Match) -> str:
+        lang, attrs, inner = m.group(1), m.group(2), m.group(3)
+        heads = []
+
+        def anchor(h: re.Match) -> str:
+            hid = f"{lang}-{_slug(h.group(1))}"
+            heads.append((hid, h.group(1)))
+            return f'<h2 id="{hid}">{h.group(1)}</h2>'
+
+        inner = re.sub(r"<h2>(.*?)</h2>", anchor, inner)
+        label = "On this page" if lang == "en" else "Nesta página"
+        links = "".join(f'<li><a href="#{hid}">{text}</a></li>' for hid, text in heads)
+        index = f'<nav class="index" aria-label="{label}"><p>{label}</p><ol>{links}</ol></nav>' if heads else ""
+        return f'<section id="{lang}"{attrs}><div class="sheet">{index}<div class="doc">{inner}</div></div></section>'
+
+    return re.sub(r'<section id="(pt|en)"([^>]*)>(.*?)</section>', section, body, flags=re.S)
+
+
 def _legal_page(kind: str, title: str, body: str) -> str:
     return f"""<!doctype html>
 <html lang="pt-BR">
@@ -340,7 +370,7 @@ def _legal_page(kind: str, title: str, body: str) -> str:
 <a class="back" href="../">Ver os achados</a>
 </header>
 {TABS}
-{body}
+{_with_index(body)}
 </main>
 </body>
 </html>

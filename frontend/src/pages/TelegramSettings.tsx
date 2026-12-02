@@ -19,7 +19,7 @@ export function TelegramSettings({ status }: { status: TelegramStatus }) {
   const bot = status.bot ? `@${status.bot}` : "o bot do hub";
 
   if (!status.bot_configured) {
-    return <Check ok={false}>O bot do hub ainda não está configurado no servidor (TELEGRAM_BOT_TOKEN).</Check>;
+    return <Check ok={false}>Falta TELEGRAM_BOT_TOKEN no servidor.</Check>;
   }
   return (
     <div className="space-y-5">

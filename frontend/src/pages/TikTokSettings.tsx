@@ -57,7 +57,7 @@ export function TikTokSettings({ status }: { status: TikTokStatus }) {
           {status.inbox.configured ? "App do TikTok configurado no servidor." : "Falta TIKTOK_CLIENT_KEY e TIKTOK_CLIENT_SECRET no servidor."}
         </Check>
         <Check ok={status.inbox.connected}>
-          {status.inbox.connected ? "Sua conta do TikTok está conectada." : "Conta do TikTok ainda não conectada."}
+          {status.inbox.connected ? "Conta conectada." : "Conta não conectada."}
         </Check>
         <p className="text-xs text-muted">
           Redirect URI no app do TikTok: <code>{status.inbox.redirect_uri}</code>. Para fotos, verifique achados.fiders.com.br no mesmo app.

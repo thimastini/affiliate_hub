@@ -410,22 +410,23 @@ main.legal {
   color: var(--text);
 }
 .legal .tab-pt,
-.legal:has(#en:target) .tab-en {
+.legal:has(#en:target, #en :target) .tab-en {
   background: var(--coral);
   color: var(--on-coral);
 }
-.legal:has(#en:target) .tab-pt {
+.legal:has(#en:target, #en :target) .tab-pt {
   background: none;
   color: var(--muted);
 }
 .legal #en,
-.legal:has(#en:target) #pt {
+.legal:has(#en:target, #en :target) #pt {
   display: none;
 }
-.legal:has(#en:target) #en {
+.legal:has(#en:target, #en :target) #en {
   display: block;
 }
-.legal section {
+.legal section,
+.legal h2 {
   scroll-margin-top: 4rem; /* the stuck tabs never cover the heading */
 }
 
@@ -501,4 +502,98 @@ main.legal {
 .legal .tag-summary li::marker,
 .legal .tag-summary a {
   color: var(--tag-ink);
+}
+
+/* The section index sits beside the text on wide screens; phones read straight through. */
+.index {
+  display: none;
+}
+@media (min-width: 64rem) {
+  main.legal {
+    max-width: 62rem;
+  }
+  .sheet {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 40rem);
+    gap: 3.5rem;
+  }
+  .index {
+    display: block;
+    position: sticky;
+    top: 4.5rem;
+    align-self: start;
+    margin-top: 2rem;
+    font-size: 0.875rem;
+    line-height: 1.35;
+  }
+  .legal .index p {
+    margin: 0 0 0.6rem;
+    font-weight: 700;
+  }
+  .legal .index ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-left: 1px solid var(--line);
+  }
+  .legal .index li {
+    margin: 0;
+  }
+  .legal .index a {
+    display: block;
+    padding: 0.35rem 0 0.35rem 0.9rem;
+    margin-left: -1px;
+    border-left: 2px solid transparent;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .legal .index a:hover {
+    color: var(--text);
+    border-left-color: var(--coral);
+  }
+}
+
+/* Wide screens: name, search and filters stay put on the left while the cards fill the rest. */
+@media (min-width: 64rem) {
+  main.page {
+    max-width: 104rem;
+    display: grid;
+    grid-template-columns: 20rem minmax(0, 1fr);
+    column-gap: 3rem;
+    padding-inline: 2.5rem;
+  }
+  .side {
+    position: sticky;
+    top: 2.5rem;
+    align-self: start;
+  }
+  .side .top {
+    text-align: left;
+  }
+  .side .sub {
+    margin: 0;
+  }
+  .side .groups {
+    justify-content: flex-start;
+  }
+  .side .chips {
+    flex-wrap: wrap;
+    overflow: visible;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+  .results {
+    padding-top: 0.25rem;
+  }
+  .list {
+    grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+    gap: 0.9rem;
+  }
+  .none,
+  .empty {
+    margin-top: 0;
+  }
+  main.page footer {
+    grid-column: 2;
+  }
 }

@@ -23,14 +23,13 @@ export function YouTubeSettings({ status }: { status: YouTubeStatus }) {
   return (
     <div className="space-y-3">
       <p className="max-w-2xl text-sm text-muted">
-        No horário do post, o vídeo sai público no seu canal, com o título e a descrição da aba Vídeo (terminando em “Link no perfil”) e marcado
-        como promoção paga. Vídeo vertical de até 3 minutos vira Short. Posts sem vídeo não vão para o YouTube.
+        Sai público como Short, com título e descrição da aba Vídeo, marcado como promoção paga. Só vídeos verticais de até 3 minutos.
       </p>
       <Check ok={status.configured}>
         {status.configured ? "Projeto do Google configurado no servidor." : "Falta YOUTUBE_CLIENT_ID ou YOUTUBE_CLIENT_SECRET no servidor."}
       </Check>
       <Check ok={status.connected}>
-        {status.connected ? `Conectado ao canal ${status.channel}.` : "Canal do YouTube ainda não conectado."}
+        {status.connected ? `Conectado ao canal ${status.channel}.` : "Canal não conectado."}
       </Check>
       <p className="text-xs text-muted">
         URI de redirecionamento no cliente OAuth do Google: <code>{status.redirect_uri}</code>.

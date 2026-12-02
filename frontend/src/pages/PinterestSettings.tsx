@@ -32,7 +32,7 @@ export function PinterestSettings({ status }: { status: PinterestStatus }) {
         {status.configured ? "App do Pinterest configurado no servidor." : "Falta PINTEREST_APP_ID ou PINTEREST_APP_SECRET no servidor."}
       </Check>
       <Check ok={status.connected}>
-        {status.connected ? `Conectado como ${status.username ?? "sua conta"}.` : "Sua conta do Pinterest ainda não está conectada."}
+        {status.connected ? `Conectado como ${status.username ?? "sua conta"}.` : "Conta não conectada."}
       </Check>
       {status.connected && (
         <Check ok={!!status.board_id}>
@@ -40,7 +40,7 @@ export function PinterestSettings({ status }: { status: PinterestStatus }) {
         </Check>
       )}
       <Check ok={!status.sandbox}>
-        {status.sandbox ? "Sandbox: os pins só aparecem para você, para testar." : "Produção: os pins saem no seu perfil."}
+        {status.sandbox ? "Modo de teste: os pins só aparecem para você." : "Produção: os pins saem no seu perfil."}
       </Check>
       {status.connected && (
         <label className="flex flex-wrap items-center gap-2 text-sm">
@@ -68,7 +68,7 @@ export function PinterestSettings({ status }: { status: PinterestStatus }) {
       )}
       {boards.error && <p className="text-sm text-fail">{boards.error.message}</p>}
       <p className="max-w-2xl text-sm text-muted">
-        Dica: ligue sua conta de afiliado da Shopee no próprio Pinterest para marcar produtos nos seus pins.{" "}
+        Para marcar produtos nos pins, ligue sua conta de afiliado da Shopee no Pinterest.{" "}
         <a
           className="underline"
           href="https://create.pinterest.com/pt-br/blog/shopee-affiliate-linking/"

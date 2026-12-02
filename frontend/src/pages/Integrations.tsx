@@ -218,7 +218,7 @@ export function Integrations() {
         <div className="border-b border-line pb-5 xl:border-r xl:border-b-0 xl:pb-0 xl:pr-4">
           <p className="mb-4 max-w-md text-sm">
             {live === 0
-              ? "Nenhuma rede pronta: os posts aprovados ainda não saem do hub."
+              ? "Nenhuma rede pronta: os posts aprovados não saem do hub."
               : `Os posts aprovados saem em ${live} de ${channels.length} redes.`}
           </p>
           <TabsPrimitive.List aria-label="Integrações" className="space-y-5">
