@@ -20,7 +20,7 @@ When a draft's time comes, the hub publishes it to Telegram **and** Pinterest:
 ## 1. Create the app (you, once)
 
 1. Open <https://developers.pinterest.com/apps/> with a Pinterest **business** account and create an app.
-2. Request **Trial access**. Describe it as: "Posts my own affiliate product pins from my dashboard." Approval can take days; some 2026 apps waited weeks.
+2. Request **Trial access**. The first request was denied on 2026-12-02; see [15-platform-apps.md](15-platform-apps.md#pinterest) for what we sent, why it was likely denied, and what to fix before re-applying.
 
 ## 2. Get a sandbox token (you, every 30 days)
 
