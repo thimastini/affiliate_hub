@@ -14,8 +14,8 @@ export const jobNames: Record<string, { label: string; does: string; icon?: Reac
   import_conversions: { label: "Importar comissões", does: "Traz os pedidos e comissões dos últimos 30 dias.", icon: <Download /> },
 };
 
-function Runs({ name }: { name: string }) {
-  const { data, isLoading } = useJobRuns(name, true);
+function Runs({ name, lastRunAt }: { name: string; lastRunAt: string | null | undefined }) {
+  const { data, isLoading } = useJobRuns(name, true, lastRunAt);
   if (isLoading) return <Loading rows={2} />;
   if (!data?.length) return <p className="text-sm text-muted">Esta rotina ainda não rodou.</p>;
   return (
@@ -106,7 +106,7 @@ export default function Jobs() {
                 </div>
                 {expanded && (
                   <div className="bg-bg/50 px-5 py-4 md:pl-[4.75rem]">
-                    <Runs name={job.name} />
+                    <Runs name={job.name} lastRunAt={job.last_run?.finished_at} />
                   </div>
                 )}
               </div>

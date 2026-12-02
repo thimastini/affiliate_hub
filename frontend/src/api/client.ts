@@ -6,12 +6,19 @@ export class ApiError extends Error {
   }
 }
 
+/** Any 401 means the session ended (expired or signed out elsewhere): the gate shows the sign-in again. */
+export const SIGNED_OUT = "hub:signed-out";
+export function noteStatus(status: number) {
+  if (status === 401) window.dispatchEvent(new Event(SIGNED_OUT));
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  noteStatus(res.status);
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -22,6 +29,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
     throw new ApiError(res.status, detail);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -30,9 +38,7 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
   patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, body),
   put: <T>(path: string, body: unknown) => request<T>("PUT", path, body),
-  delete: (path: string) => fetch(`/api${path}`, { method: "DELETE" }).then((r) => {
-    if (!r.ok) throw new ApiError(r.status, r.statusText);
-  }),
+  delete: (path: string) => request<void>("DELETE", path),
 };
 
 export type Money = number;
@@ -52,11 +58,11 @@ export interface Overview {
   by_channel: (Ranked & { channel: string })[];
   by_day: { day: string; commission: Money }[];
   top_posts: (Ranked & { post_id: number; sub_id: string; channel: string })[];
-  top_products: (Ranked & { product_id: number; title: string })[];
+  top_products: (Ranked & { product_id: string; title: string })[];
 }
 
 export interface Product {
-  id: number;
+  id: string;
   program: string;
   title: string;
   url: string;
@@ -65,7 +71,7 @@ export interface Product {
   rating: number | null;
   sales: number | null;
   shop_name: string | null;
-  niche_id: number | null;
+  niche_id: string | null;
   pinned: boolean;
   excluded: boolean;
   score: number | null;
@@ -83,7 +89,7 @@ export interface DraftMeta {
 }
 
 export interface DraftMediaItem {
-  id: number;
+  id: string; // the stored file name
   kind: "image" | "video";
   url: string;
   size: number;
@@ -99,8 +105,8 @@ export interface DraftContent {
 }
 
 export interface Draft {
-  id: number;
-  product_id: number;
+  id: string;
+  product_id: string;
   product_title: string;
   product_url: string;
   price: Money | null;
@@ -134,7 +140,7 @@ export interface Post {
 }
 
 export interface JobRun {
-  id: number;
+  id: string;
   job_name: string;
   status: "running" | "success" | "failed" | "skipped";
   message: string | null;
@@ -150,7 +156,7 @@ export interface Job {
 }
 
 export interface Niche {
-  id?: number;
+  id?: string;
   name: string;
   keywords: string[];
   enabled: boolean;
@@ -166,6 +172,7 @@ export interface SettingsData {
   niches: Niche[];
   schedules: Record<string, string>;
   posting_window: PostingWindow;
+  drafts_per_day: number;
   connectors: {
     shopee: "configured" | "fixture";
     telegram: "configured" | "missing";
@@ -249,8 +256,8 @@ export interface InstagramStatus {
 export type IntegrationName = "shopee" | "telegram" | "pinterest" | "instagram" | "tiktok" | "youtube";
 
 export interface LlmCall {
-  id: number;
-  draft_id: number | null;
+  id: string;
+  draft_id: string | null;
   model: string | null;
   pool: "free" | "paid" | "template";
   ok: boolean;

@@ -1,10 +1,11 @@
-import { CalendarClock, ChartArea, FlaskConical, Moon, Package, PenLine, Send, Settings as SettingsIcon, Sparkles, Sun } from "lucide-react";
+import { CalendarClock, ChartArea, FlaskConical, LogOut, Moon, Package, PenLine, Send, Settings as SettingsIcon, Sparkles, Sun } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { NavLink, Route, Routes } from "react-router";
 import { Toaster } from "sonner";
 import { prefetchRoute, useAckLlm, useDrafts, useLlmStatus, useSettings } from "./api/hooks";
 import { Button } from "./components/ui/button";
+import { useSession } from "./components/AuthGate";
 import { Tooltip, TooltipProvider } from "./components/ui/controls";
 import { formatDateSP } from "./lib/format";
 import { useTheme } from "./lib/theme";
@@ -80,6 +81,19 @@ function ThemeToggle() {
   );
 }
 
+function SignOutButton() {
+  const session = useSession();
+  if (!session) return null;
+  return (
+    <Tooltip content={session.who.email}>
+      <Button variant="ghost" size="sm" onClick={session.signOut}>
+        <LogOut />
+        <span className="hidden md:inline">Sair</span>
+      </Button>
+    </Tooltip>
+  );
+}
+
 function Sidebar() {
   const pending = useDrafts("pending").data?.length ?? 0;
   const qc = useQueryClient();
@@ -127,6 +141,7 @@ function Sidebar() {
       <div className="flex shrink-0 items-center gap-2 md:flex-col md:items-start md:gap-3 md:px-1">
         <TestModeChip />
         <ThemeToggle />
+        <SignOutButton />
       </div>
     </aside>
   );

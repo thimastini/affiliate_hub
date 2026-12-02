@@ -1,5 +1,5 @@
 import { Ban, Pin, PinOff, Search, Star } from "lucide-react";
-import { useDeferredValue, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePatchProduct, useProducts, useSettings } from "../api/hooks";
 import { Button } from "../components/ui/button";
@@ -19,12 +19,17 @@ const sorts = [
 export default function Products() {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("score");
-  const [nicheId, setNicheId] = useState<number | null>(null);
-  const deferredQ = useDeferredValue(q);
-  const { data, isLoading, error } = useProducts({ q: deferredQ, sort, nicheId });
+  const [nicheId, setNicheId] = useState<string | null>(null);
+  // Each search scans up to 300 products on the server, so wait until typing pauses.
+  const [searched, setSearched] = useState(q);
+  useEffect(() => {
+    const t = setTimeout(() => setSearched(q.trim()), 400);
+    return () => clearTimeout(t);
+  }, [q]);
+  const { data, isLoading, error } = useProducts({ q: searched, sort, nicheId });
   const settings = useSettings();
   const patch = usePatchProduct();
-  const toggle = (id: number, title: string, change: { pinned?: boolean; excluded?: boolean }) =>
+  const toggle = (id: string, title: string, change: { pinned?: boolean; excluded?: boolean }) =>
     patch.mutate(
       { id, ...change },
       {
@@ -57,7 +62,7 @@ export default function Products() {
         </label>
         <label>
           <span className="sr-only">Nicho</span>
-          <Select value={nicheId ?? ""} onChange={(e) => setNicheId(e.target.value ? Number(e.target.value) : null)}>
+          <Select value={nicheId ?? ""} onChange={(e) => setNicheId(e.target.value || null)}>
             <option value="">Todos os nichos</option>
             {settings.data?.niches.map((n) => (
               <option key={n.id} value={n.id}>

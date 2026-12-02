@@ -2,7 +2,7 @@ import { Plus, Save } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { Niche, PostingWindow } from "../api/client";
-import { useSaveNiches, useSaveSchedules, useSaveWindow, useSettings } from "../api/hooks";
+import { useSaveDraftsPerDay, useSaveNiches, useSaveSchedules, useSaveWindow, useSettings } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/controls";
 import { Field, Input } from "../components/ui/field";
@@ -16,6 +16,7 @@ const sections = [
   { id: "integracoes", label: "Integrações" },
   { id: "ia", label: "Modelos de IA" },
   { id: "bio", label: "Página de links" },
+  { id: "rascunhos", label: "Rascunhos por dia" },
   { id: "nichos", label: "Nichos" },
   { id: "horarios", label: "Horários de publicação" },
   { id: "agenda", label: "Agenda das rotinas" },
@@ -111,6 +112,23 @@ function SchedulesEditor({ initial }: { initial: Record<string, string> }) {
   );
 }
 
+function DraftsPerDayEditor({ initial }: { initial: number }) {
+  const [n, setN] = useState(initial);
+  const save = useSaveDraftsPerDay();
+  const valid = Number.isInteger(n) && n >= 1 && n <= 30;
+  return (
+    <>
+      <Field label="Rascunhos por dia (1 a 30)">
+        <Input type="number" min={1} max={30} className="nums w-32" value={n} onChange={(e) => setN(Number(e.target.value))} />
+      </Field>
+      <Button variant="primary" disabled={!valid || save.isPending} onClick={() => save.mutate(n, saved("Rascunhos por dia"))}>
+        <Save /> Salvar
+      </Button>
+      <ErrorNote error={save.error} />
+    </>
+  );
+}
+
 function WindowEditor({ initial }: { initial: PostingWindow }) {
   const [w, setW] = useState(initial);
   const save = useSaveWindow();
@@ -171,6 +189,9 @@ export default function Settings() {
           </Section>
           <Section id="bio" title="Página de links" intro="A página pública do link na bio, com cada achado, seu número e seu link.">
             <BioSettings />
+          </Section>
+          <Section id="rascunhos" title="Rascunhos por dia" intro="Quantos rascunhos a rotina cria por dia, somando todos os nichos; os nichos ativos se revezam.">
+            <DraftsPerDayEditor initial={data.drafts_per_day} />
           </Section>
           <Section id="nichos" title="Nichos" intro="A busca de ofertas usa as palavras-chave dos nichos ativos, separadas por vírgula.">
             <NichesEditor initial={data.niches} />

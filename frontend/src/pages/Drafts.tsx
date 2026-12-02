@@ -103,7 +103,7 @@ function AutoField(props: {
   placeholder?: string;
   prefix?: ReactNode;
   toPatch: (value: string) => DraftPatch | string; // a string is a validation message
-  draftId: number;
+  draftId: string;
 }) {
   const [value, setValue] = useState(props.initial);
   const [error, setError] = useState<string | null>(null);

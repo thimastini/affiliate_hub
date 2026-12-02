@@ -21,7 +21,7 @@ import {
   type TikTokMode,
   type TikTokStatus,
 } from "./client";
-import { nextStatusPoll } from "../lib/pool";
+import { jobsPoll, nextStatusPoll } from "../lib/pool";
 
 // Query definitions shared by the hooks below and by prefetchRoute, so both use the same cache keys.
 const overviewQuery = (days: number, includeFixture: boolean) =>
@@ -35,14 +35,14 @@ const overviewQuery = (days: number, includeFixture: boolean) =>
     },
   });
 
-export const DEFAULT_PRODUCT_PARAMS = { q: "", nicheId: null as number | null, sort: "score" };
-const productsQuery = (params: { q: string; nicheId: number | null; sort: string }) =>
+export const DEFAULT_PRODUCT_PARAMS = { q: "", nicheId: null as string | null, sort: "score" };
+const productsQuery = (params: { q: string; nicheId: string | null; sort: string }) =>
   queryOptions({
     queryKey: ["products", params],
     queryFn: () => {
       const qs = new URLSearchParams({ sort: params.sort, limit: "100" });
       if (params.q) qs.set("q", params.q);
-      if (params.nicheId !== null) qs.set("niche_id", String(params.nicheId));
+      if (params.nicheId !== null) qs.set("niche_id", params.nicheId);
       return api.get<{ total: number; items: Product[] }>(`/products?${qs}`);
     },
   });
@@ -84,7 +84,7 @@ export function prefetchRoute(qc: QueryClient, path: string) {
 
 export const useOverview = (days: number, includeFixture: boolean) => useQuery(overviewQuery(days, includeFixture));
 
-export const useProducts = (params: { q: string; nicheId: number | null; sort: string }) => useQuery(productsQuery(params));
+export const useProducts = (params: { q: string; nicheId: string | null; sort: string }) => useQuery(productsQuery(params));
 
 export const useDrafts = (status: DraftStatus) => useQuery(draftsQuery(status));
 
@@ -97,14 +97,16 @@ export const useDraftCounts = () => useQuery(draftCountsQuery);
 
 export const usePosts = (includeFixture: boolean) => useQuery(postsQuery(includeFixture));
 
-export const useJobs = () => useQuery({ ...jobsQuery, refetchInterval: 10_000 });
+export const useJobs = () =>
+  useQuery({ ...jobsQuery, refetchInterval: (q) => jobsPoll(q.state.data), refetchOnWindowFocus: true });
 
-export const useJobRuns = (name: string, enabled: boolean) =>
+// History holds finished runs only (each poll reads documents), so it refreshes when the job's run ends.
+export const useJobRuns = (name: string, enabled: boolean, lastRunAt: string | null | undefined) =>
   useQuery({
-    queryKey: ["jobRuns", name],
+    queryKey: ["jobRuns", name, lastRunAt],
     queryFn: () => api.get<JobRun[]>(`/jobs/${name}/runs`),
     enabled,
-    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
   });
 
 export const useSettings = () => useQuery(settingsQuery);
@@ -118,7 +120,7 @@ function useInvalidating<TVars, TData = unknown>(fn: (vars: TVars) => Promise<TD
 }
 
 export const usePatchProduct = () =>
-  useInvalidating((v: { id: number; pinned?: boolean; excluded?: boolean }) => {
+  useInvalidating((v: { id: string; pinned?: boolean; excluded?: boolean }) => {
     const { id, ...body } = v;
     return api.patch<Product>(`/products/${id}`, body);
   }, [["products"]]);
@@ -132,14 +134,14 @@ export type DraftPatch = Partial<{
 }>;
 
 export const usePatchDraft = () =>
-  useInvalidating((v: { id: number; patch: DraftPatch }) => api.patch<Draft>(`/drafts/${v.id}`, v.patch), [
+  useInvalidating((v: { id: string; patch: DraftPatch }) => api.patch<Draft>(`/drafts/${v.id}`, v.patch), [
     ["drafts"],
     ["texts"],
   ]);
 
 export const useRegenerate = () =>
   useInvalidating(
-    (v: { id: number; pool: "free" | "paid" }) => api.post<Draft>(`/drafts/${v.id}/regenerate`, { pool: v.pool }),
+    (v: { id: string; pool: "free" | "paid" }) => api.post<Draft>(`/drafts/${v.id}/regenerate`, { pool: v.pool }),
     [["drafts"], ["texts"], ["llmStatus"]], // a 429 may have just put free models on cooldown
   );
 
@@ -148,20 +150,22 @@ export type LinkChannel = "telegram" | "whatsapp" | "pinterest" | "instagram" | 
 /** The link to paste on a platform: the draft's own link, or a tracked one made on the first copy. */
 export const useCopyLink = () =>
   useInvalidating(
-    (v: { id: number; channel: LinkChannel }) =>
+    (v: { id: string; channel: LinkChannel }) =>
       api.post<{ link: string; sub_id: string | null; number: number }>(`/drafts/${v.id}/links`, { channel: v.channel }),
     [["posts"]],
   );
 
-export const useDeleteMedia = () => useInvalidating((id: number) => api.delete(`/media/${id}`), [["drafts"]]);
+// The URL a file is served at also deletes it.
+export const useDeleteMedia = () =>
+  useInvalidating((m: DraftMediaItem) => api.delete(m.url.replace(/^\/api/, "")), [["drafts"]]);
 
 export const useReorderMedia = () =>
   useInvalidating(
-    (v: { draftId: number; ids: number[] }) => api.put<DraftMediaItem[]>(`/drafts/${v.draftId}/media/order`, { ids: v.ids }),
+    (v: { draftId: string; ids: string[] }) => api.put<DraftMediaItem[]>(`/drafts/${v.draftId}/media/order`, { ids: v.ids }),
     [["drafts"]],
   );
 
-export const useDraftTexts = (id: number, enabled: boolean) =>
+export const useDraftTexts = (id: string, enabled: boolean) =>
   useQuery({ queryKey: ["texts", id], queryFn: () => api.get<DraftTexts>(`/drafts/${id}/texts`), enabled });
 
 export const useBioSettings = () => useQuery(bioSettingsQuery);
@@ -211,22 +215,31 @@ export const useAckLlm = () => useInvalidating(() => api.post("/llm/ack"), [["ll
 
 export const useApproveDraft = () =>
   useInvalidating(
-    (v: { id: number; scheduledFor?: string }) =>
+    (v: { id: string; scheduledFor?: string }) =>
       api.post<Draft>(`/drafts/${v.id}/approve`, v.scheduledFor ? { scheduled_for: v.scheduledFor } : {}),
     [["drafts"]],
   );
 
 export const useRejectDraft = () =>
-  useInvalidating((id: number) => api.post<Draft>(`/drafts/${id}/reject`), [["drafts"]]);
+  useInvalidating((id: string) => api.post<Draft>(`/drafts/${id}/reject`), [["drafts"]]);
 
-export const useRunJob = () =>
-  useInvalidating((name: string) => api.post(`/jobs/${name}/run`), [["jobs"], ["jobRuns"]]);
+export const useRunJob = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => api.post(`/jobs/${name}/run`),
+    // The run starts in a background thread: ask again shortly so "running" is seen and polling starts.
+    onSuccess: () => [0, 1500].forEach((ms) => setTimeout(() => qc.invalidateQueries({ queryKey: ["jobs"] }), ms)),
+  });
+};
 
 export const useSaveNiches = () =>
   useInvalidating((niches: Niche[]) => api.put("/settings/niches", niches), [["settings"]]);
 
 export const useSaveSchedules = () =>
   useInvalidating((s: Record<string, string>) => api.put("/settings/schedules", s), [["settings"], ["jobs"]]);
+
+export const useSaveDraftsPerDay = () =>
+  useInvalidating((value: number) => api.put("/settings/drafts-per-day", { value }), [["settings"]]);
 
 export const useSaveWindow = () =>
   useInvalidating((w: PostingWindow) => api.put("/settings/posting-window", w), [["settings"]]);

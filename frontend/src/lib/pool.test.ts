@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextStatusPoll, regenPool } from "./pool";
+import { jobsPoll, nextStatusPoll, regenPool } from "./pool";
 
 describe("regenPool", () => {
   it("keeps the person's choice while free models are available", () => {
@@ -23,5 +23,19 @@ describe("nextStatusPoll", () => {
   it("polls every minute when free models are fine or have no known return time", () => {
     expect(nextStatusPoll(true, null, now)).toBe(60_000);
     expect(nextStatusPoll(false, null, now)).toBe(60_000);
+  });
+});
+
+describe("jobsPoll", () => {
+  const job = (status: "running" | "success" | null) => ({
+    name: "ingest_offers", cron: "0 8 * * *", next_run: null,
+    last_run: status && { id: "r1", job_name: "ingest_offers", status, message: null, started_at: "2026-12-01T15:00:00Z", finished_at: null },
+  });
+  it("polls every 10 s while a job is running", () => {
+    expect(jobsPoll([job("success"), job("running")])).toBe(10_000);
+  });
+  it("polling stops when no job is running", () => {
+    expect(jobsPoll([job("success"), job(null)])).toBe(false);
+    expect(jobsPoll(undefined)).toBe(false);
   });
 });

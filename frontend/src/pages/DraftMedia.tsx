@@ -19,7 +19,7 @@ import {
 import { Dialog } from "radix-ui";
 import { type DragEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { Draft, DraftMediaItem } from "../api/client";
+import { type Draft, type DraftMediaItem, noteStatus } from "../api/client";
 import { useDeleteMedia, useReorderMedia } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { Segmented, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from "../components/ui/controls";
@@ -35,7 +35,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 type Upload = { key: string; name: string; progress: number };
 
 /** Uploads files one by one (raw body, like the API expects) with progress for each. */
-function useUploads(draftId: number) {
+function useUploads(draftId: string) {
   const qc = useQueryClient();
   const [uploads, setUploads] = useState<Upload[]>([]);
   const send = (file: File, key: string) =>
@@ -47,6 +47,7 @@ function useUploads(draftId: number) {
         e.lengthComputable &&
         setUploads((u) => u.map((x) => (x.key === key ? { ...x, progress: e.loaded / e.total } : x)));
       xhr.onload = () => {
+        noteStatus(xhr.status);
         if (xhr.status < 300) return resolve();
         let detail = xhr.statusText;
         try {
@@ -277,7 +278,7 @@ function Photos({ draft, editable }: { draft: Draft; editable: boolean }) {
             <Star /> {selected === 0 ? "É a capa" : "Tornar capa"}
           </Button>
           <Tooltip content="Remover esta foto">
-            <Button size="icon" variant="ghost" aria-label="Remover esta foto" className="ml-auto hover:text-fail" onClick={() => remove.mutate(main.id, { onSuccess: () => toast("Foto removida"), onError: (e) => toast.error(e.message) })}>
+            <Button size="icon" variant="ghost" aria-label="Remover esta foto" className="ml-auto hover:text-fail" onClick={() => remove.mutate(main, { onSuccess: () => toast("Foto removida"), onError: (e) => toast.error(e.message) })}>
               <Trash2 />
             </Button>
           </Tooltip>
@@ -403,7 +404,7 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
                 size="sm"
                 variant="ghost"
                 className="hover:text-fail"
-                onClick={() => remove.mutate(video.id, { onSuccess: () => toast("Vídeo removido"), onError: (e) => toast.error(e.message) })}
+                onClick={() => remove.mutate(video, { onSuccess: () => toast("Vídeo removido"), onError: (e) => toast.error(e.message) })}
               >
                 <Trash2 /> Remover
               </Button>
