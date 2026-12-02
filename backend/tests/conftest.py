@@ -3,65 +3,38 @@ import os
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
-
-from app.db import get_session, get_session_factory
-from app.models import Base, seed_defaults
 
 
 @pytest.fixture(autouse=True)
-def _reset_llm_process_state():
-    """Cooldowns and free-call pacing are process-wide; tests must not see each other's."""
+def _reset_process_state(tmp_path, monkeypatch):
+    """Process-wide state (model cooldowns, job status, the page owner) and server folders, fresh per test."""
+    from app import scheduler
+    from app.config import get_settings
     from app.llm import openrouter
-    from app.services import copywriter
+    from app.services import bio, copywriter
 
     copywriter.COOLDOWNS.clear()
     openrouter._last_free_call[0] = 0.0
+    scheduler.STATUS.clear()
+    scheduler.CRONS.clear()
+    bio._owner.clear()
+    monkeypatch.setattr(get_settings(), "data_dir", str(tmp_path / "data"))
+    monkeypatch.setattr(get_settings(), "media_dir", str(tmp_path / "media"))
+    monkeypatch.setattr(get_settings(), "allowed_emails", "u1@example.com")  # the test person owns the link page
     yield
     copywriter.COOLDOWNS.clear()
 
 
 @pytest.fixture
-def engine():
-    eng = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(eng)
-    return eng
-
-
-@pytest.fixture
-def session_factory(engine):
-    return sessionmaker(engine, expire_on_commit=False)
-
-
-@pytest.fixture
-def session(session_factory):
-    with session_factory() as s:
-        seed_defaults(s)
-        yield s
-
-
-@pytest.fixture
-def client(session_factory, session, db):
+def client(db):
     from app.auth import current_db, get_firestore
+    from app.main import create_app
     from app.store.users import ensure_user
 
-    from app.main import create_app
-
     ensure_user(db.client, db.uid, "u1@example.com", "Test")
-    app = create_app(start_scheduler=False, migrate=False)
+    app = create_app(start_scheduler=False)
     app.dependency_overrides[current_db] = lambda: db
     app.dependency_overrides[get_firestore] = lambda: db.client
-
-    def _session():
-        with session_factory() as s:
-            yield s
-
-    app.dependency_overrides[get_session] = _session
-    app.dependency_overrides[get_session_factory] = lambda: session_factory
     # Run "run now" jobs inline so tests are deterministic.
     app.state.run_in_background = lambda fn, *args: fn(*args)
     with TestClient(app) as c:

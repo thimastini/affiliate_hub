@@ -5,11 +5,12 @@ from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers
 from app.store import Db, drafts
 from app.store.records import Draft, LlmCall
-from app.store.users import put_setting
+from app.store.users import put_setting, update_user
 
 
 def seeded_draft(db: Db, **fields) -> Draft:
     """One pending draft for a sample product, with template copy and an empty AI call log."""
+    update_user(db, {"drafts_per_day": 1})
     ingest_offers(db, FixtureConnector())
     build_drafts(db)
     clear_llm_calls(db)

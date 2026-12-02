@@ -3,28 +3,34 @@
 Security model (docs/10-bio-page-security.md): the page never talks to the hub. Every text and attribute
 is escaped here, links and images must be https, and the page has no inline script or style, so the
 strict CSP on the Caddy site holds. Only fixed file names are written, atomically.
+
+Each person's items and page settings live in one JSON file on the server (data_dir/bio/<uid>.json),
+kept up to date when posts go out or drafts change, so rendering the page reads no documents.
 """
 
+import json
 import logging
 import os
 import secrets
 import shutil
+import threading
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 from html import escape
 from pathlib import Path
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from google.cloud import firestore
+from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app.config import get_settings
-from app.jobs.ingest import latest_offer
-from app.models import Draft, Niche, Post, Product, Setting
-from app.services import compose
 from app.services.copywriter import _short_name
 from app.services.drafts import format_brl
-from app.timeutil import now_utc, to_sp
+from app.store import Db, catalog, posts
+from app.store.records import Draft, Post, Product
+from app.store.users import get_setting
+from app.timeutil import as_utc, now_utc, to_sp
 
 log = logging.getLogger(__name__)
 ASSETS = Path(__file__).with_name("bio_assets")
@@ -33,7 +39,7 @@ PAGES = {"instagram": "index.html", "video": "video/index.html"}
 BIO_CHANNELS = tuple(PAGES)
 # The channels whose posts each page lists: copies made by hand ("instagram", "video") and automatic posts.
 PAGE_CHANNELS = {"instagram": ("instagram",), "video": ("video", "tiktok", "youtube")}
-MAX_ITEMS = 300
+MAX_ITEMS = 100  # per page
 MAX_AGE = timedelta(days=90)
 NEW_FOR = timedelta(hours=48)
 DEFAULTS = {
@@ -59,11 +65,6 @@ class Item:
     added: datetime
 
 
-def config(session: Session) -> dict:
-    row = session.get(Setting, "bio")
-    return {**DEFAULTS, **(row.value if row else {})}
-
-
 def _https(url: str | None) -> str | None:
     """Only plain https URLs reach the page: no javascript:, data: or quotes to break out of an attribute."""
     if not url or not url.startswith("https://") or any(c in url for c in " \"'<>\\\n\r\t`"):
@@ -71,40 +72,129 @@ def _https(url: str | None) -> str | None:
     return url
 
 
-def items(session: Session, channel: str, now: datetime) -> list[Item]:
-    rows = session.execute(
-        select(Post, Draft, Product)
-        .join(Draft, Draft.id == Post.draft_id)
-        .join(Product, Product.id == Draft.product_id)
-        .where(
-            Post.channel.in_(PAGE_CHANNELS[channel]),
-            Post.external_post_id.is_not(None),
-            Post.external_post_id.not_like("dry-run-%"),  # simulated posts never went out
-            Post.link.is_not(None),
-            Post.published_at >= now - MAX_AGE,
-            Product.excluded.is_(False),
-        )
-        .order_by(Post.id.desc())
-        .limit(MAX_ITEMS)
-    ).all()
-    niches = {n.id: n.name for n in session.scalars(select(Niche))}
+# --- the item list -------------------------------------------------------------------------------------
+
+_locks: dict[str, threading.Lock] = defaultdict(threading.Lock)  # the scheduler and a request may both add items
+_owner: dict[str, str] = {}
+
+
+def items_path(uid: str) -> Path:
+    return Path(get_settings().data_dir) / "bio" / f"{uid}.json"
+
+
+def page_for(channel: str) -> str | None:
+    return next((page for page, channels in PAGE_CHANNELS.items() if channel in channels), None)
+
+
+def _item(post: Post, draft_override: Decimal | None) -> dict | None:
+    """The card a post puts on its page, or None if it doesn't belong there."""
+    page = page_for(post.channel)
+    if page is None or not post.external_post_id or post.external_post_id.startswith("dry-run-") or not _https(post.link):
+        return None  # simulated posts never went out
+    return {"number": post.number, "page": page, "draft_id": post.draft_id, "product_id": post.product_id,
+            "name": (post.headline or _short_name(post.title))[:90], "price": str(post.price or 0),
+            "override": draft_override is not None, "link": post.link, "image": post.image_url,
+            "niche": post.niche, "added": as_utc(post.published_at).isoformat()}
+
+
+def _rebuild(db: Db) -> dict:
+    """The list from the person's posts: only when the file is missing (first run, or a lost volume)."""
+    found = posts.recent(db, [c for cs in PAGE_CHANNELS.values() for c in cs], MAX_ITEMS * len(PAGES))
+    products = catalog.get_products(db, list({p.product_id for p in found if p.product_id}))
+    entries = []
+    for p in found:
+        product = products.get(p.product_id)
+        item = _item(p, None)
+        if item and product and not product.excluded:
+            entries.append(item)
+    return {"config": {**DEFAULTS, **get_setting(db, "bio")}, "items": entries}
+
+
+def _edit(db: Db, change) -> dict:
+    """Read, change and write the person's list under their lock. A missing file is rebuilt first."""
+    path = items_path(db.uid)
+    with _locks[db.uid]:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else _rebuild(db)
+        change(data)
+        newest = sorted(data["items"], key=lambda i: -i["number"])
+        # Room for a few repeat posts of one draft; the page shows MAX_ITEMS after dedupe.
+        data["items"] = [i for page in PAGES for i in [i for i in newest if i["page"] == page][:MAX_ITEMS * 2]]
+        _write(path, json.dumps(data, ensure_ascii=False))
+        return data
+
+
+def add_post(db: Db, post: Post, draft: Draft | None = None) -> None:
+    """Put a post on its page (copying again replaces the same number). Never raises."""
+    item = _item(post, draft.price_override if draft else None)
+    if item is None:
+        return
+    try:
+        _edit(db, lambda d: d.update(items=[i for i in d["items"] if i["number"] != post.number] + [item]))
+    except Exception:
+        log.exception("could not add post %s to the link page list", post.number)
+
+
+def update_draft(db: Db, draft: Draft, product: Product) -> None:
+    """A draft's new headline or price, on the cards it already has."""
+    from app.services.compose import price_and_date
+
+    def change(d):
+        for i in d["items"]:
+            if i["draft_id"] == draft.id:
+                i["name"] = (draft.headline or _short_name(product.title))[:90]
+                i["price"], i["override"] = str(price_and_date(draft, product)[0]), draft.price_override is not None
+    _edit(db, change)
+
+
+def refresh_prices(db: Db, products: dict[str, Product]) -> None:
+    """Fresh prices from the product search; excluded products leave the page. Hand-set prices stay."""
+    def change(d):
+        keep = []
+        for i in d["items"]:
+            p = products.get(i["product_id"])
+            if p is not None and p.excluded:
+                continue
+            if p is not None and p.price is not None and not i["override"]:
+                i["price"] = str(p.price)
+            keep.append(i)
+        d["items"] = keep
+    _edit(db, change)
+
+
+def set_config(db: Db, cfg: dict) -> None:
+    _edit(db, lambda d: d.update(config={**DEFAULTS, **cfg}))
+
+
+def config(db: Db) -> dict:
+    return {**DEFAULTS, **get_setting(db, "bio")}
+
+
+def items(data: dict, channel: str, now: datetime) -> list[Item]:
     out, seen = [], set()
-    for post, draft, product in rows:
-        link = _https(post.link)
-        if link is None or draft.id in seen:  # one card per product post: the newest link
-            continue
-        seen.add(draft.id)
-        price = compose.price_and_date(draft, product, latest_offer(session, product.id))[0]
-        out.append(Item(
-            number=post.id,
-            name=(draft.headline or _short_name(product.title))[:90],
-            price=price,
-            link=link,
-            image=_https(draft.image_url or product.image_url),
-            niche=niches.get(product.niche_id, ""),
-            added=post.published_at,
-        ))
+    for i in sorted(data["items"], key=lambda i: -i["number"]):
+        added = datetime.fromisoformat(i["added"])
+        link = _https(i["link"])
+        if i["page"] != channel or link is None or now - added > MAX_AGE or i["draft_id"] in seen:
+            continue  # one card per product post: the newest link
+        seen.add(i["draft_id"])
+        out.append(Item(number=i["number"], name=i["name"], price=Decimal(i["price"]), link=link,
+                        image=_https(i["image"]), niche=i["niche"], added=added))
+        if len(out) == MAX_ITEMS:
+            break
     return out
+
+
+def page_owner(client: firestore.Client) -> str | None:
+    """The uid of the first allowed email: while there's one public page, it's theirs."""
+    email = next((e.strip().lower() for e in get_settings().allowed_emails.split(",") if e.strip()), None)
+    if email is None:
+        return None
+    if email not in _owner:  # remembered once found; a person who hasn't signed in yet is looked up again
+        found = client.collection("users").where(filter=FieldFilter("email", "==", email)).limit(1).get()
+        if not found:
+            return None
+        _owner[email] = found[0].id
+    return _owner[email]
 
 
 def _e(text: object) -> str:
@@ -301,9 +391,9 @@ def _write(path: Path, data: str | bytes) -> None:
     os.replace(tmp, path)
 
 
-def publish(session: Session, out_dir: Path, static_dir: Path | None = None, now: datetime | None = None) -> dict[str, int]:
+def publish(data: dict, out_dir: Path, static_dir: Path | None = None, now: datetime | None = None) -> dict[str, int]:
     now = now or now_utc()
-    cfg = config(session)
+    cfg = {**DEFAULTS, **data["config"]}
     for name in ("bio.css", "bio.js", "icon.svg"):
         _write(out_dir / "assets" / name, (ASSETS / name).read_bytes())
     fonts = static_dir / "assets" if static_dir else None
@@ -315,7 +405,7 @@ def publish(session: Session, out_dir: Path, static_dir: Path | None = None, now
     _write(out_dir / "termos" / "index.html", render_terms(cfg, now))
     counts = {}
     for channel, page in PAGES.items():
-        entries = items(session, channel, now)
+        entries = items(data, channel, now)
         _write(out_dir / page, render(cfg, channel, entries, now))
         counts[channel] = len(entries)
     return counts
@@ -325,7 +415,7 @@ PHOTO_DIR = "m"  # public photo copies for platforms that download images by URL
 PHOTO_TTL = timedelta(days=2)  # TikTok fetches them right away; old copies are removed
 
 
-def public_photo(session: Session, path: Path) -> str | None:
+def public_photo(db: Db, path: Path) -> str | None:
     """Copy one of the owner's photos to the public link page under a random name and return its URL.
 
     TikTok photo posts only accept image URLs from a domain verified in the TikTok app (verify
@@ -342,16 +432,21 @@ def public_photo(session: Session, path: Path) -> str | None:
             old.unlink(missing_ok=True)
     name = f"{secrets.token_hex(16)}{path.suffix.lower()}"
     _write(folder / name, path.read_bytes())
-    return f"{config(session)['public_url'].rstrip('/')}/{PHOTO_DIR}/{name}"
+    return f"{config(db)['public_url'].rstrip('/')}/{PHOTO_DIR}/{name}"
 
 
-def refresh(session: Session) -> dict[str, int] | None:
-    """Rewrite the page if BIO_DIR is set. Never raises: the page must not break drafts or jobs."""
+def refresh(db: Db) -> dict[str, int] | None:
+    """Rewrite the public page from the person's list, if BIO_DIR is set and the page is theirs.
+
+    Reads no documents once the list exists. Never raises: the page must not break drafts or jobs.
+    """
     settings = get_settings()
     if not settings.bio_dir:
         return None
     try:
-        return publish(session, Path(settings.bio_dir), Path(settings.static_dir))
+        if db.uid != page_owner(db.client):
+            return None  # one public page for now (phase 1): the first allowed email's
+        return publish(_edit(db, lambda d: None), Path(settings.bio_dir), Path(settings.static_dir))
     except Exception:
         log.exception("could not write the link-in-bio page to %s", settings.bio_dir)
         return None

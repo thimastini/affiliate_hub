@@ -7,11 +7,10 @@ show up in Resultados like any other post. Each program's connector makes links 
 
 from datetime import datetime
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
 from app.connectors.base import Connector
-from app.models import Draft, Post, Product, Program
+from app.services import compose
+from app.store import Db, catalog, posts
+from app.store.records import Draft, Post, Product
 
 MANUAL = "manual"  # external_post_id of posts the owner publishes by hand
 # Short prefix per platform in sub-IDs ("wa-17"); Telegram's matches TelegramPublisher.channel_code.
@@ -22,39 +21,43 @@ class LinkUnavailable(Exception):
     """No connector can make a tracked link for this product."""
 
 
-def manual_link(session: Session, draft: Draft, channel: str, connector: Connector, now: datetime) -> Post:
+def new_post(db: Db, draft: Draft, product: Product, channel: str, now: datetime, **fields) -> Post:
+    """A numbered post carrying what the link page and earnings show, so they never look the draft up."""
+    niche = catalog.get_niche(db, product.niche_id) if product.niche_id else None
+    return posts.create(db, Post(
+        number=0, draft_id=draft.id, channel=channel, published_at=now, title=product.title,
+        price=compose.price_and_date(draft, product)[0], image_url=draft.image_url or product.image_url,
+        niche=niche.name if niche else "", headline=draft.headline, program=product.program,
+        product_id=product.id, **fields))
+
+
+def manual_link(db: Db, draft: Draft, channel: str, connector: Connector, now: datetime) -> Post:
     """The manual post for this draft and platform, with the link to paste.
 
     Copying again returns the same post. With the owner's own link set, the post carries that link and
-    no sub-ID (it isn't tracked); without it, the post gets its own tracked link. The post id is also
+    no sub-ID (it isn't tracked); without it, the post gets its own tracked link. The post number is also
     the item's number on the link-in-bio page ("achado nº 42").
     """
-    post = session.scalar(
-        select(Post).where(Post.draft_id == draft.id, Post.channel == channel, Post.external_post_id == MANUAL)
-    )
+    post = next((p for p in posts.for_draft(db, draft.id, channel) if p.external_post_id == MANUAL), None)
+    product = catalog.get_product(db, draft.product_id)
     if draft.link_override:
-        post = post or Post(draft_id=draft.id, channel=channel, external_post_id=MANUAL, published_at=now)
+        post = post or new_post(db, draft, product, channel, now, external_post_id=MANUAL)
         post.link, post.sub_id = draft.link_override, None
-        session.add(post)
-        session.commit()
+        posts.update(db, post)
         return post
     if post is not None and post.sub_id:
         return post
-    product = session.get(Product, draft.product_id)
-    program = session.get(Program, product.program_id)
-    if program is None or program.name != connector.program:
-        raise LinkUnavailable(f"no connector for {program.name if program else 'this program'} products yet")
-    post = post or Post(draft_id=draft.id, channel=channel, external_post_id=MANUAL, published_at=now)
-    session.add(post)
-    session.commit()  # get the post id, and release SQLite's write lock before the network call
-    sub_ids = [CHANNEL_CODES[channel], str(post.id)]
+    if product.program != connector.program:
+        raise LinkUnavailable(f"no connector for {product.program} products yet")
+    created = post is None
+    post = post or new_post(db, draft, product, channel, now, external_post_id=MANUAL)  # numbered before the call
+    sub_ids = [CHANNEL_CODES[channel], str(post.number)]
     try:
         link = connector.make_link(product.url, sub_ids)
     except Exception:
-        if post.link is None:
-            session.delete(post)
-        session.commit()
+        if created:
+            posts.delete(db, post.number)
         raise
     post.sub_id, post.link = "-".join(sub_ids), link
-    session.commit()
+    posts.update(db, post)
     return post

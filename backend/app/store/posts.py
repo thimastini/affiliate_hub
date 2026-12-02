@@ -67,6 +67,15 @@ def save_conversion(db: Db, c: Conversion) -> bool:
     return new
 
 
+def conversions_for(db: Db, sub_ids: list[str]) -> list[Conversion]:
+    wanted = [s for s in dict.fromkeys(sub_ids) if s]
+    out = []
+    for i in range(0, len(wanted), 30):  # Firestore "in" takes up to 30 values
+        query = db.col("conversions").where(filter=FieldFilter("sub_id", "in", wanted[i:i + 30]))
+        out += [load(Conversion, s) for s in query.stream()]
+    return out
+
+
 def conversions_between(db: Db, start: datetime, end: datetime) -> list[Conversion]:
     query = (db.col("conversions").where(filter=FieldFilter("ordered_at", ">=", encode(start)))
              .where(filter=FieldFilter("ordered_at", "<", encode(end))).order_by("ordered_at"))

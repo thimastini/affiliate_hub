@@ -7,9 +7,9 @@ import httpx
 import pytest
 
 from app.config import get_settings
-from app.models import Draft
 from app.publishers.telegram import TelegramPublisher
 from app.services import media
+from app.store import drafts
 from tests.test_llm_api import did  # noqa: F401  (fixture)
 
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 200
@@ -34,7 +34,8 @@ def test_upload_detects_type_from_bytes_and_stores_under_a_random_name(client, d
     m = r.json()
     assert m["kind"] == "image" and m["content_type"] == "image/png" and m["name"] == "....etcpasswd.jpg"
     files = list(media_dir.rglob("*.png"))
-    assert len(files) == 1 and files[0].parent == media_dir / str(did) and "passwd" not in files[0].name
+    assert len(files) == 1 and files[0].parent == media_dir / "u1" / did and "passwd" not in files[0].name
+    assert m["url"] == f"/api/media/{did}/{files[0].name}"
 
 
 @pytest.mark.parametrize("data", [b"<svg onload=alert(1)>" + b" " * 50, b"<!doctype html><script>x</script>" + b" " * 50, HEIC, b"x"])
@@ -79,14 +80,38 @@ def test_serve_is_inert_and_seekable(client, did):  # noqa: F811
 
 def test_delete_removes_the_file(client, did, media_dir):  # noqa: F811
     m = up(client, did, JPG).json()
-    assert client.delete(f"/api/media/{m['id']}").status_code == 204
+    assert client.delete(m["url"]).status_code == 204
     assert client.get(m["url"]).status_code == 404 and not list(media_dir.rglob("*.jpg"))
 
 
-def test_uploads_only_on_editable_drafts(client, session, did):  # noqa: F811
-    session.get(Draft, did).status = "published"
-    session.commit()
+def test_uploads_only_on_editable_drafts(client, db, did):  # noqa: F811
+    d = drafts.get(db, did)
+    d.status = "published"
+    drafts.save(db, d)
     assert up(client, did, JPG).status_code == 409
+
+
+def test_one_person_cannot_load_anothers_media(client, did, media_dir):  # noqa: F811
+    theirs = media_dir / "someone-else" / did
+    theirs.mkdir(parents=True)
+    (theirs / ("a" * 32 + ".jpg")).write_bytes(JPG)
+    assert client.get(f"/api/media/{did}/{'a' * 32}.jpg").status_code == 404
+
+
+@pytest.mark.parametrize("path", [f"x/..%2F..%2Fu1%2F{'a' * 32}.jpg", "x/passwd", f"..%2Fu1/{'a' * 32}.jpg"])
+def test_media_paths_must_be_ours(client, path):
+    assert client.get(f"/api/media/{path}").status_code == 404
+
+
+def test_serving_media_reads_no_documents(client, db, did, monkeypatch):  # noqa: F811
+    m = up(client, did, JPG).json()
+
+    def no_reads(*a, **k):
+        raise AssertionError("serving a file must not read Firestore")
+
+    monkeypatch.setattr(db.client, "collection", no_reads)
+    monkeypatch.setattr(db.client, "document", no_reads)
+    assert client.get(m["url"]).status_code == 200
 
 
 def test_telegram_posts_the_video_or_an_album(tmp_path):

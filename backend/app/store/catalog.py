@@ -1,9 +1,11 @@
 """Niches and products. Product IDs are "<program>_<external_id>", so re-imports update in place."""
 
+from datetime import datetime
+
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 
-from app.store.base import Db, index
+from app.store.base import Db, encode, index
 from app.store.records import Niche, Product, dump, load
 
 SORTS = {  # the hub's sort options: (field, direction)
@@ -81,6 +83,11 @@ def list_products(db: Db, niche_id: str | None = None, q: str | None = None, sor
     field, direction = SORTS.get(sort, SORTS["score"])
     rows = query.order_by(field, direction=direction).limit(limit).stream()
     return int(total), [load(Product, s) for s in rows]
+
+
+def updated_since(db: Db, since: datetime) -> dict[str, Product]:
+    query = db.col("products").where(filter=FieldFilter("updated_at", ">=", encode(since)))
+    return {p.id: p for p in (load(Product, s) for s in query.stream())}
 
 
 def best_unposted(db: Db, niche_id: str, exclude_ids: set[str], limit: int) -> list[Product]:

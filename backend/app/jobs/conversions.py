@@ -1,34 +1,37 @@
+from collections import defaultdict
 from datetime import datetime, timedelta
-
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from decimal import Decimal
 
 from app.connectors.base import Connector
 from app.connectors.fixture import FixtureConnector
-from app.models import Conversion, Post, Program
+from app.services.earnings import CANCELLED
+from app.store import Db, posts
+from app.store.records import Conversion
 
 # Shopee validates orders over weeks, so re-read a rolling window to catch status changes.
 WINDOW = timedelta(days=30)
 
 
-def import_conversions(session: Session, connector: Connector, now: datetime) -> int:
+def import_conversions(db: Db, connector: Connector, now: datetime) -> int:
     if isinstance(connector, FixtureConnector):
-        connector.sub_ids = list(session.scalars(select(Post.sub_id).where(Post.sub_id.is_not(None))))
-    program_id = session.scalar(select(Program.id).where(Program.name == connector.program))
-    count = 0
-    for c in connector.fetch_conversions(now - WINDOW, now):
-        row = session.scalar(
-            select(Conversion).where(
-                Conversion.program_id == program_id,
-                Conversion.external_order_id == c.external_order_id,
-                Conversion.sub_id.is_(c.sub_id) if c.sub_id is None else Conversion.sub_id == c.sub_id,
-            )
-        )
-        if row is None:
-            row = Conversion(program_id=program_id, external_order_id=c.external_order_id, sub_id=c.sub_id)
-            session.add(row)
-        row.order_value, row.commission = c.order_value, c.commission
-        row.status, row.ordered_at = c.status, c.ordered_at
-        count += 1
-    session.commit()
-    return count
+        connector.sub_ids = [p.sub_id for p in posts.recent(db, None, 500) if p.sub_id]
+    fetched = list(connector.fetch_conversions(now - WINDOW, now))
+    matched = posts.by_sub_ids(db, [c.sub_id for c in fetched])
+    for c in fetched:
+        post = matched.get(c.sub_id)
+        posts.save_conversion(db, Conversion(
+            id="", program=connector.program, external_order_id=c.external_order_id, sub_id=c.sub_id,
+            order_value=c.order_value, commission=c.commission, status=c.status, ordered_at=c.ordered_at,
+            # copied so earnings never read posts
+            channel=post.channel if post else None, niche=post.niche if post else None,
+            product_title=post.title if post else None, product_id=post.product_id if post else None))
+    # Each matched post's total, for the posts list (every order of that sub-ID, not just this window).
+    totals: dict[str, Decimal] = defaultdict(Decimal)
+    for c in posts.conversions_for(db, list(matched)):
+        if c.status not in CANCELLED:
+            totals[c.sub_id] += c.commission
+    for sub_id, post in matched.items():
+        if post.commission != totals[sub_id]:
+            post.commission = totals[sub_id]
+            posts.update(db, post)
+    return len(fetched)

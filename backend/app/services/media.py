@@ -2,18 +2,23 @@
 
 Files are checked by their first bytes, not by the name or the browser's Content-Type, and stored under
 a random server-chosen name, so an upload can't pick its own path or pretend to be HTML or SVG.
+They live at MEDIA_DIR/<uid>/<draft id>/<file>; the draft's `media` list describes them, and serving
+a file reads no documents.
 """
 
 import os
+import re
 import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from google.cloud import firestore
 
 from app.config import get_settings
-from app.models import DraftMedia
+from app.store import Db, drafts
+from app.store.base import encode
+from app.store.records import Draft
+from app.timeutil import now_utc
 
 IMAGE_MAX = 10 * 1024 * 1024  # Telegram's limit for photos sent by bots
 VIDEO_MAX = 300 * 1024 * 1024
@@ -50,16 +55,25 @@ def sniff(head: bytes) -> Sniffed | None:
     return None
 
 
-def media_root() -> Path:
-    return Path(get_settings().media_dir)
+FILE_NAME = re.compile(r"[0-9a-f]{32}\.(jpg|png|webp|mp4|mov|webm)")
+DRAFT_ID = re.compile(r"[A-Za-z0-9]{1,64}")
+CONTENT_TYPES = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "mp4": "video/mp4",
+                 "mov": "video/quicktime", "webm": "video/webm"}
 
 
-def path_of(m: DraftMedia) -> Path:
-    root = media_root().resolve()
-    p = (root / m.stored_name).resolve()
-    if root not in p.parents:  # stored names are ours, but never trust a path blindly
-        raise MediaRejected("invalid stored path")
-    return p
+def media_root(uid: str) -> Path:
+    return Path(get_settings().media_dir) / uid
+
+
+def file_path(uid: str, draft_id: str, name: str) -> Path | None:
+    """The file's path, or None when the ids aren't shaped like ours (so no path can climb out)."""
+    if not DRAFT_ID.fullmatch(draft_id) or not FILE_NAME.fullmatch(name) or not DRAFT_ID.fullmatch(uid):
+        return None
+    return media_root(uid) / draft_id / name
+
+
+def content_type(name: str) -> str:
+    return CONTENT_TYPES[name.rsplit(".", 1)[-1]]
 
 
 def clean_name(name: str) -> str:
@@ -67,9 +81,9 @@ def clean_name(name: str) -> str:
     return keep[:120] or "arquivo"
 
 
-async def save_upload(session: Session, draft_id: int, chunks, original_name: str) -> DraftMedia:
-    """Stream an upload to disk, checking type and size as it arrives."""
-    folder = media_root() / str(draft_id)
+async def save_upload(db: Db, draft: Draft, chunks, original_name: str) -> dict:
+    """Stream an upload to disk, checking type and size as it arrives, then list it on the draft."""
+    folder = media_root(db.uid) / draft.id
     folder.mkdir(parents=True, exist_ok=True)
     tmp = folder / f".upload-{secrets.token_hex(8)}"
     size, kind, head = 0, None, b""
@@ -95,58 +109,53 @@ async def save_upload(session: Session, draft_id: int, chunks, original_name: st
                 raise MediaRejected("Envie fotos JPG, PNG ou WebP, ou vídeos MP4, MOV ou WebM.")
             tmp.write_bytes(head)
             size = len(head)
-        if kind.kind == "image":
-            count = session.scalar(
-                select(func.count(DraftMedia.id)).where(DraftMedia.draft_id == draft_id, DraftMedia.kind == "image")
-            )
-            if count >= MAX_IMAGES:
-                raise MediaRejected(f"No máximo {MAX_IMAGES} fotos por rascunho.")
-        stored = f"{draft_id}/{secrets.token_hex(16)}.{kind.ext}"
-        os.replace(tmp, media_root() / stored)
+        draft = drafts.get(db, draft.id) or draft  # the latest list, not the one read before the upload
+        photos = [m for m in draft.media if m["kind"] == "image"]
+        if kind.kind == "image" and len(photos) >= MAX_IMAGES:
+            raise MediaRejected(f"No máximo {MAX_IMAGES} fotos por rascunho.")
+        name = f"{secrets.token_hex(16)}.{kind.ext}"
+        os.replace(tmp, folder / name)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
-    position = 0
-    if kind.kind == "image":
-        position = (session.scalar(
-            select(func.max(DraftMedia.position)).where(DraftMedia.draft_id == draft_id, DraftMedia.kind == "image")
-        ) or 0) + 1
-    else:  # one video per draft: a new one replaces the old
-        for old in session.scalars(select(DraftMedia).where(DraftMedia.draft_id == draft_id, DraftMedia.kind == "video")):
-            delete(session, old, commit=False)
-    m = DraftMedia(draft_id=draft_id, kind=kind.kind, content_type=kind.content_type, size=size,
-                   stored_name=stored, original_name=clean_name(original_name), position=position)
-    session.add(m)
-    session.commit()
-    return m
+    entry = {"file": name, "kind": kind.kind, "content_type": kind.content_type, "size": size,
+             "original_name": clean_name(original_name), "created_at": now_utc(),
+             "position": max((m["position"] for m in photos), default=0) + 1 if kind.kind == "image" else 0}
+    if kind.kind == "video":  # one video per draft: a new one replaces the old
+        for old in [m for m in draft.media if m["kind"] == "video"]:
+            delete(db, draft, old["file"])
+    # ArrayUnion: an upload finishing at the same time isn't lost
+    db.col("drafts").document(draft.id).update({"media": firestore.ArrayUnion([encode(entry)])})
+    return entry
 
 
-def delete(session: Session, m: DraftMedia, commit: bool = True) -> None:
-    try:
-        path_of(m).unlink(missing_ok=True)
-    except MediaRejected:
-        pass
-    session.delete(m)
-    if commit:
-        session.commit()
+def delete(db: Db, draft: Draft, name: str) -> bool:
+    entry = next((m for m in draft.media if m["file"] == name), None)
+    if entry is None:
+        return False
+    path = file_path(db.uid, draft.id, name)
+    if path:
+        path.unlink(missing_ok=True)
+    db.col("drafts").document(draft.id).update({"media": firestore.ArrayRemove([encode(entry)])})
+    draft.media = [m for m in draft.media if m is not entry]
+    return True
 
 
-def for_draft(session: Session, draft_id: int) -> list[DraftMedia]:
-    return list(session.scalars(
-        select(DraftMedia).where(DraftMedia.draft_id == draft_id).order_by(DraftMedia.kind, DraftMedia.position, DraftMedia.id)
-    ))
+def ordered(draft: Draft) -> list[dict]:
+    """Photos by position, then the video."""
+    return sorted(draft.media, key=lambda m: (m["kind"], m["position"], m["created_at"]))
 
 
-def publishable(session: Session, draft_id: int) -> list[tuple[str, Path, str]]:
+def publishable(uid: str, draft: Draft) -> list[tuple[str, Path, str]]:
     """The owner's uploads, video first, then photos in order. Each channel applies its own limits."""
     out = []
-    for m in for_draft(session, draft_id):
-        path = path_of(m)
-        if path.is_file():
-            out.append((m.kind, path, m.content_type))
+    for m in ordered(draft):
+        path = file_path(uid, draft.id, m["file"])
+        if path and path.is_file():
+            out.append((m["kind"], path, m["content_type"]))
     return sorted(out, key=lambda f: f[0] != "video")
 
 
-def as_dict(m: DraftMedia) -> dict:
-    return {"id": m.id, "kind": m.kind, "url": f"/api/media/{m.id}", "size": m.size, "name": m.original_name,
-            "content_type": m.content_type}
+def as_dict(draft_id: str, m: dict) -> dict:
+    return {"id": m["file"], "kind": m["kind"], "url": f"/api/media/{draft_id}/{m['file']}", "size": m["size"],
+            "name": m["original_name"], "content_type": m["content_type"]}

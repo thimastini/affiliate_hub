@@ -64,9 +64,7 @@ def put_schedules(body: dict[str, str], request: Request, db: Db = Depends(curre
         except ValueError as exc:
             raise HTTPException(422, f"invalid cron for {name}: {exc}") from exc
     put_setting(db, "schedules", {**saved_schedules(db), **body})
-    scheduler = request.app.state.scheduler
-    if scheduler:
-        sync_user_jobs(scheduler, db.client, db.uid, settings)
+    sync_user_jobs(request.app.state.scheduler, db.client, db.uid, settings)
     return saved_schedules(db)
 
 

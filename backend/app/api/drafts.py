@@ -53,7 +53,7 @@ def draft_dict(d: Draft, p: Product) -> dict:
         # What OpenRouter billed for this draft's copy, every attempt included (US$). None: nothing billed.
         "ai_cost": d.ai_cost or None,
         "image_url": d.image_url,
-        "media": [media.as_dict(d.id, m) for m in sorted(d.media, key=lambda m: m["position"])],
+        "media": [media.as_dict(d.id, m) for m in media.ordered(d)],
         "status": d.status,
         "scheduled_for": d.scheduled_for,
         "approved_at": d.approved_at,
@@ -132,8 +132,9 @@ def patch_draft(draft_id: str, body: DraftPatch, db: Db = Depends(current_db)):
     if body.content:
         _edit_content(d, product, body.content)
     drafts.save(db, d)
-    if sent & {"headline", "price_override", "link_override"}:
-        bio.refresh(db)  # name, price or link shown on the link-in-bio page
+    if sent & {"headline", "price_override"}:
+        bio.update_draft(db, d, product)  # name and price shown on the link-in-bio page
+        bio.refresh(db)
     return draft_dict(d, product)
 
 
@@ -220,7 +221,8 @@ def copy_link(draft_id: str, body: LinkRequest, db: Db = Depends(current_db),
         raise HTTPException(409, str(exc)) from exc
     except Exception as exc:  # the program's API failed: say so instead of a bare 500
         raise HTTPException(502, f"Não foi possível gerar o link: {exc}") from exc
-    if body.channel in bio.BIO_CHANNELS:
+    if bio.page_for(body.channel):
+        bio.add_post(db, post, d)
         bio.refresh(db)  # the item shows up on the link-in-bio page right away
     return {"link": post.link, "sub_id": post.sub_id, "number": post.number}
 

@@ -38,6 +38,6 @@ def test_older_saved_tiktok_mode_off_reads_as_disabled(db):
 
 def test_shopee_off_pauses_offer_search_and_commission_import(db):
     integrations.set_enabled(db, "shopee", False)
-    ctx = JobContext(connector=FixtureConnector(), publishers={})
+    ctx = JobContext(connector=FixtureConnector())
     assert "switched off" in JOBS["ingest_offers"].func(db, ctx)
     assert "switched off" in JOBS["import_conversions"].func(db, ctx)

@@ -1,22 +1,12 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from alembic import command
-from alembic.config import Config
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
 from app.api import bio, drafts, health, instagram, integrations, jobs, llm, media, overview, posts, products, tiktok, youtube
 from app.api import settings as settings_api
 from app.config import get_settings
-
-BACKEND_DIR = Path(__file__).resolve().parent.parent
-
-
-def run_migrations() -> None:
-    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
-    command.upgrade(cfg, "head")
 
 
 def mount_spa(app: FastAPI, static_dir: Path) -> None:
@@ -38,33 +28,25 @@ def mount_spa(app: FastAPI, static_dir: Path) -> None:
         return FileResponse(root / "index.html")
 
 
-def create_app(
-    *, start_scheduler: bool = True, migrate: bool = True, static_dir: str | None = None
-) -> FastAPI:
+def create_app(*, start_scheduler: bool = True, static_dir: str | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        if migrate:
-            from app.db import SessionLocal
-            from app.models import seed_defaults
-
-            run_migrations()
-            with SessionLocal() as s:
-                seed_defaults(s)
         settings = get_settings()
         if start_scheduler and settings.scheduler_enabled:
-            from app.db import SessionLocal
-            from app.scheduler import build_scheduler, mark_interrupted_runs, missed_jobs, run_missed
+            from app.auth import get_firestore
+            from app.scheduler import build_scheduler, load_status, missed_jobs, run_missed
+            from app.store import Db
             from app.timeutil import now_utc
 
-            with SessionLocal() as s:
-                mark_interrupted_runs(s)
-                missed = missed_jobs(s, now_utc())
-            app.state.scheduler = build_scheduler(SessionLocal, settings)
+            client = get_firestore()
+            uids = load_status(client)
+            app.state.scheduler = build_scheduler(client, settings)
             app.state.scheduler.start()
-            if missed:  # a deploy or outage swallowed a daily tick: run it once now
-                app.state.scheduler.add_job(
-                    run_missed, args=[missed, SessionLocal, settings], id="catch_up", next_run_time=now_utc()
-                )
+            for uid in uids:
+                missed = missed_jobs(Db(client, uid), now_utc())
+                if missed:  # a deploy or outage swallowed a daily tick: run it once now
+                    app.state.scheduler.add_job(run_missed, args=[missed, client, uid, settings],
+                                                id=f"catch_up:{uid}", next_run_time=now_utc())
         yield
         if app.state.scheduler:
             app.state.scheduler.shutdown(wait=True)  # let a running job (e.g. a publish) finish

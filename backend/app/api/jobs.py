@@ -1,13 +1,12 @@
 import threading
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import select
-from sqlalchemy.orm import Session, sessionmaker
 
+from app.auth import current_db
 from app.config import Settings, get_settings
-from app.db import get_session, get_session_factory
-from app.models import JobRun
-from app.scheduler import JOBS, run_job, saved_schedules
+from app.scheduler import CRONS, JOBS, STATUS, job_id, run_job
+from app.store import Db, jobs
+from app.store.records import JobRun
 
 router = APIRouter()
 
@@ -31,31 +30,26 @@ def require_job(name: str) -> None:
 
 
 @router.get("/jobs")
-def list_jobs(request: Request, session: Session = Depends(get_session)):
+def list_jobs(request: Request, db: Db = Depends(current_db)):
+    """From memory only: the dashboard polls this while a job runs."""
     scheduler = request.app.state.scheduler
-    crons = saved_schedules(session)
     out = []
-    for name in JOBS:
-        job = scheduler.get_job(name) if scheduler else None
-        last = session.scalar(select(JobRun).where(JobRun.job_name == name).order_by(JobRun.id.desc()))
-        out.append(
-            {
-                "name": name,
-                "cron": crons[name],
-                "next_run": job.next_run_time if job else None,
-                "last_run": run_dict(last),
-            }
-        )
+    for name, spec in JOBS.items():
+        job = scheduler.get_job(job_id(name, db.uid)) if scheduler else None
+        out.append({
+            "name": name,
+            "cron": CRONS.get((db.uid, name), spec.default_cron),
+            "next_run": job.next_run_time if job else None,
+            "last_run": run_dict(STATUS.get((db.uid, name))),
+        })
     return out
 
 
 @router.get("/jobs/{name}/runs")
-def job_runs(name: str, limit: int = 20, session: Session = Depends(get_session)):
+def job_runs(name: str, limit: int = 20, db: Db = Depends(current_db)):
+    """Runs that did something or failed (idle runs aren't kept)."""
     require_job(name)
-    rows = session.scalars(
-        select(JobRun).where(JobRun.job_name == name).order_by(JobRun.id.desc()).limit(min(limit, 100))
-    )
-    return [run_dict(r) for r in rows]
+    return [run_dict(r) for r in jobs.history(db, name, min(limit, 100))]
 
 
 def _thread(fn, *args) -> None:
@@ -63,13 +57,8 @@ def _thread(fn, *args) -> None:
 
 
 @router.post("/jobs/{name}/run", status_code=202)
-def run_now(
-    name: str,
-    request: Request,
-    session_factory: sessionmaker = Depends(get_session_factory),
-    settings: Settings = Depends(get_settings),
-):
+def run_now(name: str, request: Request, db: Db = Depends(current_db), settings: Settings = Depends(get_settings)):
     require_job(name)
     runner = getattr(request.app.state, "run_in_background", _thread)
-    runner(run_job, name, session_factory, settings)
+    runner(run_job, name, db.client, db.uid, settings)
     return {"started": name}

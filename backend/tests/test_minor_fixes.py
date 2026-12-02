@@ -151,7 +151,7 @@ def test_invalid_cron_raises_value_error():
 
 def test_spa_null_byte_serves_index(tmp_path):
     (tmp_path / "index.html").write_text("<html>hub</html>")
-    app = create_app(start_scheduler=False, migrate=False, static_dir=str(tmp_path))
+    app = create_app(start_scheduler=False, static_dir=str(tmp_path))
     with TestClient(app) as c:
         r = c.get("/foo%00bar")
         assert r.status_code == 200 and r.text == "<html>hub</html>"

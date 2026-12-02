@@ -54,7 +54,7 @@ class Draft:
     scheduled_for: datetime | None = None
     approved_at: datetime | None = None
     created_at: datetime = field(default_factory=now_utc)
-    # Uploaded photos and videos: {kind, content_type, size, stored_name, original_name, position, created_at}
+    # Uploaded photos and videos: {file, kind, content_type, size, original_name, position, created_at}
     media: list[dict] = field(default_factory=list)
     ai_cost: float = 0.0  # sum of this draft's AI call costs (kept here so lists don't look it up)
     last_published_at: datetime | None = None  # the latest automatic post

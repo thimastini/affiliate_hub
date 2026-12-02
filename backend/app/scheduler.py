@@ -1,30 +1,34 @@
 import logging
 import threading
-from datetime import datetime, timedelta
+from collections import defaultdict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from functools import cached_property
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
-from sqlalchemy import select, update
-from sqlalchemy.orm import Session, sessionmaker
+from google.cloud import firestore
 
 from app.config import Settings
 from app.connectors.base import Connector
 from app.connectors.registry import get_connector
 from app.jobs.conversions import import_conversions
 from app.jobs.drafting import build_drafts
-from app.jobs.ingest import ingest_offers, score_products
-from app.services import bio, instagram, integrations, tiktok, youtube
+from app.jobs.ingest import ingest_offers
 from app.jobs.publishing import publish_due
 from app.llm.openrouter import OpenRouterClient
-from app.models import JobRun, Setting
 from app.publishers.base import Publisher
 from app.publishers.instagram import InstagramPublisher
 from app.publishers.pinterest import PinterestPublisher
 from app.publishers.telegram import TelegramPublisher
 from app.publishers.tiktok import TikTokInboxPublisher
 from app.publishers.youtube import YouTubePublisher
+from app.services import bio, instagram, integrations, tiktok, youtube
+from app.services.drafts import expire_stale_drafts
+from app.store import Db, catalog, drafts, jobs
+from app.store.records import JobRun
+from app.store.users import all_uids, get_setting
 from app.timeutil import now_utc
 
 log = logging.getLogger(__name__)
@@ -34,36 +38,47 @@ TZ = "America/Sao_Paulo"
 @dataclass
 class JobContext:
     connector: Connector
-    publishers: dict[str, Publisher]
     llm: OpenRouterClient | None = None
+    make_publishers: Callable[[], dict[str, Publisher]] = field(default=dict, repr=False)
+
+    @cached_property
+    def publishers(self) -> dict[str, Publisher]:
+        """Built on first use: reading every channel's login costs reads a run that posts nothing doesn't need."""
+        return self.make_publishers()
 
 
 @dataclass(frozen=True)
 class JobSpec:
     name: str
-    func: Callable[[Session, JobContext], object]
+    func: Callable[[Db, JobContext], object]
     default_cron: str
 
 
-def _ingest(session: Session, ctx: JobContext):
-    if not integrations.enabled(session, "shopee"):
+def _ingest(db: Db, ctx: JobContext):
+    if not integrations.enabled(db, "shopee"):
         return "Shopee is switched off in Ajustes"
+    started = now_utc()
     try:
-        count = ingest_offers(session, ctx.connector)
-    except Exception:
-        session.rollback()
-        score_products(session)  # rows stored before the failure still get scored
-        raise
-    score_products(session)
-    bio.refresh(session)  # fresh prices on the link-in-bio page
-    return f"{count} offers ingested"
+        count = ingest_offers(db, ctx.connector)
+    finally:  # products saved before a failure still bring fresh prices to the link-in-bio page
+        bio.refresh_prices(db, catalog.updated_since(db, started))
+        bio.refresh(db)
+    return f"{count} products saved"
 
 
-def _publish(session: Session, ctx: JobContext):
+def _drafts(db: Db, ctx: JobContext):
+    expire_stale_drafts(db, now_utc())  # once a day; publishing checks the one draft it sends
+    return f"{build_drafts(db, program=ctx.connector.program, llm=ctx.llm)} drafts created"
+
+
+def _publish(db: Db, ctx: JobContext):
+    now = now_utc()
+    if not drafts.due(db, now):
+        return "0 posts published"  # the usual tick: one query, no logins read
     try:
-        count = publish_due(session, ctx.connector, ctx.publishers, now_utc())
+        count = publish_due(db, ctx.connector, ctx.publishers, now)
     finally:
-        bio.refresh(session)  # new posts say "link na bio": put them on the page (also after a partial failure)
+        bio.refresh(db)  # new posts say "link na bio": put them on the page (also after a partial failure)
     return f"{count} posts published"
 
 
@@ -71,34 +86,34 @@ JOBS: dict[str, JobSpec] = {
     spec.name: spec
     for spec in (
         JobSpec("ingest_offers", _ingest, "0 6 * * *"),
-        JobSpec(
-            "build_drafts",
-            lambda s, ctx: f"{build_drafts(s, program=ctx.connector.program, llm=ctx.llm)} drafts created",
-            "0 7 * * *",
-        ),
-        JobSpec(
-            "publish_due",
-            _publish,
-            "*/5 * * * *",
-        ),
+        JobSpec("build_drafts", _drafts, "0 7 * * *"),
+        JobSpec("publish_due", _publish, "*/5 * * * *"),
         JobSpec(
             "import_conversions",
-            lambda s, ctx: f"{import_conversions(s, ctx.connector, now_utc())} conversions imported"
-            if integrations.enabled(s, "shopee") else "Shopee is switched off in Ajustes",
+            lambda db, ctx: f"{import_conversions(db, ctx.connector, now_utc())} conversions imported"
+            if integrations.enabled(db, "shopee") else "Shopee is switched off in Ajustes",
             "0 3 * * *",
         ),
     )
 }
 
 
-def make_context(settings: Settings, session: Session | None = None) -> JobContext:
+def make_context(settings: Settings, db: Db | None = None) -> JobContext:
     connector = get_connector(settings)
+    return JobContext(
+        llm=OpenRouterClient(settings.openrouter_api_key) if settings.openrouter_api_key else None,
+        connector=connector,
+        make_publishers=lambda: _publishers(settings, db, connector),
+    )
+
+
+def _publishers(settings: Settings, db: Db | None, connector: Connector) -> dict[str, Publisher]:
     # Sample data must never reach a real channel, whatever PUBLISH_ENABLED says.
     enabled = settings.publish_enabled and (connector.program != "fixture" or settings.allow_fixture_publish)
     publishers: dict[str, Publisher] = {}
-    if integrations.enabled(session, "telegram"):
+    if integrations.enabled(db, "telegram"):
         publishers["telegram"] = TelegramPublisher(settings.telegram_bot_token, settings.telegram_channel_id, enabled)
-    if settings.pinterest_access_token and settings.pinterest_board_id and integrations.enabled(session, "pinterest"):  # no board yet: skip, don't dry-run
+    if settings.pinterest_access_token and settings.pinterest_board_id and integrations.enabled(db, "pinterest"):  # no board yet: skip, don't dry-run
         # Sandbox pins are private to the app owner, so sample data may go there.
         pin_enabled = settings.publish_enabled and (
             settings.pinterest_sandbox or connector.program != "fixture" or settings.allow_fixture_publish
@@ -106,72 +121,73 @@ def make_context(settings: Settings, session: Session | None = None) -> JobConte
         publishers["pinterest"] = PinterestPublisher(
             settings.pinterest_access_token, settings.pinterest_board_id, pin_enabled, sandbox=settings.pinterest_sandbox
         )
-    if session is not None:  # Instagram's, YouTube's and TikTok's logins live in the database
-        ig_user = instagram.user_id(session)
-        if (instagram.configured(settings) and ig_user and instagram.connection(session)["connected"]
-                and integrations.enabled(session, "instagram")):
+    if db is not None:  # Instagram's, YouTube's and TikTok's logins are stored per person
+        ig_user = instagram.user_id(db)
+        if (instagram.configured(settings) and ig_user and instagram.connection(db)["connected"]
+                and integrations.enabled(db, "instagram")):
             # Instagram posts are public, so sample data stays out (the same guard as Telegram).
             publishers["instagram"] = InstagramPublisher(
-                lambda: instagram.access_token(session), ig_user, enabled, lambda path: bio.public_photo(session, path))
-        if youtube.configured(settings) and youtube.connection(session)["connected"] and integrations.enabled(session, "youtube"):
+                lambda: instagram.access_token(db), ig_user, enabled, lambda path: bio.public_photo(db, path))
+        if youtube.configured(settings) and youtube.connection(db)["connected"] and integrations.enabled(db, "youtube"):
             # YouTube videos go out public, so sample data stays out too.
-            publishers["youtube"] = YouTubePublisher(lambda: youtube.access_token(session, settings), enabled)
-        tiktok_publisher = _tiktok(settings, session, connector)
+            publishers["youtube"] = YouTubePublisher(lambda: youtube.access_token(db, settings), enabled)
+        tiktok_publisher = _tiktok(settings, db)
         if tiktok_publisher:
             publishers["tiktok"] = tiktok_publisher
-    return JobContext(
-        llm=OpenRouterClient(settings.openrouter_api_key) if settings.openrouter_api_key else None,
-        connector=connector,
-        publishers=publishers,
-    )
+    return publishers
 
 
-def _tiktok(settings: Settings, session: Session, connector: Connector) -> Publisher | None:
-    mode = tiktok.mode(session)
-    if mode in ("inbox", "direct") and settings.tiktok_client_key and tiktok.connection(session)["connected"]:
+def _tiktok(settings: Settings, db: Db) -> Publisher | None:
+    mode = tiktok.mode(db)
+    if mode in ("inbox", "direct") and settings.tiktok_client_key and tiktok.connection(db)["connected"]:
         # Inbox drafts and "Only me" posts are visible only to the owner, so sample data may go there.
         return TikTokInboxPublisher(
-            lambda: tiktok.access_token(session, settings), settings.publish_enabled,
-            lambda path: bio.public_photo(session, path), direct=mode == "direct",
+            lambda: tiktok.access_token(db, settings), settings.publish_enabled,
+            lambda path: bio.public_photo(db, path), direct=mode == "direct",
         )
     return None
 
 
-# One run per job at a time: the scheduler and "run now" threads share these.
-_job_locks: dict[str, threading.Lock] = {name: threading.Lock() for name in JOBS}
+# Each person's last run of each job, kept in memory so the dashboard's polling reads no documents.
+# Loaded from users/*/jobs/* at startup; every run also writes it back.
+STATUS: dict[tuple[str, str], JobRun] = {}
+CRONS: dict[tuple[str, str], str] = {}  # each person's schedules, as the scheduler uses them
+# One run per job and person at a time: the scheduler and "run now" threads share these.
+_job_locks: dict[tuple[str, str], threading.Lock] = defaultdict(threading.Lock)
 
 
-def run_job(name: str, session_factory: sessionmaker, settings: Settings) -> JobRun:
-    """Run a job, recording it in job_runs. Never raises: failures are recorded instead."""
-    lock = _job_locks.setdefault(name, threading.Lock())
+def _did_something(message: str | None) -> bool:
+    head = (message or "").split(" ", 1)[0]
+    return head.isdigit() and int(head) > 0
+
+
+def _finish(db: Db, run: JobRun) -> None:
+    STATUS[(db.uid, run.job_name)] = run
+    jobs.record_status(db, run)
+    if run.status == "failed" or _did_something(run.message):  # history keeps only runs worth reading
+        jobs.add_history(db, run)
+
+
+def run_job(name: str, client: firestore.Client, uid: str, settings: Settings) -> JobRun:
+    """Run one person's job and record it. Never raises: failures are recorded instead."""
+    lock = _job_locks[(uid, name)]
     if not lock.acquire(blocking=False):
-        with session_factory() as session:
-            run = JobRun(job_name=name, status="skipped", message="already running", finished_at=now_utc())
-            session.add(run)
-            session.commit()
-            return run
+        return JobRun(id="", job_name=name, status="skipped", message="already running", finished_at=now_utc())
     try:
-        return _run_locked(name, session_factory, settings)
-    finally:
-        lock.release()
-
-
-def _run_locked(name: str, session_factory: sessionmaker, settings: Settings) -> JobRun:
-    with session_factory() as session:
-        run = JobRun(job_name=name)
-        session.add(run)
-        session.commit()
+        db = Db(client, uid)
+        run = JobRun(id="", job_name=name)
+        STATUS[(uid, name)] = run  # shows as running; not stored (a restart re-runs a missed daily job)
         try:
-            result = JOBS[name].func(session, make_context(settings, session))
+            result = JOBS[name].func(db, make_context(settings, db))
             run.status, run.message = "success", str(result) if result is not None else None
         except Exception as exc:
-            session.rollback()
-            log.exception("job %s failed", name)
+            log.exception("job %s failed for %s", name, uid)
             run.status, run.message = "failed", f"{type(exc).__name__}: {exc}"
         run.finished_at = now_utc()
-        session.add(run)
-        session.commit()
+        _finish(db, run)
         return run
+    finally:
+        lock.release()
 
 
 CRON_DAYS = ("sun", "mon", "tue", "wed", "thu", "fri", "sat")
@@ -213,9 +229,9 @@ def _trigger(cron: str) -> CronTrigger:
     return parse_cron(cron)
 
 
-def missed_jobs(session: Session, now: datetime) -> list[str]:
+def missed_jobs(db: Db, now: datetime) -> list[str]:
     """Daily-style jobs whose last tick (within 24h) passed without a successful run."""
-    crons = saved_schedules(session)
+    crons = saved_schedules(db)
     missed = []
     for name in JOBS:
         trigger = _trigger(crons[name])
@@ -231,54 +247,55 @@ def missed_jobs(session: Session, now: datetime) -> list[str]:
             tick = trigger.get_next_fire_time(tick, tick + timedelta(seconds=1))
         if last_tick is None:
             continue
-        ran = session.scalar(
-            select(JobRun.id).where(
-                JobRun.job_name == name, JobRun.status == "success", JobRun.started_at >= last_tick
-            )
-        )
-        if ran is None:
+        last = STATUS.get((db.uid, name))
+        if last is None or last.status != "success" or last.started_at < last_tick:
             missed.append(name)
     return missed
 
 
-def mark_interrupted_runs(session: Session) -> int:
-    result = session.execute(
-        update(JobRun)
-        .where(JobRun.status == "running")
-        .values(status="failed", message="interrupted by a restart", finished_at=now_utc())
-    )
-    session.commit()
-    return result.rowcount
+def load_status(client: firestore.Client) -> list[str]:
+    """Fill STATUS from each person's stored job status (one read per job per person). Returns the uids."""
+    uids = all_uids(client)
+    for uid in uids:
+        for run in jobs.statuses(Db(client, uid)):
+            STATUS[(uid, run.job_name)] = run
+    return uids
 
 
-def run_missed(names: list[str], session_factory: sessionmaker, settings: Settings) -> None:
+def run_missed(names: list[str], client: firestore.Client, uid: str, settings: Settings) -> None:
     for name in names:  # JOBS order: ingest runs before drafting
-        run_job(name, session_factory, settings)
+        run_job(name, client, uid, settings)
 
 
-def saved_schedules(session: Session) -> dict[str, str]:
-    row = session.get(Setting, "schedules")
-    return {name: spec.default_cron for name, spec in JOBS.items()} | (row.value if row else {})
+def saved_schedules(db: Db) -> dict[str, str]:
+    return {name: spec.default_cron for name, spec in JOBS.items()} | get_setting(db, "schedules")
 
 
-def build_scheduler(session_factory: sessionmaker, settings: Settings) -> BackgroundScheduler:
+def job_id(name: str, uid: str) -> str:
+    return f"{name}:{uid}"
+
+
+def sync_user_jobs(scheduler: BackgroundScheduler | None, client: firestore.Client, uid: str,
+                   settings: Settings) -> None:
+    """Add or update one person's jobs with their saved schedules (first sign-in, or a schedule change)."""
+    crons = saved_schedules(Db(client, uid))
+    for name in JOBS:
+        CRONS[(uid, name)] = crons[name]
+        if scheduler is None:
+            continue
+        if scheduler.get_job(job_id(name, uid)):
+            scheduler.reschedule_job(job_id(name, uid), trigger=_trigger(crons[name]))
+        else:
+            scheduler.add_job(run_job, _trigger(crons[name]), id=job_id(name, uid),
+                              args=[name, client, uid, settings])
+
+
+def build_scheduler(client: firestore.Client, settings: Settings) -> BackgroundScheduler:
     scheduler = BackgroundScheduler(
         timezone=TZ,
         # After downtime each job runs once at most, never a burst of catch-up runs.
         job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": 3600},
     )
-    with session_factory() as session:
-        crons = saved_schedules(session)
-    for name in JOBS:
-        scheduler.add_job(
-            run_job, _trigger(crons[name]), id=name, args=[name, session_factory, settings]
-        )
+    for uid in all_uids(client):
+        sync_user_jobs(scheduler, client, uid, settings)
     return scheduler
-
-
-def reschedule(scheduler: BackgroundScheduler, name: str, cron: str) -> None:
-    try:
-        trigger = _trigger(cron)
-    except ValueError as exc:
-        raise ValueError(f"invalid cron {cron!r}: {exc}") from exc
-    scheduler.reschedule_job(name, trigger=trigger)

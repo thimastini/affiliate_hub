@@ -1,10 +1,10 @@
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
 
-from app.db import get_session
+from app.auth import current_db
 from app.services.earnings import earnings
+from app.store import Db
 from app.timeutil import now_utc, to_sp
 
 router = APIRouter()
@@ -15,8 +15,8 @@ def overview(
     start: date | None = None,
     end: date | None = None,
     include_fixture: bool = False,
-    session: Session = Depends(get_session),
+    db: Db = Depends(current_db),
 ):
     end = end or to_sp(now_utc()).date()
     start = start or end - timedelta(days=29)
-    return {"start": start, "end": end, **earnings(session, start, end, include_fixture)}
+    return {"start": start, "end": end, **earnings(db, start, end, include_fixture)}

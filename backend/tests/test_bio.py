@@ -3,12 +3,14 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
+import json
+
 import pytest
-from sqlalchemy import select
 
 from app.config import get_settings
-from app.models import Draft, Product
 from app.services import bio
+from app.store import Db, catalog, drafts, posts
+from app.store.records import Draft, Post
 from tests.test_llm_api import did  # noqa: F401  (fixture)
 
 NOW = datetime(2026, 12, 1, 15, tzinfo=UTC)
@@ -41,7 +43,7 @@ def test_card_shows_number_price_and_new_badge():
     assert 'rel="sponsored noopener"' in html and "29<sup>,90</sup>" in html
 
 
-def test_copying_for_instagram_puts_the_item_on_the_page(client, session, did, tmp_path, monkeypatch):  # noqa: F811
+def test_copying_for_instagram_puts_the_item_on_the_page(client, did, tmp_path, monkeypatch):  # noqa: F811
     monkeypatch.setattr(get_settings(), "bio_dir", str(tmp_path))
     copied = client.post(f"/api/drafts/{did}/links", json={"channel": "instagram"}).json()
     page = (tmp_path / "index.html").read_text(encoding="utf-8")
@@ -50,21 +52,70 @@ def test_copying_for_instagram_puts_the_item_on_the_page(client, session, did, t
     assert not list(tmp_path.rglob(".*.tmp"))  # atomic writes leave no temp files
 
 
-def test_excluded_products_leave_the_page(client, session, did, tmp_path, monkeypatch):  # noqa: F811
+def test_excluded_products_leave_the_page(client, db, did, tmp_path, monkeypatch):  # noqa: F811
     monkeypatch.setattr(get_settings(), "bio_dir", str(tmp_path))
     n = client.post(f"/api/drafts/{did}/links", json={"channel": "instagram"}).json()["number"]
-    session.get(Product, session.get(Draft, did).product_id).excluded = True
-    session.commit()
-    client.post("/api/bio/publish")
+    assert f'id="n{n}"' in (tmp_path / "index.html").read_text(encoding="utf-8")
+    client.patch(f"/api/products/{drafts.get(db, did).product_id}", json={"excluded": True})
     assert f'id="n{n}"' not in (tmp_path / "index.html").read_text(encoding="utf-8")
 
 
-def test_refresh_never_raises_and_is_off_without_bio_dir(session, tmp_path, monkeypatch):
-    assert bio.refresh(session) is None  # BIO_DIR unset
+def test_edited_name_and_price_reach_the_page(client, did, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(get_settings(), "bio_dir", str(tmp_path))
+    client.post(f"/api/drafts/{did}/links", json={"channel": "instagram"})
+    client.patch(f"/api/drafts/{did}", json={"headline": "Kit novo", "price_override": 12.5})
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert "Kit novo" in page and "12<sup>,50</sup>" in page
+
+
+def test_rebuilding_the_page_reads_no_documents(client, db, did, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(get_settings(), "bio_dir", str(tmp_path))
+    client.post(f"/api/drafts/{did}/links", json={"channel": "instagram"})  # the list exists, the owner is known
+    monkeypatch.setattr(db.client, "collection", lambda *a, **k: (_ for _ in ()).throw(AssertionError("read")))
+    assert bio.refresh(db) == {"instagram": 1, "video": 0}
+
+
+def test_a_missing_item_file_is_rebuilt_once_from_posts(client, db, did, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(get_settings(), "bio_dir", str(tmp_path))
+    n = client.post(f"/api/drafts/{did}/links", json={"channel": "instagram"}).json()["number"]
+    bio.items_path(db.uid).unlink()
+    assert bio.refresh(db) == {"instagram": 1, "video": 0}
+    saved = json.loads(bio.items_path(db.uid).read_text(encoding="utf-8"))
+    assert [i["number"] for i in saved["items"]] == [n]
+    assert saved["items"][0]["price"] == str(Decimal(saved["items"][0]["price"]))  # money survives as text
+
+
+def test_item_list_lives_outside_the_public_folder(db, tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "bio_dir", str(tmp_path / "public"))
+    assert not bio.items_path(db.uid).resolve().is_relative_to((tmp_path / "public").resolve())
+
+
+def test_publishing_nothing_does_not_rewrite_the_page(client, db, tmp_path, monkeypatch):
+    from app.scheduler import JOBS, make_context
+
+    monkeypatch.setattr(get_settings(), "bio_dir", str(tmp_path))
+    bio.refresh(db)
+    before = (tmp_path / "index.html").stat().st_mtime_ns
+    assert JOBS["publish_due"].func(db, make_context(get_settings(), db)) == "0 posts published"
+    assert (tmp_path / "index.html").stat().st_mtime_ns == before
+
+
+def test_only_the_page_owner_writes_the_public_page(fs, tmp_path, monkeypatch):
+    from app.store.users import ensure_user
+
+    monkeypatch.setattr(get_settings(), "bio_dir", str(tmp_path))
+    ensure_user(fs, "u1", "u1@example.com", "Owner")
+    ensure_user(fs, "u2", "u2@example.com", "Other")
+    assert bio.refresh(Db(fs, "u2")) is None and not (tmp_path / "index.html").exists()
+    assert bio.refresh(Db(fs, "u1")) is not None and (tmp_path / "index.html").exists()
+
+
+def test_refresh_never_raises_and_is_off_without_bio_dir(person, tmp_path, monkeypatch):
+    assert bio.refresh(person) is None  # BIO_DIR unset
     blocker = tmp_path / "file"
     blocker.write_text("x")
     monkeypatch.setattr(get_settings(), "bio_dir", str(blocker / "sub"))  # can't create a dir under a file
-    assert bio.refresh(session) is None
+    assert bio.refresh(person) is None
 
 
 def test_bio_settings_validate_links(client):
@@ -81,10 +132,10 @@ def test_captions_just_point_to_the_bio(client, did):  # noqa: F811
     assert "🛍️ Link no perfil" in texts["video_caption"]
 
 
-def test_privacy_page_is_written_and_contact_is_optional(session, tmp_path):
+def test_privacy_page_is_written_and_contact_is_optional(tmp_path):
     from datetime import UTC, datetime
 
-    bio.publish(session, tmp_path, now=datetime(2026, 12, 2, 15, tzinfo=UTC))
+    bio.publish({"config": {}, "items": []}, tmp_path, now=datetime(2026, 12, 2, 15, tzinfo=UTC))
     page = (tmp_path / "privacidade" / "index.html").read_text(encoding="utf-8")
     assert "Política de privacidade" in page and "LGPD" in page and "mailto:" not in page
     assert "Termos de uso" in (tmp_path / "termos" / "index.html").read_text(encoding="utf-8")
@@ -110,25 +161,22 @@ def test_privacy_names_the_owner_or_falls_back_to_the_page_name():
     assert "&lt;b&gt;" in bio.render_privacy(bio.DEFAULTS | {"owner": "<b>x</b>"}, when)
 
 
-def test_automatic_posts_land_on_their_platform_page(session, did):  # noqa: F811
-    from app.models import Post
-    second = Draft(product_id=session.get(Draft, did).product_id, channel="telegram", text="x")
-    session.add(second)
-    session.commit()
-    other = second.id
+def test_automatic_posts_land_on_their_platform_page(client, db, did):  # noqa: F811
+    other = drafts.save(db, Draft(id="", product_id=drafts.get(db, did).product_id, channel="telegram", text="x")).id
 
     def post(draft, channel, ext, link="https://s.shopee.com.br/a"):
-        p = Post(draft_id=draft, channel=channel, external_post_id=ext, link=link, published_at=NOW)
-        session.add(p)
-        session.commit()
-        return p.id
+        p = posts.create(db, Post(number=0, draft_id=draft, channel=channel, external_post_id=ext, link=link,
+                                  published_at=NOW, title="Kit", price=Decimal("10")))
+        bio.add_post(db, p)
+        return p.number
 
     ig_manual = post(did, "instagram", "manual")
     ig_auto = post(did, "instagram", "17890")  # same draft: one card, the newest
     dry = post(other, "instagram", "dry-run-abc")
     tt = post(did, "tiktok", "v_pub_1")
     yt = post(other, "youtube", "yt123")
-    numbers = lambda channel: [i.number for i in bio.items(session, channel, NOW)]
+    data = json.loads(bio.items_path(db.uid).read_text(encoding="utf-8"))
+    numbers = lambda channel: [i.number for i in bio.items(data, channel, NOW)]
     assert numbers("instagram") == [ig_auto]
     assert ig_manual not in numbers("instagram") and dry not in numbers("instagram")
     assert numbers("video") == [yt, tt]

@@ -1,22 +1,21 @@
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy.orm import Session
-
+from app.auth import current_db
 from app.config import Settings, get_settings
-from app.db import get_session
-from app.models import Setting
 from app.services import bio
+from app.store import Db
+from app.store.users import put_setting
 
 router = APIRouter()
 
 
-def _status(session: Session, settings: Settings, counts: dict[str, int] | None) -> dict:
-    return {**bio.config(session), "enabled": bool(settings.bio_dir), "published": counts}
+def _status(db: Db, settings: Settings, counts: dict[str, int] | None) -> dict:
+    return {**bio.config(db), "enabled": bool(settings.bio_dir), "published": counts}
 
 
 @router.get("/settings/bio")
-def get_bio(session: Session = Depends(get_session), settings: Settings = Depends(get_settings)):
-    return _status(session, settings, None)
+def get_bio(db: Db = Depends(current_db), settings: Settings = Depends(get_settings)):
+    return _status(db, settings, None)
 
 
 class BioSettings(BaseModel):
@@ -38,16 +37,12 @@ class BioSettings(BaseModel):
 
 
 @router.put("/settings/bio")
-def put_bio(body: BioSettings, session: Session = Depends(get_session), settings: Settings = Depends(get_settings)):
-    row = session.get(Setting, "bio")
-    if row is None:
-        session.add(Setting(key="bio", value=body.model_dump()))
-    else:
-        row.value = body.model_dump()
-    session.commit()
-    return _status(session, settings, bio.refresh(session))
+def put_bio(body: BioSettings, db: Db = Depends(current_db), settings: Settings = Depends(get_settings)):
+    put_setting(db, "bio", body.model_dump())
+    bio.set_config(db, body.model_dump())
+    return _status(db, settings, bio.refresh(db))
 
 
 @router.post("/bio/publish")
-def publish(session: Session = Depends(get_session), settings: Settings = Depends(get_settings)):
-    return _status(session, settings, bio.refresh(session))
+def publish(db: Db = Depends(current_db), settings: Settings = Depends(get_settings)):
+    return _status(db, settings, bio.refresh(db))

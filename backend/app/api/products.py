@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.auth import current_db
+from app.services import bio
 from app.jobs.ingest import product_score
 from app.store import Db, catalog
 from app.store.records import Product
@@ -52,4 +53,7 @@ def patch_product(product_id: str, body: ProductPatch, db: Db = Depends(current_
         setattr(p, field, value)
     p.score = product_score(p)  # pinning lifts it to the top; excluding takes it out of drafting
     catalog.save_product(db, p)
+    if body.excluded:
+        bio.refresh_prices(db, {p.id: p})  # and off the link-in-bio page
+        bio.refresh(db)
     return product_dict(p)

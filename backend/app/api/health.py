@@ -1,22 +1,10 @@
-from fastapi import APIRouter, Depends, Request
-from sqlalchemy import text
-from sqlalchemy.orm import Session
-
-from app.db import get_session
+from fastapi import APIRouter, Request
 
 router = APIRouter()
 
 
 @router.get("/health")
-def health(request: Request, session: Session = Depends(get_session)):
-    try:
-        session.execute(text("SELECT 1"))
-        db_ok = True
-    except Exception:
-        db_ok = False
+def health(request: Request):
+    # No database check: probes run often, and each Firestore read counts against the free quota.
     scheduler = getattr(request.app.state, "scheduler", None)
-    return {
-        "status": "ok" if db_ok else "error",
-        "db": db_ok,
-        "scheduler": bool(scheduler and scheduler.running),
-    }
+    return {"status": "ok", "scheduler": bool(scheduler and scheduler.running)}
