@@ -145,6 +145,22 @@ Same Meta app, but Threads has its own login, its own Threads app ID and secret,
 - Sample products only get simulated posts.
 - Limit: 250 posts per profile per 24 hours.
 
+## Shopee Video (not built)
+
+Checked 2026-12-02. Shopee's [Shopee Video API guide](https://open.shopee.com/developer-guide/706) lets affiliates post through the Open Platform, which is separate from the Affiliate Open API the hub uses:
+- **Signing in:** each person authorizes the app with `auth_type=user`.
+- **Uploading:** in parts, up to 1 GB and 3 to 180 seconds. Videos only.
+- **Post details:** a caption of at most 150 characters, up to 6 linked products, and a required `aigc_label` (AI content) flag. Shopee can schedule the post itself.
+
+**Blocked on the developer account.** In the Brazil console the profile must be one of two types:
+- "Shopee Seller": for apps serving only your own shop. It needs an ID or business registration document.
+- "Third-party Partner Platform (ISV)": it needs a CNPJ, the registration document and test credentials.
+
+We have no CNPJ, so it's parked. Still unknown until a profile is approved:
+- whether the "Shopee Video Management" app type is offered;
+- whether Shopee enables each person separately (the "needs to be in toggle" error);
+- whether linked products pay the affiliate commission.
+
 ## Google Cloud (YouTube)
 
 Per [14-youtube-setup.md](14-youtube-setup.md). These form entries weren't typed in a session we have a record of, so check them against the console.
