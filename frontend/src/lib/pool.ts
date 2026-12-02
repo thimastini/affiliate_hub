@@ -1,5 +1,5 @@
 import { parseUTC } from "./format";
-import type { Job } from "../api/client";
+import type { Draft, Job } from "../api/client";
 
 export type Pool = "free" | "paid";
 
@@ -21,4 +21,17 @@ export function nextStatusPoll(freeAvailable: boolean, availableAt: string | nul
 /** The jobs list is read from the server's memory; ask again only while something runs. */
 export function jobsPoll(jobs: Job[] | undefined): number | false {
   return jobs?.some((j) => j.last_run?.status === "running") ? 10_000 : false;
+}
+
+// build_drafts saves drafts before asking the AI; their text arrives within minutes or the job gave up.
+const WRITING_FOR_MS = 15 * 60_000;
+
+/** A draft still waiting for its first AI text (not the default text shown meanwhile). */
+export function writingCopy(d: Pick<Draft, "has_content" | "created_at">, now = Date.now()): boolean {
+  return !d.has_content && now - parseUTC(d.created_at).getTime() < WRITING_FOR_MS;
+}
+
+/** The drafts list asks again only while some draft's text is being written. */
+export function draftsPoll(drafts: Pick<Draft, "has_content" | "created_at">[] | undefined, now = Date.now()): number | false {
+  return drafts?.some((d) => writingCopy(d, now)) ? 5_000 : false;
 }

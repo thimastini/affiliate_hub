@@ -21,7 +21,7 @@ import {
   type TikTokMode,
   type TikTokStatus,
 } from "./client";
-import { jobsPoll, nextStatusPoll } from "../lib/pool";
+import { draftsPoll, jobsPoll, nextStatusPoll } from "../lib/pool";
 
 // Query definitions shared by the hooks below and by prefetchRoute, so both use the same cache keys.
 const overviewQuery = (days: number, includeFixture: boolean) =>
@@ -86,7 +86,8 @@ export const useOverview = (days: number, includeFixture: boolean) => useQuery(o
 
 export const useProducts = (params: { q: string; nicheId: string | null; sort: string }) => useQuery(productsQuery(params));
 
-export const useDrafts = (status: DraftStatus) => useQuery(draftsQuery(status));
+export const useDrafts = (status: DraftStatus) =>
+  useQuery({ ...draftsQuery(status), refetchInterval: (q) => draftsPoll(q.state.data) });
 
 // Under ["drafts"], so every draft change (approve, reject, edit) refreshes the tab counts too.
 const draftCountsQuery = queryOptions({

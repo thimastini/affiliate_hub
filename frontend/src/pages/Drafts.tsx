@@ -49,7 +49,7 @@ import {
 } from "../components/ui/controls";
 import { isHttpsUrl, parsePrice } from "../lib/copy";
 import { formatBRL, formatDateSP, formatUSD, spLocalToISO } from "../lib/format";
-import { type Pool, regenPool } from "../lib/pool";
+import { type Pool, regenPool, writingCopy } from "../lib/pool";
 import { cn } from "../lib/utils";
 import { DraftMediaPanel } from "./DraftMedia";
 import { CopyButton, Empty, ErrorNote, Loading, PageHeader, PriceTag } from "../ui";
@@ -511,6 +511,7 @@ function DraftCard({ draft }: { draft: Draft }) {
   const approve = useApproveDraft();
   const reject = useRejectDraft();
   const editable = draft.status === "pending" || draft.status === "approved" || draft.status === "failed";
+  const writing = writingCopy(draft); // the list polls while this is true, so it clears itself
   const approveLabel = draft.status === "approved" ? "Reagendar" : draft.status === "failed" ? "Aprovar de novo" : "Aprovar";
 
   const doApprove = (scheduledFor?: string) =>
@@ -543,6 +544,16 @@ function DraftCard({ draft }: { draft: Draft }) {
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
             <span>Criado em {formatDateSP(draft.created_at)}</span>
             <StatusLine draft={draft} />
+            {writing && (
+              <span className="inline-flex items-center gap-1 font-semibold text-primary-text">
+                <LoaderCircle className="size-3.5 animate-spin" /> Escrevendo o texto com IA…
+              </span>
+            )}
+            {!writing && !draft.has_content && (
+              <span className="inline-flex items-center gap-1">
+                <Sparkles className="size-3.5" /> Texto padrão: a IA ainda não escreveu. Use Gerar texto.
+              </span>
+            )}
             {draft.meta && (
               <span className="inline-flex items-center gap-1">
                 <Sparkles className="size-3.5" />
@@ -556,7 +567,7 @@ function DraftCard({ draft }: { draft: Draft }) {
         <div className="flex items-center gap-3">
           {editable && draft.status !== "approved" && (
             <Tooltip content="Aprova agora; vai para o próximo horário livre.">
-              <Button variant="approve" onClick={() => doApprove()} disabled={approve.isPending}>
+              <Button variant="approve" onClick={() => doApprove()} disabled={approve.isPending || writing}>
                 {approve.isPending ? <LoaderCircle className="animate-spin" /> : <Check />}
                 {approveLabel}
               </Button>
@@ -568,7 +579,16 @@ function DraftCard({ draft }: { draft: Draft }) {
 
       <div className="grid gap-6 px-5 py-5 md:grid-cols-[minmax(0,17rem)_1fr] md:gap-8 md:px-6">
         <MediaPanel draft={draft} editable={editable} />
-        <CopyPanel draft={draft} editable={editable} />
+        {writing ? (
+          <div className="grid min-h-48 place-items-center rounded-xl bg-raised/50 p-6 text-center text-sm text-muted">
+            <p>
+              <LoaderCircle className="mx-auto mb-2 size-5 animate-spin text-primary-text" />
+              A IA está escrevendo os textos deste post. Eles aparecem aqui sozinhos em instantes.
+            </p>
+          </div>
+        ) : (
+          <CopyPanel draft={draft} editable={editable} />
+        )}
       </div>
 
       {editable && (
@@ -581,7 +601,7 @@ function DraftCard({ draft }: { draft: Draft }) {
               <span className="mb-1 block font-semibold">Horário de Brasília (opcional)</span>
               <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className={cn(fieldClass, "h-9 w-auto py-1")} />
             </label>
-            <Button variant="primary" disabled={approve.isPending} onClick={() => doApprove(when ? spLocalToISO(when) : undefined)}>
+            <Button variant="primary" disabled={approve.isPending || writing} onClick={() => doApprove(when ? spLocalToISO(when) : undefined)}>
               <CalendarClock /> {when ? "Agendar" : approveLabel}
             </Button>
             <Button variant="danger" onClick={doReject} disabled={reject.isPending}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jobsPoll, nextStatusPoll, regenPool } from "./pool";
+import { draftsPoll, jobsPoll, nextStatusPoll, regenPool, writingCopy } from "./pool";
 
 describe("regenPool", () => {
   it("keeps the person's choice while free models are available", () => {
@@ -37,5 +37,29 @@ describe("jobsPoll", () => {
   it("polling stops when no job is running", () => {
     expect(jobsPoll([job("success"), job(null)])).toBe(false);
     expect(jobsPoll(undefined)).toBe(false);
+  });
+});
+
+describe("copy being written", () => {
+  const now = Date.parse("2026-12-02T15:00:00Z");
+  const draft = (has_content: boolean, minutesAgo: number, status = "pending") => ({
+    has_content,
+    status,
+    created_at: new Date(now - minutesAgo * 60_000).toISOString().replace("Z", ""),
+  });
+
+  it("counts a new draft with no AI text yet as being written", () => {
+    expect(writingCopy(draft(false, 1), now)).toBe(true);
+  });
+  it("stops counting it after 15 minutes: the job gave up or died", () => {
+    expect(writingCopy(draft(false, 16), now)).toBe(false);
+  });
+  it("never counts a draft that has its text", () => {
+    expect(writingCopy(draft(true, 1), now)).toBe(false);
+  });
+  it("polls the list only while some draft is being written", () => {
+    expect(draftsPoll([draft(true, 1), draft(false, 2)], now)).toBe(5_000);
+    expect(draftsPoll([draft(true, 1), draft(false, 20)], now)).toBe(false);
+    expect(draftsPoll(undefined, now)).toBe(false);
   });
 });
