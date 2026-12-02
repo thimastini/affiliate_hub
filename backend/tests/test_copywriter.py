@@ -206,3 +206,17 @@ def test_legacy_draft_without_copy_does_not_repeat_the_title(db, draft):
     draft.content, draft.headline, draft.text = None, None, product.title  # a draft made before AI copy
     html = compose.telegram_html(draft, product, "https://x")
     assert html.count(product.title[:20]) <= 1
+
+
+def test_copy_written_late_keeps_what_changed_meanwhile(person, draft):
+    """The AI can take minutes; a rejection, a photo or the AI cost added meanwhile must survive its save."""
+    from google.cloud import firestore
+
+    stale = drafts.get(person, draft.id)
+    person.col("drafts").document(draft.id).update({
+        "status": "rejected", "ai_cost": 0.5,
+        "media": firestore.ArrayUnion([{"file": "a.jpg", "kind": "image", "position": 0}])})
+    assert write_copy(person, stale, FakeClient({}), now=NOW) == "template"
+    after = drafts.get(person, draft.id)
+    assert (after.status, after.ai_cost, len(after.media)) == ("rejected", 0.5, 1)
+    assert after.content["meta"]["pool"] == "template"

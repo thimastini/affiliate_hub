@@ -10,12 +10,14 @@ from app.store.records import Niche, Product, dump, load
 
 SORTS = {  # the hub's sort options: (field, direction)
     "score": ("score", firestore.Query.DESCENDING),
-    "price": ("price", firestore.Query.ASCENDING),
+    # Prices are stored exactly ({"$dec": "9.90"}), which sorts as text; this numeric copy sorts right.
+    "price": ("price_num", firestore.Query.ASCENDING),
     "sales": ("sales", firestore.Query.DESCENDING),
     "updated": ("updated_at", firestore.Query.DESCENDING),
 }
 for _field, _dir in SORTS.values():
     index("products", ("niche_id", "ASCENDING"), (_field, _dir))
+UNPRICED = 1e12  # sorts after every real price
 SEARCH_WINDOW = 300  # shortcut: text search scans the newest 300 products (Firestore has no "contains")
 
 
@@ -62,7 +64,8 @@ def get_products(db: Db, ids: list[str]) -> dict[str, Product]:
 
 
 def save_product(db: Db, p: Product) -> None:
-    db.col("products").document(p.id).set(dump(p))
+    body = dump(p) | {"price_num": float(p.price) if p.price is not None else UNPRICED}
+    db.col("products").document(p.id).set(body)
 
 
 def list_products(db: Db, niche_id: str | None = None, q: str | None = None, sort: str = "score",
@@ -76,6 +79,7 @@ def list_products(db: Db, niche_id: str | None = None, q: str | None = None, sor
         recent = query.order_by("updated_at", direction=firestore.Query.DESCENDING).limit(SEARCH_WINDOW)
         found = [p for p in (load(Product, s) for s in recent.stream()) if needle in p.title.lower()]
         field, direction = SORTS.get(sort, SORTS["score"])
+        field = "price" if field == "price_num" else field
         found.sort(key=lambda p: (getattr(p, field) is None, getattr(p, field) or 0),
                    reverse=direction == firestore.Query.DESCENDING)
         return len(found), found[:limit]

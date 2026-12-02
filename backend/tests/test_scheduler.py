@@ -8,7 +8,8 @@ from app.scheduler import JOBS, JobSpec, build_scheduler, run_job, sync_user_job
 from app.store import Db, jobs
 from app.store.users import ensure_user, put_setting
 
-SETTINGS = Settings(shopee_app_id=None, shopee_app_secret=None, publish_enabled=False)
+SETTINGS = Settings(shopee_app_id=None, shopee_app_secret=None, publish_enabled=False,
+                    allowed_emails="a@example.com,b@example.com")
 
 
 @pytest.fixture
@@ -88,5 +89,13 @@ def test_a_new_person_gets_jobs_on_sync(people):
 def test_status_is_loaded_at_startup(people):
     run_job("ingest_offers", people, "a", SETTINGS)
     sched.STATUS.clear()
-    assert sorted(sched.load_status(people)) == ["a", "b"]
+    assert sorted(sched.load_status(people, SETTINGS)) == ["a", "b"]
     assert sched.STATUS[("a", "ingest_offers")].status == "success"
+
+
+def test_people_no_longer_allowed_get_no_jobs(people):
+    """Taking an email off ALLOWED_EMAILS stops that person's jobs too, not only their sign-in."""
+    only_a = SETTINGS.model_copy(update={"allowed_emails": "a@example.com"})
+    found = {j.id for j in build_scheduler(people, only_a).get_jobs()}
+    assert found == {f"{name}:a" for name in JOBS}
+    assert sched.load_status(people, only_a) == ["a"]

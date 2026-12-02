@@ -6,6 +6,7 @@ from decimal import Decimal
 import pytest
 from fastapi.testclient import TestClient
 from app import scheduler
+from app.config import get_settings
 from app.connectors.base import Conversion
 from app.connectors.fixture import FixtureConnector
 from app.jobs.conversions import import_conversions
@@ -121,7 +122,7 @@ def test_a_run_killed_by_a_restart_is_caught_up(person):
     # Running runs aren't stored, so after a restart the stored status is the last finished run.
     jobs.record_status(person, JobRun(id="", job_name="ingest_offers", status="success",
                                       started_at=sp(2026, 11, 30, 6)))
-    load_status(person.client)
+    load_status(person.client, get_settings())  # the test person (u1@example.com) is allowed
     assert "ingest_offers" in missed_jobs(person, sp(2026, 12, 1, 6, 30))
 
 

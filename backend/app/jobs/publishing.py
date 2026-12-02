@@ -39,7 +39,7 @@ def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], 
         product = catalog.get_product(db, d.product_id)
         if product is None or product.seen_at < now - PRICE_MAX_AGE:
             d.status = "expired"  # never goes out with an older price
-            drafts.save(db, d)
+            drafts.update(db, d, "status")
             continue
         draft = d
         break
@@ -73,7 +73,7 @@ def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], 
         update_user(db, {"last_auto_post_at": now})
         draft.last_published_at = now
     draft.status = "failed" if errors else "published"
-    drafts.save(db, draft)
+    drafts.update(db, draft, "status", "last_published_at")
     if errors:
         raise RuntimeError("; ".join(errors))
     return sent

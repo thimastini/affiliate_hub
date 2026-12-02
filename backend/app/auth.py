@@ -33,11 +33,19 @@ def get_firestore() -> firestore.Client:
 @lru_cache
 def firebase_app() -> firebase_admin.App:
     """The Admin SDK for the same project as Firestore. FIREBASE_AUTH_EMULATOR_HOST points it at the emulator."""
-    return firebase_admin.initialize_app(options={"projectId": get_firestore().project})
+    project = get_firestore().project
+    guard_emulator(project)
+    return firebase_admin.initialize_app(options={"projectId": project})
 
 
 def emulated() -> bool:
     return bool(os.environ.get("FIREBASE_AUTH_EMULATOR_HOST"))
+
+
+def guard_emulator(project: str) -> None:
+    """The Auth emulator accepts unsigned tokens: never let it stand in for a real project."""
+    if emulated() and not project.startswith("demo-"):
+        raise RuntimeError(f"FIREBASE_AUTH_EMULATOR_HOST is set but the project {project!r} is real")
 
 
 def allowed(email: str | None, settings: Settings) -> bool:
@@ -65,7 +73,7 @@ def session_claims(cookie: str) -> dict:
         claims = auth.verify_session_cookie(cookie, check_revoked=True, app=firebase_app())
     except (auth.InvalidSessionCookieError, auth.RevokedSessionCookieError, auth.UserDisabledError, ValueError):
         raise HTTPException(401, "sign in again") from None
-    for key in [k for k, (until, _) in _checked.items() if until <= now]:
+    for key in [k for k, (until, _) in list(_checked.items()) if until <= now]:  # other requests add meanwhile
         del _checked[key]
     _checked[_key(cookie)] = (now + CACHE_SECONDS, claims)
     return claims

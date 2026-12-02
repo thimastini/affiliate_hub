@@ -23,7 +23,7 @@
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "price",
+          "fieldPath": "price_num",
           "order": "ASCENDING"
         }
       ]
@@ -108,6 +108,52 @@
         },
         {
           "fieldPath": "billed",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "created_at",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "llmCalls",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "pool",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "created_at",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "llmCalls",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "pool",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "created_at",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "llmCalls",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "pool",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "ok",
           "order": "ASCENDING"
         },
         {

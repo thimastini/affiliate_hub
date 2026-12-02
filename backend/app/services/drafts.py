@@ -50,7 +50,7 @@ def approve_draft(db: Db, draft_id: str, when: datetime | None = None, now: date
     draft.status = "approved"
     draft.approved_at = now
     draft.scheduled_for = when or next_free_slot(db, draft.channel, now)
-    return drafts.save(db, draft)
+    return drafts.update(db, draft, "status", "approved_at", "scheduled_for")
 
 
 def expire_stale_drafts(db: Db, now: datetime) -> int:
@@ -61,5 +61,5 @@ def expire_stale_drafts(db: Db, now: datetime) -> int:
     stale += drafts.older_than(db, "pending", now - PENDING_MAX_AGE)
     for d in stale:
         d.status = "expired"
-        drafts.save(db, d)
+        drafts.update(db, d, "status")
     return len(stale)

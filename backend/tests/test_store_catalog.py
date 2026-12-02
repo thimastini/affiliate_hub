@@ -44,3 +44,13 @@ def test_best_unposted_skips_excluded_and_recent(db):
     catalog.save_product(db, _p(4, score=0.6))
     best = catalog.best_unposted(db, "n1", exclude_ids={"shopee_2"}, limit=2)
     assert [p.id for p in best] == ["shopee_3", "shopee_4"]
+
+
+def test_price_sort_is_numeric_with_unpriced_last(db):
+    for i, price in enumerate([Decimal("100"), Decimal("9.90"), None, Decimal("20")]):
+        p = _p(i)
+        p.price = price
+        catalog.save_product(db, p)
+    for niche in ("n1", None):
+        _, items = catalog.list_products(db, niche_id=niche, sort="price")
+        assert [p.price for p in items] == [Decimal("9.90"), Decimal("20"), Decimal("100"), None]

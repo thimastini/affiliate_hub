@@ -131,7 +131,8 @@ def patch_draft(draft_id: str, body: DraftPatch, db: Db = Depends(current_db)):
     product = catalog.get_product(db, d.product_id)
     if body.content:
         _edit_content(d, product, body.content)
-    drafts.save(db, d)
+    drafts.update(db, d, "headline", "text", "scheduled_for", "price_override", "price_set_at", "link_override",
+                  "content")
     if sent & {"headline", "price_override"}:
         bio.update_draft(db, d, product)  # name and price shown on the link-in-bio page
         bio.refresh(db)
@@ -200,7 +201,7 @@ def approve(draft_id: str, body: Approve, db: Db = Depends(current_db)):
 def reject(draft_id: str, db: Db = Depends(current_db)):
     d = editable_draft(db, draft_id)
     d.status = "rejected"
-    drafts.save(db, d)
+    drafts.update(db, d, "status")
     return one(db, d)
 
 

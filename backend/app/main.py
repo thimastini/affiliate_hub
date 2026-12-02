@@ -39,7 +39,7 @@ def create_app(*, start_scheduler: bool = True, static_dir: str | None = None) -
             from app.timeutil import now_utc
 
             client = get_firestore()
-            uids = load_status(client)
+            uids = load_status(client, settings)
             app.state.scheduler = build_scheduler(client, settings)
             app.state.scheduler.start()
             for uid in uids:

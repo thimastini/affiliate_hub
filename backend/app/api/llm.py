@@ -12,7 +12,6 @@ from app.timeutil import now_utc
 
 router = APIRouter()
 ACK_KEY = "llm_alert_ack_at"
-ALERT_WINDOW = 200  # shortcut: the alert counts at most the latest 200 calls since the last ack
 
 
 @router.get("/settings/llm")
@@ -60,19 +59,11 @@ def _call_dict(c: LlmCall) -> dict:
 def status(db: Db = Depends(current_db)):
     ack = get_setting(db, ACK_KEY)
     since = datetime.fromisoformat(ack["at"]) if ack else None
-    calls = drafts.llm_calls(db, limit=ALERT_WINDOW, since=since)
     # Alert on falling back to the template, and on paid copy while free models are meant to write it.
-    free_on = llm_config(db)["free_enabled"]
-    events = [c for c in calls if c.pool == "template" or (free_on and c.pool == "paid" and c.ok)]
+    counts = drafts.alert_counts(db, since, count_paid=llm_config(db)["free_enabled"])
     recent = drafts.llm_calls(db, limit=20)
     return {
-        "alert": {
-            "count": len(events),
-            "paid": sum(e.pool == "paid" for e in events),
-            "template": sum(e.pool == "template" for e in events),
-            "last_error": next((e.error for e in events if e.error), None),
-            "since": since,
-        },
+        "alert": {**counts, "count": counts["template"] + counts["paid"], "since": since},
         "recent": [_call_dict(c) for c in recent],
         "free": free_availability(db),
     }

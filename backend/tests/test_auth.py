@@ -143,3 +143,12 @@ def test_callback_accepts_the_cookie_on_a_plain_get(raw_client, auth_emulator, f
     raw_client.app.dependency_overrides[get_http] = lambda: httpx.Client(transport=httpx.MockTransport(google))
     r = raw_client.get("/api/youtube/callback?code=c&state=state-1", follow_redirects=False)
     assert r.status_code == 303 and "youtube=connected" in r.headers["location"]
+
+
+def test_the_emulator_is_refused_for_a_real_project():
+    """With an emulator host set, unsigned tokens are accepted: only ever for a demo- project."""
+    from app.auth import guard_emulator
+
+    with pytest.raises(RuntimeError):
+        guard_emulator("fid-affiliate-hub")
+    guard_emulator("demo-fid-affiliate-hub")

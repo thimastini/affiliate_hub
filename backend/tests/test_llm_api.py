@@ -124,3 +124,12 @@ def test_draft_counts_per_status(client, db, did):
     drafts.save(db, d)
     counts = client.get("/api/drafts/counts").json()
     assert counts["approved"] == 1 and "published" not in counts
+
+
+def test_alert_counts_every_event_since_the_ack(client, db, did):
+    """Counted on the server, not by reading each call: 205 fallbacks show as 205."""
+    start = now_utc() - timedelta(hours=1)
+    for i in range(205):
+        log(db, did, model=None, pool="template", ok=False, error=f"e{i}", created_at=start + timedelta(seconds=i))
+    alert = client.get("/api/llm/status").json()["alert"]
+    assert (alert["count"], alert["template"], alert["last_error"]) == (205, 205, "e204")

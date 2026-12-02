@@ -10,6 +10,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from google.cloud import firestore
 
+from app.auth import allowed
 from app.config import Settings
 from app.connectors.base import Connector
 from app.connectors.registry import get_connector
@@ -29,7 +30,7 @@ from app.services import bio, instagram, integrations, tiktok, youtube
 from app.services.drafts import expire_stale_drafts
 from app.store import Db, catalog, drafts, jobs
 from app.store.records import JobRun
-from app.store.users import all_uids, get_setting
+from app.store.users import all_uids, get_setting, user
 from app.timeutil import now_utc
 
 log = logging.getLogger(__name__)
@@ -74,7 +75,7 @@ def _drafts(db: Db, ctx: JobContext):
 
 def _publish(db: Db, ctx: JobContext):
     now = now_utc()
-    if not drafts.due(db, now):
+    if not drafts.due(db, now, limit=1):
         return "0 posts published"  # the usual tick: one query, no logins read
     try:
         count = publish_due(db, ctx.connector, ctx.publishers, now)
@@ -255,9 +256,14 @@ def missed_jobs(db: Db, now: datetime) -> list[str]:
     return missed
 
 
-def load_status(client: firestore.Client) -> list[str]:
+def people(client: firestore.Client, settings: Settings) -> list[str]:
+    """Everyone who signed in and is still on ALLOWED_EMAILS: taking an email off the list stops their jobs too."""
+    return [uid for uid in all_uids(client) if allowed(user(Db(client, uid)).get("email"), settings)]
+
+
+def load_status(client: firestore.Client, settings: Settings) -> list[str]:
     """Fill STATUS from each person's stored job status (one read per job per person). Returns the uids."""
-    uids = all_uids(client)
+    uids = people(client, settings)
     for uid in uids:
         for run in jobs.statuses(Db(client, uid)):
             STATUS[(uid, run.job_name)] = run
@@ -298,6 +304,6 @@ def build_scheduler(client: firestore.Client, settings: Settings) -> BackgroundS
         # After downtime each job runs once at most, never a burst of catch-up runs.
         job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": 3600},
     )
-    for uid in all_uids(client):
+    for uid in people(client, settings):
         sync_user_jobs(scheduler, client, uid, settings)
     return scheduler

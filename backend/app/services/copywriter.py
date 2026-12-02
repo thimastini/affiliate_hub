@@ -171,7 +171,7 @@ def write_copy(db: Db, draft: Draft, client: Client | None, mode: Mode = "auto",
                     reason = outcome
                     continue
                 _apply(draft, outcome.data, outcome.model, pool, now)
-                drafts.save(db, draft)
+                drafts.update(db, draft, "content", "headline", "text")
                 return pool
             if out_of_time or capped:
                 break
@@ -182,7 +182,7 @@ def write_copy(db: Db, draft: Draft, client: Client | None, mode: Mode = "auto",
         raise CopyUnavailable(reason)
     _apply(draft, template_content(product), None, "template", now)
     _log(db, draft, "template", None, False, reason)
-    drafts.save(db, draft)
+    drafts.update(db, draft, "content", "headline", "text")
     return "template"
 
 

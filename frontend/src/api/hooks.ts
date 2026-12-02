@@ -40,7 +40,7 @@ const productsQuery = (params: { q: string; nicheId: string | null; sort: string
   queryOptions({
     queryKey: ["products", params],
     queryFn: () => {
-      const qs = new URLSearchParams({ sort: params.sort, limit: "100" });
+      const qs = new URLSearchParams({ sort: params.sort, limit: "50" });
       if (params.q) qs.set("q", params.q);
       if (params.nicheId !== null) qs.set("niche_id", params.nicheId);
       return api.get<{ total: number; items: Product[] }>(`/products?${qs}`);
@@ -51,7 +51,7 @@ export const draftsQuery = (status: DraftStatus) =>
   queryOptions({ queryKey: ["drafts", status], queryFn: () => api.get<Draft[]>(`/drafts?status=${status}`) });
 
 const postsQuery = (includeFixture: boolean) =>
-  queryOptions({ queryKey: ["posts", includeFixture], queryFn: () => api.get<Post[]>(`/posts?limit=100&include_fixture=${includeFixture}`) });
+  queryOptions({ queryKey: ["posts", includeFixture], queryFn: () => api.get<Post[]>(`/posts?limit=50&include_fixture=${includeFixture}`) });
 
 const jobsQuery = queryOptions({ queryKey: ["jobs"], queryFn: () => api.get<Job[]>("/jobs") });
 const settingsQuery = queryOptions({ queryKey: ["settings"], queryFn: () => api.get<SettingsData>("/settings") });

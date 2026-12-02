@@ -13,7 +13,11 @@ index("drafts", ("status", "ASCENDING"), ("created_at", "DESCENDING"))
 index("drafts", ("status", "ASCENDING"), ("created_at", "ASCENDING"))
 index("drafts", ("status", "ASCENDING"), ("scheduled_for", "ASCENDING"))
 index("llmCalls", ("pool", "ASCENDING"), ("billed", "ASCENDING"), ("created_at", "ASCENDING"))
-LIST_LIMIT = 100
+# The AI alert: counts over a created_at range, and the newest fallback.
+index("llmCalls", ("pool", "ASCENDING"), ("created_at", "ASCENDING"))
+index("llmCalls", ("pool", "ASCENDING"), ("created_at", "DESCENDING"))
+index("llmCalls", ("pool", "ASCENDING"), ("ok", "ASCENDING"), ("created_at", "ASCENDING"))
+LIST_LIMIT = 50  # each listed draft also reads its product
 
 
 def get(db: Db, draft_id: str) -> Draft | None:
@@ -30,6 +34,13 @@ def save(db: Db, d: Draft) -> Draft:
     return d
 
 
+def update(db: Db, d: Draft, *names: str) -> Draft:
+    """Write only these fields: a long-running job never undoes a change made meanwhile (status, media, AI cost)."""
+    body = dump(d)
+    db.col("drafts").document(d.id).update({n: body[n] for n in names})
+    return d
+
+
 def delete(db: Db, draft_id: str) -> None:
     db.col("drafts").document(draft_id).delete()
 
@@ -39,7 +50,7 @@ def _status(status: str):
 
 
 def list_drafts(db: Db, status: str | None) -> list[Draft]:
-    """Up to 100 drafts, scheduled ones first (soonest first), then the newest."""
+    """Up to 50 drafts, scheduled ones first (soonest first), then the newest."""
     query = db.col("drafts")
     if status:
         query = query.where(filter=_status(status))
@@ -62,9 +73,11 @@ def counts(db: Db) -> dict[str, int]:
     return out
 
 
-def due(db: Db, now: datetime) -> list[Draft]:
+def due(db: Db, now: datetime, limit: int | None = None) -> list[Draft]:
     query = (db.col("drafts").where(filter=_status("approved"))
              .where(filter=FieldFilter("scheduled_for", "<=", encode(now))).order_by("scheduled_for"))
+    if limit:
+        query = query.limit(limit)
     return [load(Draft, s) for s in query.stream()]
 
 
@@ -99,6 +112,27 @@ def llm_calls(db: Db, limit: int = 20, since: datetime | None = None) -> list[Ll
         query = query.where(filter=FieldFilter("created_at", ">", encode(since)))
     query = query.order_by("created_at", direction=firestore.Query.DESCENDING).limit(limit)
     return [load(LlmCall, s) for s in query.stream()]
+
+
+def alert_counts(db: Db, since: datetime | None, count_paid: bool) -> dict:
+    """Template fallbacks (and paid copy, when free models should write) since the last ack.
+
+    Count queries cost one read per 1,000 calls, so the always-visible banner stays cheap.
+    """
+    def calls(*filters):
+        query = db.col("llmCalls")
+        for f in filters + ((FieldFilter("created_at", ">", encode(since)),) if since else ()):
+            query = query.where(filter=f)
+        return query
+
+    template = calls(FieldFilter("pool", "==", "template"))
+    paid = calls(FieldFilter("pool", "==", "paid"), FieldFilter("ok", "==", True))
+    latest = list(template.order_by("created_at", direction=firestore.Query.DESCENDING).limit(1).stream())
+    return {
+        "template": int(template.count().get()[0][0].value),
+        "paid": int(paid.count().get()[0][0].value) if count_paid else 0,
+        "last_error": latest[0].get("error") if latest else None,  # fallbacks carry what went wrong
+    }
 
 
 def paid_calls_since(db: Db, since: datetime) -> int:

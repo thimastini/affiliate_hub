@@ -16,13 +16,13 @@ describe("nextStatusPoll", () => {
   it("checks again just after the free models come back", () => {
     expect(nextStatusPoll(false, "2026-12-01T15:00:20Z", now)).toBe(21_000);
   });
-  it("never polls faster than every 5 s or slower than every 60 s", () => {
+  it("never polls faster than every 5 s or slower than every 15 min", () => {
     expect(nextStatusPoll(false, "2026-12-01T15:00:00Z", now)).toBe(5_000);
-    expect(nextStatusPoll(false, "2026-12-01T18:00:00Z", now)).toBe(60_000);
+    expect(nextStatusPoll(false, "2026-12-01T18:00:00Z", now)).toBe(900_000);
   });
-  it("polls every minute when free models are fine or have no known return time", () => {
-    expect(nextStatusPoll(true, null, now)).toBe(60_000);
-    expect(nextStatusPoll(false, null, now)).toBe(60_000);
+  it("doesn't poll when free models are fine or have no known return time", () => {
+    expect(nextStatusPoll(true, null, now)).toBe(false);
+    expect(nextStatusPoll(false, null, now)).toBe(false);
   });
 });
 
