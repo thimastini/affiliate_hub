@@ -9,3 +9,6 @@ frontend/dist/
 
 # Public link-in-bio page written by the app (prod: /opt/apps/affiliate_hub/bio)
 bio/
+
+# Firebase emulator logs
+*-debug.log

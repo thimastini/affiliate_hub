@@ -1,3 +1,6 @@
+import os
+
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -56,3 +59,18 @@ def client(session_factory, session):
     app.state.run_in_background = lambda fn, *args: fn(*args)
     with TestClient(app) as c:
         yield c
+
+
+EMULATOR_PROJECT = "demo-fid-affiliate-hub"
+
+
+@pytest.fixture
+def fs():
+    """Firestore on the local emulator, wiped before each test. Never the real project."""
+    host = os.environ.get("FIRESTORE_EMULATOR_HOST")
+    if not host:
+        pytest.exit("run the tests under the Firebase emulators: see docs/superpowers/plans/2026-12-02-phase1-firestore-login.md")
+    from google.cloud import firestore
+
+    httpx.delete(f"http://{host}/emulator/v1/projects/{EMULATOR_PROJECT}/databases/(default)/documents").raise_for_status()
+    return firestore.Client(project=EMULATOR_PROJECT)

@@ -17,9 +17,30 @@ services:
       WATCHFILES_FORCE_POLLING: "true"
       TZ: America/Sao_Paulo
       DATABASE_URL: sqlite:////app/data/hub.db
+      # Local runs use the Firebase emulators (test accounts only), never the real project.
+      FIRESTORE_EMULATOR_HOST: emulators:8080
+      FIREBASE_AUTH_EMULATOR_HOST: emulators:9099
+      GOOGLE_CLOUD_PROJECT: demo-fid-affiliate-hub
     ports:
       - "127.0.0.1:8000:8000"
     command: uv run uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload
+    depends_on:
+      - emulators
+
+  emulators:
+    image: node:24-trixie-slim  # trixie ships Java 21, which the Firestore emulator needs
+    working_dir: /work
+    volumes:
+      - ./firebase.json:/work/firebase.json:ro
+      - ./firestore.rules:/work/firestore.rules:ro
+      - ./firestore.indexes.json:/work/firestore.indexes.json:ro
+      - firebase_cache:/root/.cache/firebase
+    command: >
+      sh -c "apt-get update -qq && apt-get install -y -qq openjdk-21-jre-headless >/dev/null &&
+             npx -y firebase-tools@15 emulators:start --only auth,firestore --project demo-fid-affiliate-hub"
+    ports:
+      - "127.0.0.1:9099:9099"
+      - "127.0.0.1:8080:8080"
 
   frontend:
     image: node:24-slim
@@ -37,6 +58,7 @@ services:
       - backend
 
 volumes:
+  firebase_cache:
   frontend_node_modules:
   backend_venv:
   uv_cache:
