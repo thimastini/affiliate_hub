@@ -139,7 +139,7 @@ def test_legal_pages_are_written_with_the_fixed_owner_and_contact(tmp_path):
     assert "Política de privacidade" in page and "LGPD" in page and "Termos de uso" in terms
     for html in (page, terms):
         assert "mantidos por FID Game Studio" in html or "mantido por FID Game Studio" in html
-        assert "mailto:fidgamestudio@gmail.com" in html
+        assert "mailto:support@fiders.com.br" in html
 
 
 def test_owner_and_contact_are_no_longer_settings(client):
@@ -179,9 +179,9 @@ def test_privacy_covers_the_hub_app_and_its_connected_accounts():
     for must in ("FID Achadinhos Hub", get_settings().hub_url, "Google", "Firestore",  # who signs in, where data lives
                  "Pinterest", "pins:write", "Instagram", "TikTok", "YouTube",  # connected accounts and permissions
                  "Desconectar", "90 dias",  # how to remove access, how long things are kept
-                 'lang="en"', "Privacy policy (English)", "We never sell", "mailto:fidgamestudio@gmail.com"):
+                 'lang="en"', "Privacy policy (English)", "We never sell", "mailto:support@fiders.com.br"):
         assert must in html, must
-    assert html.count("mailto:fidgamestudio@gmail.com") == 2  # Portuguese and English both give the contact
+    assert html.count("mailto:support@fiders.com.br") == 2  # Portuguese and English both give the contact
 
 
 def test_terms_cover_the_hub_app():

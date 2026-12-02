@@ -51,7 +51,7 @@ DEFAULTS = {
 }
 # Who runs the page and the hub (the LGPD controller), named in the privacy policy and terms.
 OWNER = "FID Game Studio"
-CONTACT_EMAIL = "fidgamestudio@gmail.com"
+CONTACT_EMAIL = "support@fiders.com.br"
 FONTS = {"display.woff2": "bricolage-grotesque-latin-wght-normal-", "body.woff2": "figtree-latin-wght-normal-"}
 
 
