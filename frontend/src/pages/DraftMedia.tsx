@@ -31,7 +31,11 @@ const VIDEO_TYPES = "video/mp4,video/quicktime,video/webm";
 const TELEGRAM_VIDEO_MAX = 50 * 1024 * 1024; // publishers/telegram.TELEGRAM_VIDEO_MAX
 
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+/** "6 s" or "1 min 05 s": a unit reads better than a bare 0:06 next to the size. */
+const length = (seconds: number) => {
+  const s = Math.round(seconds);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`;
+};
 
 type Upload = { key: string; name: string; progress: number };
 
@@ -382,7 +386,7 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
       </div>
       <p className="nums truncate text-xs text-muted">
         {video.name}, {mb(video.size)}
-        {duration ? `, ${clock(duration)}` : ""}
+        {duration ? `, ${length(duration)}` : ""}
       </p>
       {video.size > TELEGRAM_VIDEO_MAX && (
         <p className="flex items-start gap-1.5 rounded-md bg-warn/10 px-2 py-1.5 text-xs text-warn">
