@@ -28,6 +28,7 @@ import {
   useApproveDraft,
   useCopyLink,
   useDraftTexts,
+  useDraftCounts,
   useDrafts,
   useLlmStatus,
   usePatchDraft,
@@ -599,6 +600,7 @@ function DraftCard({ draft }: { draft: Draft }) {
 export default function Drafts() {
   const [status, setStatus] = useState<DraftStatus>("pending");
   const { data, isLoading, error } = useDrafts(status);
+  const { data: counts } = useDraftCounts();
   const qc = useQueryClient();
   const empty = emptyText[status];
 
@@ -614,9 +616,17 @@ export default function Drafts() {
               onPointerEnter={() => qc.prefetchQuery({ ...draftsQuery(t.status), staleTime: 10_000 })}
             >
               {t.label}
-              {status === t.status && data && (
-                <span className="nums rounded-full bg-raised px-1.5 text-xs leading-5 text-muted">{data.length}</span>
-              )}
+              {/* Every tab shows its count, in a badge sized for two digits, so switching tabs never
+                  changes their widths. */}
+              <span
+                className={cn(
+                  "nums min-w-[1.6rem] rounded-full px-1.5 text-center text-xs leading-5",
+                  status === t.status ? "bg-primary/15 text-primary-text" : "bg-raised text-muted",
+                  !counts && "invisible",
+                )}
+              >
+                {counts?.[t.status] ?? 0}
+              </span>
             </LineTabsTrigger>
           ))}
         </LineTabsList>

@@ -60,7 +60,11 @@ export function prefetchRoute(qc: QueryClient, path: string) {
   const opts = { staleTime: 10_000 }; // hovering back and forth doesn't refetch
   const routes: Record<string, () => unknown[]> = {
     "/": () => [qc.prefetchQuery({ ...overviewQuery(30, false), ...opts })],
-    "/rascunhos": () => [qc.prefetchQuery({ ...draftsQuery("pending"), ...opts }), qc.prefetchQuery({ ...llmStatusQuery, ...opts })],
+    "/rascunhos": () => [
+      qc.prefetchQuery({ ...draftsQuery("pending"), ...opts }),
+      qc.prefetchQuery({ ...draftCountsQuery, ...opts }),
+      qc.prefetchQuery({ ...llmStatusQuery, ...opts }),
+    ],
     "/produtos": () => [qc.prefetchQuery({ ...productsQuery(DEFAULT_PRODUCT_PARAMS), ...opts }), qc.prefetchQuery({ ...settingsQuery, ...opts })],
     "/publicados": () => [qc.prefetchQuery({ ...postsQuery(false), ...opts })],
     "/rotinas": () => [qc.prefetchQuery({ ...jobsQuery, ...opts })],
@@ -79,6 +83,13 @@ export const useOverview = (days: number, includeFixture: boolean) => useQuery(o
 export const useProducts = (params: { q: string; nicheId: number | null; sort: string }) => useQuery(productsQuery(params));
 
 export const useDrafts = (status: DraftStatus) => useQuery(draftsQuery(status));
+
+// Under ["drafts"], so every draft change (approve, reject, edit) refreshes the tab counts too.
+const draftCountsQuery = queryOptions({
+  queryKey: ["drafts", "counts"],
+  queryFn: () => api.get<Partial<Record<DraftStatus, number>>>("/drafts/counts"),
+});
+export const useDraftCounts = () => useQuery(draftCountsQuery);
 
 export const usePosts = (includeFixture: boolean) => useQuery(postsQuery(includeFixture));
 

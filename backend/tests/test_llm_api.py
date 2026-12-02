@@ -134,3 +134,10 @@ def test_published_drafts_say_when_they_went_out(client, session, did):
     got = client.get("/api/drafts?status=published").json()[0]["published_at"]
     assert got.startswith("2026-12-01T13:34")  # the bot's post, not the later hand copy
     assert client.get("/api/drafts?status=pending").json() == []
+
+
+def test_draft_counts_per_status(client, session, did):
+    session.get(Draft, did).status = "approved"
+    session.commit()
+    counts = client.get("/api/drafts/counts").json()
+    assert counts["approved"] == 1 and "published" not in counts

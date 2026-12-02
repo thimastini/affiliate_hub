@@ -85,6 +85,13 @@ def editable_draft(session: Session, draft_id: int) -> Draft:
     return d
 
 
+@router.get("/drafts/counts")
+def draft_counts(session: Session = Depends(get_session)):
+    """How many drafts each status tab holds."""
+    rows = session.execute(select(Draft.status, func.count(Draft.id)).group_by(Draft.status)).all()
+    return {status: n for status, n in rows}
+
+
 @router.get("/drafts")
 def list_drafts(status: str | None = None, session: Session = Depends(get_session)):
     stmt = select(Draft).order_by(Draft.scheduled_for.is_(None), Draft.scheduled_for, Draft.id.desc())

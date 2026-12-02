@@ -76,6 +76,9 @@
 }
 
 html {
+  /* Keep room for the scrollbar even when a page is short, so switching between a long and an empty
+     tab doesn't shift everything sideways. */
+  scrollbar-gutter: stable;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
