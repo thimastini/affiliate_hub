@@ -304,6 +304,235 @@ def _zen(rng: random.Random, beats: int) -> Loop:
     return loop
 
 
+def _chords(rng: random.Random, progressions: list[list[Chord]], beats: int, key: int):
+    """The chords of one progression in turn, each `beats / 4` long: yields (start beat, slot, root, voicing)."""
+    slot = beats / 4
+    for i, (root, voicing) in enumerate(rng.choice(progressions)):
+        yield i * slot, slot, root + key, [p + key for p in voicing]
+
+
+MINOR: list[list[Chord]] = [  # A minor and friends: i VI III VII, i iv VI V, i VII VI VII
+    [(45, [57, 60, 64]), (41, [53, 57, 60]), (48, [55, 60, 64]), (43, [55, 59, 62])],
+    [(45, [57, 60, 64]), (38, [57, 62, 65]), (41, [57, 60, 65]), (40, [56, 59, 64])],
+    [(45, [57, 60, 64]), (43, [55, 59, 62]), (41, [53, 57, 60]), (43, [55, 59, 62])],
+]
+MAJOR: list[list[Chord]] = [  # C major: I V vi IV, I vi IV V, IV I V vi
+    [(48, [60, 64, 67]), (43, [55, 59, 62]), (45, [57, 60, 64]), (41, [53, 57, 60])],
+    [(48, [60, 64, 67]), (45, [57, 60, 64]), (41, [53, 57, 60]), (43, [55, 59, 62])],
+    [(41, [53, 57, 60]), (48, [55, 60, 64]), (43, [55, 59, 62]), (45, [57, 60, 64])],
+]
+
+
+def _funk(rng: random.Random, beats: int) -> Loop:
+    """Funk brasileiro: the tamborzão on toms and kick, a low synth bass, brass stabs."""
+    key = rng.randint(-3, 3)
+    loop = Loop(programs={0: rng.choice([61, 62]), 1: rng.choice([38, 39])}, reverb={0: 30, 1: 0})
+    stabs = rng.choice([[1.5, 3.5], [0.75, 2.5], [1.5, 2.75, 3.5]])
+    for b, slot, root, voicing in _chords(rng, MINOR, beats, key):
+        for bar_beat in range(0, int(slot), 4):
+            loop.note(1, root - 12, b + bar_beat, 0.7, 100)
+            loop.note(1, root - 12, b + bar_beat + 1.5, 0.4, 90)
+            for x in stabs:
+                if bar_beat + x < slot:
+                    for p in voicing:
+                        loop.note(0, p + 12, b + bar_beat + x, 0.2, 75 + rng.randint(-6, 6))
+    for bar in range(beats // 4):
+        for x, drum, vel in ((0, 36, 110), (0.75, 45, 95), (1.5, 50, 90), (2, 36, 105), (2.75, 45, 95), (3.5, 50, 85)):
+            loop.note(DRUMS, drum, bar * 4 + x, 0.25, vel + rng.randint(-5, 5))
+        for x in (1, 3):
+            loop.note(DRUMS, 39, bar * 4 + x, 0.2, 90)  # clap
+    return loop
+
+
+def _sertanejo(rng: random.Random, beats: int) -> Loop:
+    """Sertanejo: strummed steel guitar, accordion, root-fifth acoustic bass."""
+    key = rng.randint(-3, 3)
+    loop = Loop(programs={0: 25, 1: 21, 2: 32}, reverb={0: 35, 1: 30, 2: 10})
+    ups = rng.choice([[0.5, 1.5, 2.5, 3.5], [1.5, 3.5], [0.5, 1.5, 3.5]])
+    for b, slot, root, voicing in _chords(rng, MAJOR, beats, key):
+        for q in range(int(slot)):
+            for k, p in enumerate(voicing + [voicing[0] + 12]):
+                loop.note(0, p, b + q + k * 0.015, 0.45, 70 + rng.randint(-6, 6))  # down strum
+            if q % 4 + 0.5 in ups:
+                for k, p in enumerate(reversed(voicing)):
+                    loop.note(0, p + 12, b + q + 0.5 + k * 0.012, 0.3, 50)  # up strum
+            loop.note(2, root - 12 + (7 if q % 2 else 0), b + q, 0.8, 85)
+        for p in voicing:
+            loop.note(1, p, b, slot - 0.1, 48)
+    for beat in range(beats):
+        loop.note(DRUMS, 36 if beat % 2 == 0 else 37, beat, 0.3, 80 if beat % 2 == 0 else 65)
+        loop.note(DRUMS, 70, beat + 0.5, 0.1, 45)
+    return loop
+
+
+def _trap(rng: random.Random, beats: int) -> Loop:
+    """Trap: half-time clap, fast hi-hats with rolls, long 808 bass, a dark pad and a sparse bell line."""
+    key = rng.randint(-3, 3)
+    loop = Loop(programs={0: rng.choice([90, 95, 89]), 1: 38, 2: rng.choice([11, 14, 9])}, reverb={0: 70, 1: 0, 2: 60})
+    for b, slot, root, voicing in _chords(rng, MINOR, beats, key):
+        for p in voicing:
+            loop.note(0, p, b, slot - 0.05, 45)
+        loop.note(1, root - 12, b, min(slot, 3) - 0.2, 110)
+        for e in range(0, int(slot * 2), 3):
+            loop.note(2, rng.choice(voicing) + 12, b + e / 2, 0.4, 55 + rng.randint(-8, 8))
+    roll = rng.randrange(beats // 4) * 4 + 3  # one bar ends in a hi-hat roll
+    for bar in range(beats // 4):
+        for x in rng.choice([[0, 2.5], [0, 0.75, 2.5], [0, 1.75, 2.5, 3.25]]):
+            loop.note(DRUMS, 36, bar * 4 + x, 0.3, 105)
+        loop.note(DRUMS, 39, bar * 4 + 2, 0.3, 100)  # half time: one clap a bar
+    for beat in range(beats):
+        steps = 6 if beat == roll else 2
+        for x in range(steps):
+            loop.note(DRUMS, 42, beat + x / steps, 0.08, 50 + (15 if x == 0 else 0) + rng.randint(-6, 6))
+    return loop
+
+
+def _jazz(rng: random.Random, beats: int) -> Loop:
+    """Jazz lounge: swung ride, walking acoustic bass, piano comping seventh chords."""
+    progressions: list[list[Chord]] = [  # ii V I vi, I vi ii V, iii vi ii V
+        [(38, [53, 57, 60, 64]), (43, [53, 57, 59, 64]), (36, [52, 55, 59, 62]), (45, [52, 55, 60, 64])],
+        [(36, [52, 55, 59, 62]), (45, [52, 55, 60, 64]), (38, [53, 57, 60, 64]), (43, [53, 57, 59, 64])],
+        [(40, [50, 55, 59, 62]), (45, [52, 55, 60, 64]), (38, [53, 57, 60, 64]), (43, [53, 57, 59, 64])],
+    ]
+    key = rng.randint(-3, 3)
+    loop = Loop(programs={0: rng.choice([0, 4]), 1: 32}, reverb={0: 45, 1: 15})
+    comp = rng.choice([[0.67, 2.67], [1.67, 3], [0, 1.67, 3.67]])
+    for b, slot, root, voicing in _chords(rng, progressions, beats, key):
+        walk = [root, root + rng.choice([2, 4]), root + 7, root + rng.choice([9, 5, 11])]
+        for q in range(int(slot)):
+            loop.note(1, walk[q % 4] - 12, b + q, 0.9, 80 + rng.randint(-6, 6))
+            if q % 4 in [int(c) for c in comp]:
+                x = next(c for c in comp if int(c) == q % 4) - q % 4
+                for p in voicing:
+                    loop.note(0, p, b + q + x, 0.5, 55 + rng.randint(-6, 6))
+    for beat in range(beats):
+        loop.note(DRUMS, 51, beat, 0.3, 60 + (8 if beat % 2 else 0))  # ride
+        if beat % 2:
+            loop.note(DRUMS, 51, beat + 0.67, 0.2, 45)
+            loop.note(DRUMS, 44, beat, 0.2, 55)  # hi-hat pedal
+        loop.note(DRUMS, 38, beat + 0.67, 0.1, 18 + rng.randint(0, 10))  # brushes
+    return loop
+
+
+def _reggae(rng: random.Random, beats: int) -> Loop:
+    """Reggae: one drop on beat three, organ and guitar skanking off the beat, a round bass."""
+    key = rng.randint(-3, 3)
+    loop = Loop(programs={0: 16, 1: 27, 2: rng.choice([33, 34])}, reverb={0: 40, 1: 30, 2: 10})
+    for b, slot, root, voicing in _chords(rng, rng.choice([MAJOR, MINOR]), beats, key):
+        for q in range(int(slot)):
+            for p in voicing:
+                loop.note(0, p, b + q + 0.5, 0.25, 55)  # bubble
+                if q % 2:
+                    loop.note(1, p + 12, b + q, 0.15, 70)  # skank
+        line = rng.choice([[(0, 0), (1.5, 7), (2, 12), (3, 10)], [(0, 0), (0.5, 0), (2, 7), (3.5, 5)]])
+        for start in range(0, int(slot), 4):
+            for x, step in line:
+                if start + x < slot:
+                    loop.note(2, root - 12 + step, b + start + x, 0.45, 95)
+    for bar in range(beats // 4):
+        loop.note(DRUMS, 36, bar * 4 + 2, 0.3, 100)
+        loop.note(DRUMS, 37, bar * 4 + 2, 0.3, 90)  # the one drop
+        for e in range(8):
+            loop.note(DRUMS, 42, bar * 4 + e / 2 + (0.08 if e % 2 else 0), 0.1, 50 if e % 2 == 0 else 35)
+    return loop
+
+
+def _disco(rng: random.Random, beats: int) -> Loop:
+    """Disco: four on the floor, open hi-hats off the beat, octave bass, string stabs, muted guitar."""
+    key = rng.randint(-3, 3)
+    loop = Loop(programs={0: rng.choice([48, 49]), 1: rng.choice([38, 33]), 2: 28}, reverb={0: 60, 1: 10, 2: 20})
+    for b, slot, root, voicing in _chords(rng, rng.choice([MINOR, MAJOR]), beats, key):
+        for e in range(int(slot * 2)):
+            loop.note(1, root - 12 + (12 if e % 2 else 0), b + e / 2, 0.4, 95)
+        for x in rng.choice([[0, 1.5], [1.5, 3.5], [0, 2.5]]):
+            if x < slot:
+                for p in voicing:
+                    loop.note(0, p + 12, b + x, 0.35, 70)
+        for e in range(int(slot * 4)):
+            if e % 4 != 0:
+                loop.note(2, voicing[e % 3], b + e / 4, 0.1, 45 + rng.randint(-6, 6))
+    for beat in range(beats):
+        loop.note(DRUMS, 36, beat, 0.3, 105)
+        loop.note(DRUMS, 46, beat + 0.5, 0.25, 65)
+        if beat % 2:
+            loop.note(DRUMS, 39, beat, 0.3, 85)
+    return loop
+
+
+def _cinematic(rng: random.Random, beats: int) -> Loop:
+    """Cinematic: held strings, a pizzicato ostinato, horns on long notes, timpani on the downbeats."""
+    key = rng.randint(-3, 3)
+    loop = Loop(programs={0: rng.choice([48, 49]), 1: 45, 2: 60, 3: 47}, reverb={0: 90, 1: 40, 2: 80, 3: 60})
+    for b, slot, root, voicing in _chords(rng, MINOR, beats, key):
+        for p in [root - 12, *voicing]:
+            loop.note(0, p, b, slot - 0.05, 60)
+        for e in range(int(slot * 2)):
+            loop.note(1, voicing[e % 3] - 12, b + e / 2, 0.3, 60 + (15 if e % 2 == 0 else 0))
+        loop.note(2, rng.choice(voicing), b, slot - 0.2, 65)
+        loop.note(3, root - 12, b, 1, 95)
+        if slot >= 4:
+            loop.note(3, root - 12, b + slot - 0.5, 0.5, 70)
+    loop.note(DRUMS, 49, 0, 2, 70)  # one cymbal swell at the top
+    return loop
+
+
+def _kids(rng: random.Random, beats: int) -> Loop:
+    """Infantil: a music-box tune, xylophone, pizzicato bass, light claps."""
+    key = rng.randint(-3, 3)
+    loop = Loop(programs={0: 10, 1: 13, 2: 45}, reverb={0: 50, 1: 30, 2: 20})
+    for b, slot, root, voicing in _chords(rng, MAJOR, beats, key):
+        tones = voicing + [voicing[0] + 12]
+        for e in range(int(slot * 2)):
+            loop.note(0, rng.choice(tones) + 12, b + e / 2, 0.45, 65 + rng.randint(-6, 6))
+        for q in range(int(slot)):
+            loop.note(1, voicing[q % 3], b + q + 0.5, 0.3, 55)
+            loop.note(2, root - 12 + (7 if q % 2 else 0), b + q, 0.5, 80)
+    for beat in range(beats):
+        loop.note(DRUMS, 36 if beat % 2 == 0 else 39, beat, 0.2, 70)
+        loop.note(DRUMS, 70, beat + 0.5, 0.1, 40)
+    return loop
+
+
+def _christmas(rng: random.Random, beats: int) -> Loop:
+    """Natal: celesta, sleigh-bell eighths, tubular bells on the downbeats, warm strings."""
+    key = rng.randint(-3, 3)
+    loop = Loop(programs={0: 8, 1: 14, 2: 49, 3: 45}, reverb={0: 60, 1: 70, 2: 80, 3: 20})
+    for b, slot, root, voicing in _chords(rng, MAJOR, beats, key):
+        tones = voicing + [voicing[0] + 12]
+        order = rng.choice([tones, tones[::-1], tones[:2] + tones[3:] + tones[2:3]])
+        for e in range(int(slot * 2)):
+            loop.note(0, order[e % 4] + 12, b + e / 2, 0.4, 60 + rng.randint(-6, 6))
+        loop.note(1, voicing[0] + 12, b, 1.5, 55)
+        for p in voicing:
+            loop.note(2, p, b, slot - 0.05, 45)
+        for q in range(int(slot)):
+            loop.note(3, root - 12, b + q, 0.4, 75)
+    for beat in range(beats):
+        for x in (0, 0.5):
+            loop.note(DRUMS, 54, beat + x, 0.1, 55 if x == 0 else 40)  # tambourine for sleigh bells
+        if beat % 2 == 0:
+            loop.note(DRUMS, 36, beat, 0.2, 60)
+    return loop
+
+
+def _piano(rng: random.Random, beats: int) -> Loop:
+    """Piano: solo piano arpeggios over a soft pad, no drums."""
+    progressions: list[list[Chord]] = [  # Imaj7 vi7 IVmaj7 V, IVmaj7 Imaj7 vi7 V
+        [(36, [52, 55, 59, 64]), (45, [52, 55, 60, 64]), (41, [53, 57, 60, 64]), (43, [55, 59, 62, 67])],
+        [(41, [53, 57, 60, 64]), (36, [52, 55, 59, 64]), (45, [52, 55, 60, 64]), (43, [55, 59, 62, 67])],
+    ]
+    key = rng.randint(-3, 3)
+    loop = Loop(programs={0: 0, 1: rng.choice([89, 88])}, reverb={0: 70, 1: 90})
+    shape = rng.choice([[0, 1, 2, 3, 2, 1, 2, 3], [0, 2, 1, 3, 2, 3, 1, 2], [0, 1, 2, 3, 3, 2, 1, 0]])
+    for b, slot, root, voicing in _chords(rng, progressions, beats, key):
+        loop.note(0, root - 12, b, slot - 0.1, 55)
+        for e in range(int(slot * 2)):
+            loop.note(0, voicing[shape[e % 8]], b + e / 2, 1.0, 45 + rng.randint(-6, 6))
+        for p in voicing[:3]:
+            loop.note(1, p - 12, b, slot - 0.05, 35)
+    return loop
+
+
 @dataclass(frozen=True)
 class Style:
     name: str
@@ -316,7 +545,7 @@ class Style:
 # ("eletrodom" is home before "eletr" is tech; "Computadores e Acessórios" is tech before "acessori" is pop).
 STYLES = {
     "lofi": Style("Lo-fi", (60, 95), _lofi,
-                  ("casa", "cozinha", "decor", "organiz", "lar", "jardim", "livro", "papelaria", "banho", "eletrodom",
+                  ("casa", "cozinha", "decor", "organiz", "lar", "jardim", "papelaria", "banho", "eletrodom",
                    "cama", "moveis", "utilidade")),
     "synthwave": Style("Synthwave", (100, 135), _synthwave,
                        ("tech", "eletr", "celular", "dispositiv", "comput", "informat", "gadget", "camera", "drone",
@@ -326,10 +555,22 @@ STYLES = {
     "house": Style("House", (115, 130), _house, ("esporte", "fitness", "academia", "treino", "suplement", "bike")),
     "bossa": Style("Bossa nova", (100, 140), _bossa, ("viage", "bagage", "mala", "praia", "verao", "turism")),
     "playful": Style("Divertido", (100, 130), _playful,
-                     ("pet", "animai", "cachorro", "gato", "infantil", "bebe", "brinquedo", "hobb", "colec", "festa",
-                      "crianc")),
+                     ("pet", "animai", "cachorro", "gato", "hobb", "colec")),
     "elegant": Style("Elegante", (68, 100), _elegant, ("relogio", "joia", "semijoia", "luxo", "vinho", "oculo")),
     "zen": Style("Zen", (60, 82), _zen, ("saude", "massag", "yoga", "spa", "sono", "medit", "relax", "aromat")),
+    "funk": Style("Funk", (120, 160), _funk, ("funk", "baile", "biquin", "lingerie", "intim")),
+    "sertanejo": Style("Sertanejo", (80, 130), _sertanejo,
+                       ("agro", "rural", "fazenda", "country", "pesca", "camping", "churrasc", "sertanej")),
+    "trap": Style("Trap", (120, 160), _trap, ("tenis", "sneaker", "streetwear", "street", "skate")),
+    "jazz": Style("Jazz", (90, 130), _jazz, ("cafe", "drink", "bebida", "gourmet", "chocolate", "adega")),
+    "reggae": Style("Reggae", (64, 100), _reggae, ("surf", "piscina", "tropical", "reggae", "havaian")),
+    "disco": Style("Disco", (110, 130), _disco, ("festa", "balada", "danca", "disco", "fantasia")),
+    "cinematic": Style("Épico", (64, 100), _cinematic,
+                       ("lancamento", "premium", "tv", "televis", "projetor", "theater")),
+    "kids": Style("Infantil", (90, 130), _kids,
+                  ("infantil", "bebe", "brinquedo", "crianc", "kids", "boneca", "maternid", "escolar")),
+    "christmas": Style("Natal", (96, 130), _christmas, ("natal", "natalin", "presente", "panetone")),
+    "piano": Style("Piano", (60, 82), _piano, ("livro", "leitura", "piano", "artesanat", "pintura")),
     "pop": Style("Pop", (105, 165), _pop,
                  ("beleza", "moda", "maquiagem", "skin", "cabelo", "perfum", "roupa", "calcad", "bolsa", "acessori")),
 }

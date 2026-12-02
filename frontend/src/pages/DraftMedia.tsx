@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -21,10 +22,10 @@ import {
   X,
 } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { type DragEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type DragEvent, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { type Draft, type DraftMediaItem, noteStatus } from "../api/client";
-import { useDeleteMedia, useMediaFromProduct, useReorderMedia, useVideoMusic } from "../api/hooks";
+import { useDeleteMedia, useMediaFromProduct, useReorderMedia, useSettings, useVideoMusic } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { Segmented, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from "../components/ui/controls";
 import { cn } from "../lib/utils";
@@ -328,32 +329,81 @@ function Photos({ draft, editable }: { draft: Draft; editable: boolean }) {
 
 const BARS = 10;
 
-/** The music on a video the hub made: on or off, a new track, and the volume it gets published with. */
-function MusicPanel(props: { draftId: string; video: DraftMediaItem; editable: boolean; onNewTrack: () => void }) {
-  const { draftId, video, editable, onNewTrack } = props;
+/** The music on a video the hub made: on or off, its mood, a new track, and the volume it gets published with.
+ *  `onLevel` turns the player down right away; the published file is mixed again once the volume rests. */
+function MusicPanel(props: {
+  draftId: string;
+  video: DraftMediaItem;
+  editable: boolean;
+  onNewTrack: () => void;
+  onLevel: (percent: number) => void;
+}) {
+  const { draftId, video, editable, onNewTrack, onLevel } = props;
   const music = video.music!;
   const change = useVideoMusic();
+  const moods = useSettings().data?.moods ?? [];
   const [volume, setVolume] = useState(music.volume);
-  const send = (body: { on?: boolean; volume?: number; regenerate?: boolean }, done?: string) =>
+  const send = (body: { on?: boolean; volume?: number; regenerate?: boolean; mood?: string }, done?: string) =>
     change.mutate({ draftId, id: video.id, ...body }, { onSuccess: () => done && toast(done), onError: (e) => toast.error(e.message) });
-  // The volume is mixed into the file: wait until the slider rests before mixing again.
+  // One mix at a time, once the volume rests: the last level wins.
   useEffect(() => {
-    if (volume === music.volume) return;
+    if (change.isPending || volume === music.volume) return;
     const t = setTimeout(() => send({ volume }), 500);
     return () => clearTimeout(t);
-  }, [volume]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [volume, change.isPending, music.volume]); // eslint-disable-line react-hooks/exhaustive-deps
+  const level = (percent: number) => {
+    setVolume(percent);
+    onLevel(percent);
+  };
+  // The bar under the pointer, so a click on the 4th bar is 40%, wherever in the bar it lands.
+  const pick = (e: PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const bar = Math.ceil(((e.clientX - box.left) / box.width) * BARS);
+    level(Math.min(BARS, Math.max(0, bar)) * (100 / BARS));
+  };
   const busy = change.isPending || !editable;
 
   return (
     <div className="space-y-3 rounded-lg bg-bg/60 p-3 ring-1 ring-line">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="flex items-center gap-2 text-sm font-semibold">
-          <Switch checked={music.on} disabled={busy} onCheckedChange={(on) => send({ on }, on ? "Música de volta" : "Música removida")} />
-          <Music className="size-4 text-primary" /> Música
-          <span className="nums text-xs font-normal text-muted">
-            {music.style}, {Math.round(music.bpm)} BPM
-          </span>
-        </label>
+        <div className="flex min-w-0 items-center gap-2">
+          <Switch
+            checked={music.on}
+            disabled={busy}
+            aria-label="Música"
+            onCheckedChange={(on) => {
+              onLevel(on ? volume : 0);
+              send({ on }, on ? "Música de volta" : "Música removida");
+            }}
+          />
+          <Music className="size-4 shrink-0 text-primary" />
+          <span className="text-sm font-semibold">Música</span>
+          {moods.length ? (
+            <label className="relative inline-flex items-center rounded-md ring-1 ring-line transition-colors hover:ring-primary/60 has-[select:focus-visible]:ring-2 has-[select:focus-visible]:ring-primary">
+              <select
+                aria-label="Estilo da música"
+                value={music.mood}
+                disabled={busy}
+                onChange={(e) => {
+                  const mood = moods.find((m) => m.value === e.target.value);
+                  onNewTrack();
+                  send({ mood: e.target.value }, `Música nova: ${mood?.label ?? ""}`);
+                }}
+                className="cursor-pointer appearance-none bg-transparent py-0.5 pr-6 pl-2 text-xs font-semibold text-ink outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {moods.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-1.5 size-3.5 text-muted" />
+            </label>
+          ) : (
+            <span className="text-xs text-muted">{music.style}</span>
+          )}
+          <span className="nums text-xs whitespace-nowrap text-muted">{Math.round(music.bpm)} BPM</span>
+        </div>
         <Button
           size="sm"
           variant="ghost"
@@ -371,8 +421,20 @@ function MusicPanel(props: { draftId: string; video: DraftMediaItem; editable: b
           <span className="text-xs font-semibold text-muted" id={`vol-${video.id}`}>
             Volume
           </span>
-          {/* Rising bars light up to the level; a native range input on top does the work (keys, screen readers). */}
-          <div className="relative h-7 flex-1 rounded-sm ring-offset-2 ring-offset-surface has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-primary">
+          {/* Rising bars light up to the level. The pointer picks a bar; a native range underneath serves keys and
+              screen readers. */}
+          <div
+            onPointerDown={(e) => {
+              if (!editable) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              pick(e);
+            }}
+            onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && pick(e)}
+            className={cn(
+              "relative h-7 flex-1 touch-none rounded-sm ring-offset-2 ring-offset-surface has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-primary",
+              editable ? "cursor-pointer" : "cursor-not-allowed",
+            )}
+          >
             <div aria-hidden="true" className="absolute inset-0 flex items-end gap-1">
               {Array.from({ length: BARS }, (_, i) => (
                 <span
@@ -389,13 +451,13 @@ function MusicPanel(props: { draftId: string; video: DraftMediaItem; editable: b
               type="range"
               min={0}
               max={100}
-              step={10}
+              step={100 / BARS}
               value={volume}
-              disabled={busy}
+              disabled={!editable}
               aria-labelledby={`vol-${video.id}`}
               aria-valuetext={`${volume}%`}
-              onChange={(e) => setVolume(Number(e.target.value))}
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+              onChange={(e) => level(Number(e.target.value))}
+              className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
             />
           </div>
           <span className="nums w-10 text-right text-xs font-semibold">{volume}%</span>
@@ -440,12 +502,14 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
     );
   }
 
+  const src = video.music?.preview ?? video.url;
   return (
     <div className="space-y-3">
+      {/* With hub music it plays the track at full volume and turns itself down: a volume change keeps the file. */}
       <video
-        key={video.id}
+        key={src}
         ref={ref}
-        src={video.url}
+        src={src}
         controls
         playsInline
         preload="metadata"
@@ -453,6 +517,7 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
         onLoadedMetadata={(e) => {
           setDuration(e.currentTarget.duration);
           e.currentTarget.playbackRate = Number(speed);
+          if (video.music) e.currentTarget.volume = video.music.on ? video.music.volume / 100 : 0;
           if (playNext.current) {
             playNext.current = false;
             void e.currentTarget.play().catch(() => {});
@@ -473,7 +538,16 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
           <Repeat className="size-3.5" /> Repetir
         </label>
       </div>
-      {video.music && <MusicPanel key={`music-${video.id}`} draftId={draft.id} video={video} editable={editable} onNewTrack={() => (playNext.current = true)} />}
+      {video.music && (
+        <MusicPanel
+          key={`music-${video.music.preview}`}
+          draftId={draft.id}
+          video={video}
+          editable={editable}
+          onNewTrack={() => (playNext.current = true)}
+          onLevel={(percent) => ref.current && (ref.current.volume = percent / 100)}
+        />
+      )}
       <p className="nums truncate text-xs text-muted">
         {video.name}, {mb(video.size)}
         {duration ? `, ${length(duration)}` : ""}

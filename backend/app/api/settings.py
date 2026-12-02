@@ -1,3 +1,5 @@
+import unicodedata
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator, model_validator
 from app.auth import current_db
@@ -22,7 +24,8 @@ def get_all(db: Db = Depends(current_db), settings: Settings = Depends(get_setti
     # Only report whether secrets are set; never return their values.
     return {
         "niches": [niche_dict(n) for n in catalog.niches(db)],
-        "moods": [{"value": k, "label": s.name} for k, s in music.STYLES.items()],
+        "moods": sorted(({"value": k, "label": s.name} for k, s in music.STYLES.items()),
+                        key=lambda m: unicodedata.normalize("NFKD", m["label"]).lower()),  # Épico by the Es
         "schedules": saved_schedules(db),
         "posting_window": posting_window(db),
         "drafts_per_day": int(user(db).get("drafts_per_day") or DEFAULT_DRAFTS_PER_DAY),

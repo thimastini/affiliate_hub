@@ -194,5 +194,6 @@ def as_dict(draft_id: str, m: dict) -> dict:
     tune = m.get("music")  # only on videos the hub made (services/soundtrack.py)
     return {"id": m["file"], "kind": m["kind"], "url": f"/api/media/{draft_id}/{m['file']}", "size": m["size"],
             "name": m["original_name"], "content_type": m["content_type"],
-            "music": tune and {"on": tune["on"], "volume": tune["volume"], "bpm": tune["bpm"],
-                               "style": music.STYLES[tune["style"]].name}}
+            "music": tune and {"on": tune["on"], "volume": tune["volume"], "bpm": tune["bpm"], "mood": tune["style"],
+                               "style": music.STYLES[tune["style"]].name,
+                               "preview": f"/api/drafts/{draft_id}/music-preview?track={tune['seed']}"}}

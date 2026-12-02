@@ -119,7 +119,8 @@ def test_each_niche_can_have_its_own_music_mood(client):
     bad = client.put("/api/settings/niches", json=[{"name": "Beleza", "keywords": [], "mood": "heavy metal"}])
     assert bad.status_code == 422
     moods = client.get("/api/settings").json()["moods"]
-    assert {"value": "bossa", "label": "Bossa nova"} in moods and len(moods) == 10
+    assert {"value": "bossa", "label": "Bossa nova"} in moods and len(moods) == 20
+    assert [m["label"] for m in moods][:3] == ["8-bit", "Bossa nova", "Disco"]  # in alphabetical order
     r = client.put("/api/settings/posting-window", json={"start_hour": 9, "end_hour": 21, "interval_minutes": 30})
     assert r.status_code == 200
     assert client.get("/api/settings").json()["posting_window"]["start_hour"] == 9

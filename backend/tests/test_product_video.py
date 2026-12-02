@@ -166,14 +166,30 @@ def test_the_video_gets_music_that_can_be_regenerated_turned_off_and_set_softer(
         assert new["id"] != item["id"]  # a new file: the old one stays cached in browsers
         return new
 
-    assert soundtrack.DEFAULT_VOLUME == 50  # starts mid-way, room to go up or down
-    softer = change(video, volume=20)
-    assert softer["music"]["volume"] == 20 and _audio(client, softer)[1] < loud - 6
+    assert soundtrack.DEFAULT_VOLUME == 30  # under the voice of whoever reposts it, room to go up
+    softer = change(video, volume=10)
+    assert softer["music"]["volume"] == 10 and _audio(client, softer)[1] < loud - 6
+    # The player plays the music at full volume and turns it down itself: a volume change keeps its file.
+    preview = softer["music"]["preview"]
+    assert preview == video["music"]["preview"]
+    r = client.get(preview)
+    assert r.status_code == 200 and r.headers["content-type"] == "video/mp4"
+    full = tmp_path / "full.mp4"
+    full.write_bytes(r.content)
+    level = subprocess.run(["ffmpeg", "-i", str(full), "-af", "volumedetect", "-vn", "-f", "null", "-"],
+                           capture_output=True, text=True).stderr
+    assert float(level.split("mean_volume:")[1].split("dB")[0]) > _audio(client, softer)[1] + 10
     off = change(softer, on=False)
     assert off["music"]["on"] is False and _audio(client, off)[1] < -80  # only the silent track
     again = change(off, regenerate=True)
-    assert again["music"]["on"] is True and again["music"]["volume"] == 20
+    assert again["music"]["on"] is True and again["music"]["volume"] == 10
     assert client.patch(f"/api/drafts/{did}/media/{again['id']}/music", json={"volume": 101}).status_code == 422
+    assert again["music"]["preview"] != preview  # new music, new file for the player
+    zen = change(again, mood="zen")  # any mood, whatever the niche
+    assert (zen["music"]["mood"], zen["music"]["style"], zen["music"]["volume"]) == ("zen", "Zen", 10)
+    assert zen["music"]["preview"] != again["music"]["preview"]
+    assert client.patch(f"/api/drafts/{did}/media/{zen['id']}/music", json={"mood": "polka"}).status_code == 422
+    again = zen
 
     assert client.delete(again["url"]).status_code == 204
     assert not list(media_dir.rglob("soundtrack-*"))  # removing the video removes its music too

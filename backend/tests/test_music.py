@@ -21,7 +21,10 @@ needs_synth = pytest.mark.skipif(shutil.which("fluidsynth") is None or shutil.wh
     ("Hobbies e Coleções", "playful"), ("Jogos e Consoles", "chiptune"), ("Papelaria", "lofi"),
     ("Peças e Acessórios para Veículos", "rock"), ("Relógios", "elegant"), ("Saúde", "zen"),
     ("Viagens e Bagagens", "bossa"), ("Cozinha", "lofi"), ("Eletrônicos", "synthwave"), ("Outros", "lofi"),
-    (None, "lofi")])
+    (None, "lofi"), ("Moda Íntima", "funk"), ("Agro e Pesca", "sertanejo"), ("Tênis e Streetwear", "trap"),
+    ("Cafés e Bebidas", "jazz"), ("Surf e Piscina", "reggae"), ("Festas e Fantasias", "disco"),
+    ("TVs e Projetores", "cinematic"), ("Bebês e Brinquedos", "kids"), ("Bonecas", "kids"), ("Natal", "christmas"),
+    ("Livros", "piano")])
 def test_each_niche_has_its_own_style(niche, style):
     assert music.style_for(niche) == style
 

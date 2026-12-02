@@ -17,7 +17,7 @@ from app.store.records import Draft
 
 log = logging.getLogger(__name__)
 VIDEO, MUSIC = "soundtrack-video.mp4", "soundtrack-music.wav"  # not shaped like media file names: never served
-DEFAULT_VOLUME = 50  # percent of the platforms' usual loudness: starts mid-way, room to go up or down
+DEFAULT_VOLUME = 30  # percent of the platforms' usual loudness: under any voice-over, room to go up
 
 
 def niche_style(db: Db, draft: Draft) -> str:
@@ -60,7 +60,23 @@ async def store(db: Db, draft: Draft, folder: Path, meta: dict, name: str = "vid
     db.col("drafts").document(draft.id).update({"media": [encode(m) for m in fresh.media]})
 
 
+def preview(folder: Path, meta: dict) -> Path:
+    """The video with its music at full volume, for the player, which turns it down to the chosen level itself:
+    moving the volume never reloads the video. One file per track (named by its seed), made on first play."""
+    path = folder / f"soundtrack-preview-{meta['seed']}.mp4"
+    if not path.is_file():
+        for old in folder.glob("soundtrack-preview-*.mp4"):
+            old.unlink(missing_ok=True)
+        part = folder / f".preview-{secrets.token_hex(8)}.mp4"
+        try:
+            music.mix(folder / VIDEO, folder / MUSIC, 100, part)
+            part.replace(path)  # whole or not at all, even if two requests race
+        finally:
+            part.unlink(missing_ok=True)
+    return path
+
+
 def discard(folder: Path) -> None:
-    for name in (VIDEO, MUSIC):
-        (folder / name).unlink(missing_ok=True)
+    for path in (folder / VIDEO, folder / MUSIC, *folder.glob("soundtrack-preview-*.mp4")):
+        path.unlink(missing_ok=True)
 

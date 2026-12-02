@@ -5,7 +5,7 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.auth import current_db
 from app.services import media, music, slideshow, soundtrack
@@ -153,6 +153,14 @@ class MusicChange(BaseModel):
     on: bool | None = None  # off: the video goes out silent
     volume: int | None = Field(default=None, ge=0, le=100)  # percent
     regenerate: bool = False  # new music from a new random seed
+    mood: str | None = None  # new music in this style, whatever the niche
+
+    @field_validator("mood")
+    @classmethod
+    def known_mood(cls, v: str | None) -> str | None:
+        if v is not None and v not in music.STYLES:
+            raise ValueError("unknown mood")
+        return v
 
 
 @router.patch("/drafts/{draft_id}/media/{name}/music")
@@ -169,10 +177,31 @@ async def change_music(draft_id: str, name: str, body: MusicChange, db: Db = Dep
     if body.on is not None:
         meta["on"] = body.on
     try:
-        if body.regenerate:
+        if body.mood:
+            meta["style"] = body.mood
+        if body.regenerate or body.mood:
             meta = await soundtrack.regenerate(folder, meta)
         await soundtrack.store(db, d, folder, meta, entry["original_name"])
     except music.MusicError as exc:
         log.exception("music change for draft %s failed", d.id)
         raise HTTPException(503, "Não foi possível criar a música. Tente de novo.") from exc
     return [media.as_dict(d.id, m) for m in media.ordered(drafts.get(db, d.id))]
+
+
+@router.get("/drafts/{draft_id}/music-preview")
+async def music_preview(draft_id: str, db: Db = Depends(current_db)):
+    """The draft's video with its music at full volume (soundtrack.preview); `?track=` only names the track."""
+    d = drafts.get(db, draft_id)
+    entry = next((m for m in d.media if m.get("music")), None) if d else None
+    folder = media.media_root(db.uid) / d.id if d else None
+    if entry is None or not (folder / soundtrack.VIDEO).is_file() or not (folder / soundtrack.MUSIC).is_file():
+        raise HTTPException(404, "media not found")
+    try:
+        path = await run_in_threadpool(soundtrack.preview, folder, entry["music"])
+    except music.MusicError as exc:
+        raise HTTPException(503, "Não foi possível tocar a música. Tente de novo.") from exc
+    return FileResponse(path, media_type="video/mp4", headers={
+        "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Cache-Control": "private, max-age=31536000, immutable",  # each track has its own URL
+    })
