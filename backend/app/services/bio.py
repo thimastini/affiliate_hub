@@ -41,6 +41,7 @@ DEFAULTS = {
     "telegram_url": "",
     "public_url": "https://achados.fiders.com.br",
     "contact_email": "",
+    "owner": "",  # who runs the page (the LGPD controller) in the privacy policy; empty uses the page name
 }
 FONTS = {"display.woff2": "bricolage-grotesque-latin-wght-normal-", "body.woff2": "figtree-latin-wght-normal-"}
 
@@ -204,6 +205,7 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 def render_privacy(cfg: dict, now: datetime) -> str:
     """Privacy policy for the page and for the Pinterest app (Pinterest requires a public link)."""
     title = _e(cfg["title"])
+    owner = _e((cfg.get("owner") or "").strip() or cfg["title"])
     email = (cfg.get("contact_email") or "").strip()
     contact = (
         f'pelo e-mail <a href="mailto:{_e(email)}">{_e(email)}</a>'
@@ -226,17 +228,21 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <p><a href="../">← Voltar aos achados</a></p>
 <h1>Política de privacidade</h1>
 <p class="sub">{title}. Atualizada em {updated}.</p>
-<h2>O que é esta página</h2>
-<p>Uma página de achadinhos com links de afiliado. Quando você compra pelo link, a loja pode me pagar uma comissão, sem custo extra para você.</p>
-<h2>O que coletamos</h2>
-<p>Nada sobre você. A página não tem cookies, formulários, cadastro nem ferramentas de análise ou rastreamento.</p>
-<p>Como em qualquer site, o servidor e a rede de proteção que ele usa (Cloudflare) registram dados técnicos das visitas, como endereço IP e navegador, só para segurança e por tempo limitado. Esses registros não são vendidos nem usados para anúncios.</p>
-<h2>Links e imagens das lojas</h2>
-<p>As fotos dos produtos são carregadas do servidor da loja (Shopee). Ao clicar em um achado, você vai para o site ou app da loja, que usa cookies próprios para identificar a compra feita pelo link de afiliado. Lá vale a política de privacidade da loja.</p>
-<h2>Integração com o Pinterest</h2>
-<p>O aplicativo que publica estes achados usa a API do Pinterest apenas para criar pins e ler as pastas (boards) da conta do próprio dono da página. Ele não acessa dados de outros usuários do Pinterest. A chave de acesso fica guardada no servidor e nunca é compartilhada.</p>
+<h2>Quem é o responsável</h2>
+<p>Esta página de achadinhos é mantida por {owner}, responsável (controlador) pelos dados tratados aqui, nos termos da Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD).</p>
+<h2>O que esta página faz</h2>
+<p>Ela reúne produtos que eu indico, cada um com um link de afiliado. Quando você compra por um desses links, a loja pode me pagar uma comissão, sem custo extra para você.</p>
+<h2>Dados que coletamos</h2>
+<p>Nenhum dado pessoal é pedido ou guardado por esta página: não há cadastro, formulário, cookies nem ferramentas de análise ou rastreamento.</p>
+<p>Ao abrir a página, o servidor e o serviço de proteção e entrega que ele usa (Cloudflare) registram dados técnicos da visita, como endereço IP, data e hora e tipo de navegador. Esses registros servem apenas para segurança e prevenção de abuso (base legal: legítimo interesse, art. 7º, IX da LGPD) e são guardados por tempo limitado.</p>
+<h2>Lojas, links de afiliado e imagens</h2>
+<p>As fotos dos produtos são carregadas dos servidores da loja (como a Shopee), que recebe dados técnicos da sua conexão para exibi-las. Ao clicar em um achado, você vai para o site ou aplicativo da loja, que usa cookies próprios para identificar a compra feita pelo link de afiliado. A partir daí vale a política de privacidade da loja, e esta política não se aplica a sites de terceiros.</p>
+<h2>Compartilhamento</h2>
+<p>Não vendemos nem compartilhamos dados de visitantes. Eles só passam pelos provedores que mantêm a página no ar (hospedagem e Cloudflare). Os achados também são publicados nas nossas próprias contas em redes sociais, o que não envolve dados de quem visita esta página.</p>
 <h2>Seus direitos</h2>
-<p>Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir informações sobre seus dados ou a exclusão deles. Fale comigo {contact}.</p>
+<p>Pela LGPD (art. 18), você pode pedir confirmação de que tratamos dados seus, acesso, correção, anonimização ou exclusão, e informações sobre compartilhamento. Para isso, fale conosco {contact}.</p>
+<h2>Mudanças nesta política</h2>
+<p>Se esta política mudar, a nova versão será publicada aqui, com a data de atualização no topo.</p>
 </main>
 </body>
 </html>
