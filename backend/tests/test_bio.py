@@ -181,7 +181,8 @@ def test_privacy_covers_the_hub_app_and_its_connected_accounts():
                  "Desconectar", "90 dias",  # how to remove access, how long things are kept
                  'lang="en"', "Privacy policy", "We never sell", "mailto:support@fiders.com.br"):
         assert must in html, must
-    assert html.count("mailto:support@fiders.com.br") == 2  # Portuguese and English both give the contact
+    pt, en = html.split('<section id="en"')
+    assert "mailto:support@fiders.com.br" in pt and "mailto:support@fiders.com.br" in en  # both languages give the contact
 
 
 def test_terms_cover_the_hub_app():
@@ -199,3 +200,13 @@ def test_legal_pages_switch_language_in_tabs_and_never_link_the_private_hub():
         assert '<a href="#pt"' in html and '<a href="#en"' in html  # the tabs; #en opens English directly
         assert '<section id="pt"' in html and '<section id="en" lang="en"' in html
         assert "English below" not in html and "<script" not in html  # tabs work with CSS only (strict CSP)
+
+
+def test_each_language_opens_with_a_short_summary():
+    when = datetime(2026, 12, 2, tzinfo=UTC)
+    for html, promise in ((bio.render_privacy(bio.DEFAULTS, when), "nada é publicado sem a sua aprovação"),
+                          (bio.render_terms(bio.DEFAULTS, when), "você aprova cada post")):
+        pt, en = html.split('<section id="en"')
+        assert '<aside class="tag-summary"' in pt and '<aside class="tag-summary"' in en
+        assert promise in pt and "In short" in en
+        assert '<a class="brand" href="../">' in html  # the mark leads back to the deals page

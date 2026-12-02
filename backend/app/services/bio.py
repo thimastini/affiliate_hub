@@ -331,7 +331,11 @@ def _legal_page(kind: str, title: str, body: str) -> str:
 </head>
 <body>
 <main class="legal">
-<p><a href="../">← Voltar aos achados</a></p>
+<header class="legal-top">
+<a class="brand" href="../"><span class="mono" aria-hidden="true">{_e((title.strip()[:1] or "A").upper())}</span>{title}</a>
+<a class="back" href="../">Ver os achados</a>
+</header>
+{TABS}
 {body}
 </main>
 </body>
@@ -347,10 +351,19 @@ def render_privacy(cfg: dict, now: datetime) -> str:
     contact, contact_en = _contact()
     updated = to_sp(now).strftime("%d/%m/%Y")
     updated_en = to_sp(now).strftime("%Y-%m-%d")
-    return _legal_page("Política de privacidade", title, f"""{TABS}
-<section id="pt">
+    return _legal_page("Política de privacidade", title, f"""<section id="pt">
 <h1>Política de privacidade</h1>
 <p class="sub">{title} e {APP_NAME}. Atualizada em {updated}.</p>
+<aside class="tag-summary" aria-labelledby="resumo-pt">
+<h2 id="resumo-pt">Em resumo</h2>
+<ul>
+<li>A página de achadinhos não pede nem guarda dados pessoais.</li>
+<li>No app, nada é publicado sem a sua aprovação, post por post.</li>
+<li>Você conecta só as suas próprias contas, e nunca vemos a sua senha.</li>
+<li>Não vendemos dados. Desconectar apaga o acesso na hora.</li>
+<li>Dúvidas: <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></li>
+</ul>
+</aside>
 <h2>Quem é o responsável</h2>
 <p>A página de achadinhos ({title}) e o app {APP_NAME} são mantidos por {owner}, responsável (controlador) pelos dados tratados aqui, nos termos da Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD).</p>
 
@@ -386,6 +399,16 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <section id="en" lang="en">
 <h1>Privacy policy</h1>
 <p class="sub">{title} and {APP_NAME}. Updated {updated_en}.</p>
+<aside class="tag-summary" aria-labelledby="summary-en">
+<h2 id="summary-en">In short</h2>
+<ul>
+<li>The deals page asks for and stores no personal data.</li>
+<li>In the app, nothing is published without your approval, post by post.</li>
+<li>You connect only your own accounts, and we never see your password.</li>
+<li>We never sell data. Disconnecting removes access immediately.</li>
+<li>Questions: <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></li>
+</ul>
+</aside>
 <p><strong>Who we are.</strong> The deals page ({title}) and the {APP_NAME} app are run by {owner}, the data controller under Brazil's data protection law (LGPD).</p>
 <p><strong>Deals page.</strong> It lists products with affiliate links. It asks for and stores no personal data: no sign-up, forms, cookies, analytics or tracking. The server and Cloudflare keep technical visit logs (IP address, time, browser) for security only, for a limited time.</p>
 <p><strong>{APP_NAME}.</strong> An app where content creators prepare and publish their own product-deal posts. It suggests products, drafts post copy with AI, and publishes a post to the creator's own connected accounts only after the creator reviews and approves that post. Nothing is published without the creator's approval.</p>
@@ -408,10 +431,18 @@ def render_terms(cfg: dict, now: datetime) -> str:
     contact, contact_en = _contact()
     updated = to_sp(now).strftime("%d/%m/%Y")
     updated_en = to_sp(now).strftime("%Y-%m-%d")
-    return _legal_page("Termos de uso", title, f"""{TABS}
-<section id="pt">
+    return _legal_page("Termos de uso", title, f"""<section id="pt">
 <h1>Termos de uso</h1>
 <p class="sub">{title} e {APP_NAME}. Atualizados em {updated}.</p>
+<aside class="tag-summary" aria-labelledby="resumo-pt">
+<h2 id="resumo-pt">Em resumo</h2>
+<ul>
+<li>Os links são de afiliado: a loja pode nos pagar comissão, sem custo extra para você.</li>
+<li>Compra, entrega, trocas e preços são com a loja.</li>
+<li>No app, você aprova cada post e responde pelo que publica nas suas contas.</li>
+<li>Todo post leva #publi. Nada de spam ou publicação em massa.</li>
+</ul>
+</aside>
 
 <h2>A página de achadinhos</h2>
 <p>Uma lista de produtos indicados por {owner}, publicada também em contas em redes sociais. Usar a página é gratuito e não exige cadastro.</p>
@@ -438,6 +469,15 @@ def render_terms(cfg: dict, now: datetime) -> str:
 <section id="en" lang="en">
 <h1>Terms of use</h1>
 <p class="sub">{title} and {APP_NAME}. Updated {updated_en}.</p>
+<aside class="tag-summary" aria-labelledby="summary-en">
+<h2 id="summary-en">In short</h2>
+<ul>
+<li>Links are affiliate links: the store may pay us a commission at no extra cost to you.</li>
+<li>Purchases, delivery, returns and prices are handled by the store.</li>
+<li>In the app, you approve each post and are responsible for what you publish on your accounts.</li>
+<li>Every post is marked #publi. No spam or bulk posting.</li>
+</ul>
+</aside>
 <p><strong>Deals page.</strong> A free list of products recommended by {owner}, with affiliate links: if you buy, the store may pay us a commission at no extra cost to you. Purchases, delivery, returns and prices are handled by the store under its own terms. We are not the seller or maker of any product.</p>
 <p><strong>{APP_NAME}</strong> helps content creators prepare and publish their own product-deal posts. Access is currently limited to approved creators and may be ended at any time.</p>
 <ul>
