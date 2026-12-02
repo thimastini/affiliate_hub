@@ -96,6 +96,12 @@ def recent_product_ids(db: Db, since: datetime) -> set[str]:
     return {s.get("product_id") for s in query.select(["product_id"]).stream()}
 
 
+def waiting_product_ids(db: Db) -> set[str]:
+    """Products with a draft still waiting to go out (pending or approved), however old."""
+    query = db.col("drafts").where(filter=FieldFilter("status", "in", ["pending", "approved"]))
+    return {s.get("product_id") for s in query.select(["product_id"]).stream()}
+
+
 def created_since(db: Db, since: datetime) -> int:
     query = db.col("drafts").where(filter=FieldFilter("created_at", ">=", encode(since)))
     return int(query.count().get()[0][0].value)

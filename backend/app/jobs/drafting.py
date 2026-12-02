@@ -1,12 +1,14 @@
 from datetime import datetime, time, timedelta
 
 from app.services.copywriter import write_copy
-from app.store import Db, catalog, drafts
+from app.store import Db, catalog, drafts, posts
 from app.store.records import Draft
 from app.store.users import DEFAULT_DRAFTS_PER_DAY, user
 from app.timeutil import SP, now_utc, to_sp
 
 CHANNEL = "telegram"
+# Cooldown: a product isn't drafted again until this long after its last post, so one audience
+# doesn't get the same product twice in a row (Shopee's terms ban duplicate content to the same audience).
 REPOST_AFTER = timedelta(days=14)
 MIN_SCORE = 0.3  # a niche whose next product scores lower passes its turn: no weak drafts
 
@@ -18,7 +20,8 @@ def build_drafts(db: Db, program: str | None = None, llm=None, now: datetime | N
     remaining = user(db).get("drafts_per_day", DEFAULT_DRAFTS_PER_DAY) - drafts.created_since(db, today)
     if remaining <= 0:
         return 0
-    recent = drafts.recent_product_ids(db, now - REPOST_AFTER)
+    recent = (drafts.recent_product_ids(db, now - REPOST_AFTER) | drafts.waiting_product_ids(db)
+              | posts.product_ids_since(db, now - REPOST_AFTER))
     queues = []
     for niche in catalog.niches(db, enabled_only=True):
         best = catalog.best_unposted(db, niche.id, recent, remaining)

@@ -22,6 +22,12 @@ def create(db: Db, post: Post) -> Post:
     return post
 
 
+def product_ids_since(db: Db, since: datetime) -> set[str]:
+    """Products posted since then, by the bot or copied by hand."""
+    query = db.col("posts").where(filter=FieldFilter("published_at", ">=", encode(since)))
+    return {s.get("product_id") for s in query.select(["product_id"]).stream()}
+
+
 def update(db: Db, post: Post) -> None:
     db.col("posts").document(str(post.number)).set(dump(post))
 

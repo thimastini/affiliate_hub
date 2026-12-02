@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.jobs.drafting import build_drafts
+from app.jobs.drafting import REPOST_AFTER, build_drafts
 from app.services.drafts import approve_draft, expire_stale_drafts, format_brl
 from app.store import catalog, drafts
 from app.store.records import Draft, Niche, Product
@@ -67,6 +67,36 @@ def test_products_drafted_recently_are_not_drafted_again(person):
     build_drafts(person, now=NOW)
     build_drafts(person, now=NOW + timedelta(days=1))
     assert sorted(d.product_id for d in drafts.list_drafts(person, None)) == ["fixture_n1_0", "fixture_n1_1"]
+
+
+def _post(db, product_id, when, external="12345"):
+    from app.store import posts
+    from app.store.records import Post
+
+    posts.create(db, Post(number=0, draft_id="d", channel="telegram", external_post_id=external,
+                          published_at=when, product_id=product_id))
+
+
+def test_the_cooldown_runs_from_the_products_last_post_not_its_draft(person):
+    add_products(person, "n1", [0.9])
+    drafts.save(person, Draft(id="", product_id="fixture_n1_0", channel="telegram", text="t", status="published",
+                              created_at=NOW - timedelta(days=30)))
+    _post(person, "fixture_n1_0", NOW - timedelta(days=REPOST_AFTER.days - 1))  # approved late, posted recently
+    assert build_drafts(person, now=NOW) == 0
+    assert build_drafts(person, now=NOW + timedelta(days=2)) == 1  # the cooldown is over
+
+
+def test_a_copy_made_by_hand_starts_the_cooldown_too(person):
+    add_products(person, "n1", [0.9])
+    _post(person, "fixture_n1_0", NOW - timedelta(days=1), external="manual")
+    assert build_drafts(person, now=NOW) == 0
+
+
+def test_a_draft_still_waiting_blocks_a_new_one_however_old(person):
+    add_products(person, "n1", [0.9])
+    drafts.save(person, Draft(id="", product_id="fixture_n1_0", channel="telegram", text="t", status="approved",
+                              created_at=NOW - timedelta(days=60)))
+    assert build_drafts(person, now=NOW) == 0
 
 
 def test_only_the_given_programs_products_are_drafted(person):
