@@ -52,7 +52,7 @@ def create_app(*, start_scheduler: bool = True, static_dir: str | None = None) -
             app.state.scheduler.shutdown(wait=True)  # let a running job (e.g. a publish) finish
         jobs.wait_for_runs(timeout=50)  # and one started by hand (the container's grace period is 60 s)
 
-    app = FastAPI(title="Affiliate Hub", lifespan=lifespan)
+    app = FastAPI(title="Achadinhos Hub", lifespan=lifespan)
     app.state.scheduler = None
     for router in (health, session, overview, products, drafts, posts, jobs, settings_api, llm, bio, media, tiktok, instagram, youtube, pinterest, integrations):
         app.include_router(router.router, prefix="/api")

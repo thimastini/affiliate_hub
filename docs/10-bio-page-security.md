@@ -1,6 +1,6 @@
 ---
 title: Public link-in-bio page, security design
-description: How the public achadinhos page is exposed without exposing the Affiliate Hub or the VPS. Threats, decisions, and the exact Caddy and Docker setup.
+description: How the public achadinhos page is exposed without exposing the Achadinhos Hub app or the VPS. Threats, decisions, and the exact Caddy and Docker setup.
 tags: [security, vps, caddy, csp, bio, link-in-bio]
 last_verified: 2026-12-01
 confidence: high
@@ -18,7 +18,7 @@ sources:
 
 Only a folder of static files: `index.html` (Instagram), `video/index.html` (TikTok, Reels, Shorts, Kwai), one stylesheet, one script and two font files. The app writes them and **Caddy serves them read-only**.
 
-The Affiliate Hub itself stays Tailnet-only: no API route, no proxy and no app port is reachable from the internet. A bug in the app can't be exploited from the page, because the page never talks to the app.
+The Achadinhos Hub app itself stays Tailnet-only: no API route, no proxy and no app port is reachable from the internet. A bug in the app can't be exploited from the page, because the page never talks to the app.
 
 ```
 Internet → Caddy (achados.fiders.com.br) → /srv/achados (read-only bind mount) ← written by the hub container

@@ -1,7 +1,7 @@
 [project]
 name = "affiliate-hub"
 version = "0.1.0"
-description = "Affiliate hub: scheduled jobs and dashboard"
+description = "Achadinhos Hub: scheduled jobs and dashboard"
 requires-python = ">=3.12"
 dependencies = [
     "apscheduler<4",

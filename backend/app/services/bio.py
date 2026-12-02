@@ -50,7 +50,7 @@ DEFAULTS = {
     "public_url": "https://achados.fiders.com.br",
 }
 # Who runs the page and the hub (the LGPD controller), named in the privacy policy and terms.
-OWNER = "FID Achadinhos Hub"
+OWNER = "FID Game Studio"
 CONTACT_EMAIL = "support@fiders.com.br"
 FONTS = {"display.woff2": "bricolage-grotesque-latin-wght-normal-", "body.woff2": "figtree-latin-wght-normal-"}
 
@@ -301,7 +301,9 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 """
 
 
-APP_NAME = "FID Achadinhos Hub"
+APP_NAME = "Achadinhos Hub"
+# The name the app is registered under at Pinterest, Meta, TikTok and Google, so reviewers can match it.
+PLATFORM_APP_NAME = "FID Achadinhos Hub"
 
 
 def _contact() -> tuple[str, str]:
@@ -365,7 +367,7 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 </ul>
 </aside>
 <h2>Quem é o responsável</h2>
-<p>A página de achadinhos ({title}) e o app {APP_NAME} são mantidos por {owner}, responsável (controlador) pelos dados tratados aqui, nos termos da Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD).</p>
+<p>A página de achadinhos ({title}) e o app {APP_NAME} são mantidos por {owner}, responsável (controlador) pelos dados tratados aqui, nos termos da Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD). Nas plataformas conectadas, o app aparece como {PLATFORM_APP_NAME}.</p>
 
 <h2>Na página de achadinhos</h2>
 <p>Ela reúne produtos que indicamos, cada um com um link de afiliado. Quando você compra por um desses links, a loja pode nos pagar uma comissão, sem custo extra para você.</p>
@@ -409,7 +411,7 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <li>Questions: <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></li>
 </ul>
 </aside>
-<p><strong>Who we are.</strong> The deals page ({title}) and the {APP_NAME} app are run by {owner}, the data controller under Brazil's data protection law (LGPD).</p>
+<p><strong>Who we are.</strong> The deals page ({title}) and the {APP_NAME} app are run by {owner}, the data controller under Brazil's data protection law (LGPD). On connected platforms the app appears as {PLATFORM_APP_NAME}.</p>
 <p><strong>Deals page.</strong> It lists products with affiliate links. It asks for and stores no personal data: no sign-up, forms, cookies, analytics or tracking. The server and Cloudflare keep technical visit logs (IP address, time, browser) for security only, for a limited time.</p>
 <p><strong>{APP_NAME}.</strong> An app where content creators prepare and publish their own product-deal posts. It suggests products, drafts post copy with AI, and publishes a post to the creator's own connected accounts only after the creator reviews and approves that post. Nothing is published without the creator's approval.</p>
 <ul>

@@ -137,19 +137,20 @@ def test_legal_pages_are_written_with_the_fixed_owner_and_contact(tmp_path):
     page = (tmp_path / "privacidade" / "index.html").read_text(encoding="utf-8")
     terms = (tmp_path / "termos" / "index.html").read_text(encoding="utf-8")
     assert "Política de privacidade" in page and "LGPD" in page and "Termos de uso" in terms
-    assert "mantidos por FID Achadinhos Hub" in page and "indicados por FID Achadinhos Hub" in terms
+    assert "mantidos por FID Game Studio" in page and "indicados por FID Game Studio" in terms
+    assert "Achadinhos Hub" in page and "aparece como FID Achadinhos Hub" in page  # app name, and the name reviewers see
     for html in (page, terms):
         assert "mailto:support@fiders.com.br" in html
 
 
 def test_owner_and_contact_are_no_longer_settings(client):
-    """Fixed in code (FID Achadinhos Hub); old saved values or old clients sending them change nothing."""
+    """Fixed in code (FID Game Studio); old saved values or old clients sending them change nothing."""
     body = {"title": "A", "subtitle": "", "whatsapp_url": "", "telegram_url": "", "public_url": "https://a.b",
             "owner": "<b>x</b>", "contact_email": "nope"}
     saved = client.put("/api/settings/bio", json=body)
     assert saved.status_code == 200 and "owner" not in saved.json() and "contact_email" not in saved.json()
     html = bio.render_privacy(bio.DEFAULTS | {"owner": "Outro", "contact_email": "x@y.com"}, datetime(2026, 12, 2, tzinfo=UTC))
-    assert "Outro" not in html and "x@y.com" not in html and "FID Achadinhos Hub" in html
+    assert "Outro" not in html and "x@y.com" not in html and "FID Game Studio" in html
 
 
 def test_automatic_posts_land_on_their_platform_page(client, db, did):  # noqa: F811
@@ -176,7 +177,7 @@ def test_automatic_posts_land_on_their_platform_page(client, db, did):  # noqa: 
 def test_privacy_covers_the_hub_app_and_its_connected_accounts():
     """Pinterest denies apps whose policy doesn't describe them (re-application, Dec 2026)."""
     html = bio.render_privacy(bio.DEFAULTS, datetime(2026, 12, 2, tzinfo=UTC))
-    for must in ("FID Achadinhos Hub", "Google", "Firestore",  # who signs in, where data lives
+    for must in ("Achadinhos Hub", "FID Achadinhos Hub", "FID Game Studio", "Google", "Firestore",  # who signs in, where data lives
                  "Pinterest", "pins:write", "Instagram", "TikTok", "YouTube",  # connected accounts and permissions
                  "Desconectar", "90 dias",  # how to remove access, how long things are kept
                  'lang="en"', "Privacy policy", "We never sell", "mailto:support@fiders.com.br"):
@@ -187,7 +188,7 @@ def test_privacy_covers_the_hub_app_and_its_connected_accounts():
 
 def test_terms_cover_the_hub_app():
     html = bio.render_terms(bio.DEFAULTS, datetime(2026, 12, 2, tzinfo=UTC))
-    for must in ("FID Achadinhos Hub", "aprova", "Pinterest", "#publi", 'lang="en"', "Terms of use",
+    for must in ("Achadinhos Hub", "FID Game Studio", "aprova", "Pinterest", "#publi", 'lang="en"', "Terms of use",
                  "approve each post"):
         assert must in html, must
 

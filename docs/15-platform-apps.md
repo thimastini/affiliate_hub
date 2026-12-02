@@ -12,6 +12,16 @@ This repo is public. Keep secrets (keys, tokens, client secrets) and personal da
 
 **What the hub is now:** since 2026-12-02 the hub is a multi-user service, not a personal tool. Each person signs in with Google and gets their own separate drafts, settings and connected accounts. Today that's three approved creators (the owner and two family members); opening it to the public may come later. Every form filled in before this date described a personal tool ("only I use it"). Re-applications must describe the multi-user service and how each person connects their own account.
 
+**Names (since 2026-12-02):**
+
+| Name | Used for |
+|---|---|
+| Achadinhos Hub | our app: its screens, page title and how the privacy policy and terms refer to it |
+| FID Game Studio | the company: who runs the app and the deals page (the LGPD controller), business portfolios, developer accounts |
+| FID Achadinhos Hub | the app as registered on each platform (Pinterest, Meta, TikTok, Google); the privacy policy says the app appears under this name |
+
+Two settings still carry older names and need renaming in their consoles: the Meta business portfolio (to FID Game Studio) and the Firebase Google sign-in public name (to Achadinhos Hub).
+
 **Shared links used in every form:**
 
 | What | Value |
@@ -101,7 +111,7 @@ App `1010313608263542`, use case "Manage messaging & content on Instagram", with
 | Field | What we sent |
 |---|---|
 | App name | FID Achadinhos Hub |
-| Business portfolio | FID Achadinhos Hub (unverified), with the owner's name and email as contact |
+| Business portfolio | FID Achadinhos Hub (unverified), with the owner's name and email as contact. To rename: FID Game Studio |
 | Login configuration | System-user token that never expires; asset: Instagram account; `instagram_basic`, `instagram_content_publish` |
 | Redirect URL | `https://hub.fiders.com.br/api/instagram/callback` |
 | Roles | the owner's Instagram account as Instagram Tester |
@@ -130,6 +140,6 @@ Project `fid-affiliate-hub`, used for the hub's own sign-in, not for posting.
 |---|---|
 | Firestore | `(default)` in `southamerica-east1`, Spark (free) plan |
 | Web app | "hub", appId `1:335125504700:web:e638941881b7c6ba9966b9` |
-| Google sign-in | on; public name "Affiliate Hub"; support email = owner |
+| Google sign-in | on; public name "Affiliate Hub" (to rename: Achadinhos Hub); support email = owner |
 | Authorized domains | `localhost`, `fid-affiliate-hub.firebaseapp.com`, `fid-affiliate-hub.web.app`, `hub.fiders.com.br` |
 | Server key | service account JSON at `/opt/apps/affiliate_hub/firebase-sa.json` on the VPS (never in git) |
