@@ -20,7 +20,7 @@ from app.models import Setting
 
 VERSION = "v27.0"
 GRAPH = f"https://graph.facebook.com/{VERSION}"
-DIALOG_URL = f"https://www.facebook.com/{VERSION}/dialog/oauth"
+DIALOG_URL = "https://www.facebook.com/dialog/oauth"  # as in the Login URL the App Dashboard generates
 STATE_TTL = 15 * 60
 
 
@@ -60,7 +60,7 @@ def start_login(session: Session, settings: Settings) -> str:
     _put(session, "instagram_oauth", {"state": state, "at": time.time()})
     query = {"client_id": settings.instagram_app_id, "config_id": settings.instagram_config_id,
              "redirect_uri": redirect_uri(settings), "response_type": "code",
-             "override_default_response_type": "true", "state": state}
+             "override_default_response_type": "true", "prompt": "login", "state": state}  # login: offers Instagram
     return f"{DIALOG_URL}?{urlencode(query)}"
 
 

@@ -26,7 +26,7 @@ def _connect(session, expires_at=None):
 def test_login_uses_the_config_and_keeps_the_shared_account(session):
     url = instagram.start_login(session, SETTINGS)
     q = parse_qs(urlparse(url).query)
-    assert url.startswith("https://www.facebook.com/v27.0/dialog/oauth?")
+    assert url.startswith("https://www.facebook.com/dialog/oauth?") and q["prompt"] == ["login"]
     assert q["client_id"] == ["app"] and q["config_id"] == ["cfg"] and q["response_type"] == ["code"]
     assert q["redirect_uri"] == ["https://hub.example/api/instagram/callback"]
     seen = []
