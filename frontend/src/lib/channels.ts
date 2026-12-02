@@ -5,4 +5,5 @@ export const channelNames: Record<string, string> = {
   instagram: "Instagram",
   facebook: "Facebook",
   video: "Vídeo",
+  tiktok: "TikTok",
 };

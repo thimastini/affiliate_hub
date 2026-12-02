@@ -2,6 +2,10 @@ from pathlib import Path
 from typing import Protocol
 
 
+class SkipChannel(Exception):
+    """This draft has nothing this channel can post (e.g. TikTok without a video or photos)."""
+
+
 class Publisher(Protocol):
     channel: str
     channel_code: str  # short prefix used in sub-IDs, e.g. "tg"

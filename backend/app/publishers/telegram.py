@@ -7,6 +7,8 @@ import httpx
 
 log = logging.getLogger(__name__)
 
+TELEGRAM_VIDEO_MAX = 50 * 1024 * 1024  # what a bot may send
+
 
 class TelegramPublisher:
     channel = "telegram"
@@ -24,6 +26,8 @@ class TelegramPublisher:
         if not self.enabled:
             log.info("telegram dry run (%d files):\n%s", len(files or []), text)
             return f"dry-run-{uuid.uuid4().hex[:12]}"
+        # Bots can't send videos over Telegram's limit: the post then goes out with the photos.
+        files = [f for f in (files or []) if f[0] != "video" or f[1].stat().st_size <= TELEGRAM_VIDEO_MAX]
         if files:
             return self._send_files(text, files)
         method, payload = (

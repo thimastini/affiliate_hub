@@ -109,8 +109,19 @@ def test_telegram_posts_the_video_or_an_album(tmp_path):
     assert pub.publish("oi", None, files=[("image", a, "image/jpeg")]) == "9" and seen[-1][0] == "sendPhoto"
 
 
-def test_videos_over_the_telegram_limit_are_not_posted(client, session, did, monkeypatch):  # noqa: F811
-    up(client, did, MP4, "v.mp4")
-    up(client, did, JPG)
-    monkeypatch.setattr(media, "TELEGRAM_VIDEO_MAX", 10)
-    assert [k for k, _, _ in media.publishable(session, did)] == ["image"]
+def test_videos_over_the_telegram_limit_go_out_as_photos(tmp_path, monkeypatch):
+    import app.publishers.telegram as tg
+
+    seen = []
+
+    def handler(req):
+        seen.append(req.url.path.rsplit("/", 1)[-1])
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 1}})
+
+    v, a = tmp_path / "v.mp4", tmp_path / "a.jpg"
+    v.write_bytes(MP4)
+    a.write_bytes(JPG)
+    monkeypatch.setattr(tg, "TELEGRAM_VIDEO_MAX", 10)
+    pub = TelegramPublisher("t", "c", True, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    pub.publish("oi", None, files=[("video", v, "video/mp4"), ("image", a, "image/jpeg")])
+    assert seen == ["sendPhoto"]

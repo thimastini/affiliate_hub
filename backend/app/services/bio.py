@@ -7,6 +7,7 @@ strict CSP on the Caddy site holds. Only fixed file names are written, atomicall
 
 import logging
 import os
+import secrets
 import shutil
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -274,6 +275,30 @@ def publish(session: Session, out_dir: Path, static_dir: Path | None = None, now
         _write(out_dir / page, render(cfg, channel, entries, now))
         counts[channel] = len(entries)
     return counts
+
+
+PHOTO_DIR = "m"  # public photo copies for platforms that download images by URL (TikTok photo posts)
+PHOTO_TTL = timedelta(days=2)  # TikTok fetches them right away; old copies are removed
+
+
+def public_photo(session: Session, path: Path) -> str | None:
+    """Copy one of the owner's photos to the public link page under a random name and return its URL.
+
+    TikTok photo posts only accept image URLs from a domain verified in the TikTok app (verify
+    achados.fiders.com.br there). None when the link page folder isn't set up.
+    """
+    settings = get_settings()
+    if not settings.bio_dir:
+        return None
+    folder = Path(settings.bio_dir) / PHOTO_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    cutoff = (now_utc() - PHOTO_TTL).timestamp()
+    for old in folder.iterdir():
+        if old.is_file() and old.stat().st_mtime < cutoff:
+            old.unlink(missing_ok=True)
+    name = f"{secrets.token_hex(16)}{path.suffix.lower()}"
+    _write(folder / name, path.read_bytes())
+    return f"{config(session)['public_url'].rstrip('/')}/{PHOTO_DIR}/{name}"
 
 
 def refresh(session: Session) -> dict[str, int] | None:

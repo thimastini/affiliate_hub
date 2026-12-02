@@ -27,7 +27,7 @@ import { cn } from "../lib/utils";
 
 const PHOTO_TYPES = "image/jpeg,image/png,image/webp";
 const VIDEO_TYPES = "video/mp4,video/quicktime,video/webm";
-const TELEGRAM_VIDEO_MAX = 50 * 1024 * 1024; // services/media.TELEGRAM_VIDEO_MAX
+const TELEGRAM_VIDEO_MAX = 50 * 1024 * 1024; // publishers/telegram.TELEGRAM_VIDEO_MAX
 
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;

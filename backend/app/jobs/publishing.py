@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.connectors.base import Connector
 from app.jobs.ingest import latest_offer
 from app.models import Draft, Post, Product, Program
-from app.publishers.base import Publisher
+from app.publishers.base import Publisher, SkipChannel
 from app.services import compose, media
 from app.services.drafts import expire_stale_drafts, posting_window
 from app.services.links import MANUAL
@@ -69,6 +69,11 @@ def publish_due(
             text, extra = compose.for_channel(channel, draft, product, offer, link)
             kwargs = {**extra, **({"files": files} if files else {})}
             external_id = publisher.publish(text, draft.image_url, **kwargs)
+        except SkipChannel:
+            session.rollback()
+            session.delete(post)  # nothing this channel can post for this draft; not a failure
+            session.commit()
+            continue
         except Exception as exc:
             session.rollback()
             session.delete(post)

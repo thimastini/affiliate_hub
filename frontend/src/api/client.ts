@@ -211,6 +211,14 @@ export interface BioSettings {
   published?: Record<string, number> | null;
 }
 
+export type TikTokMode = "off" | "inbox" | "upload_post";
+
+export interface TikTokStatus {
+  mode: TikTokMode;
+  inbox: { configured: boolean; redirect_uri: string; connected: boolean; expires_at: number | null };
+  upload_post: { configured: boolean };
+}
+
 export interface LlmCall {
   id: number;
   draft_id: number | null;

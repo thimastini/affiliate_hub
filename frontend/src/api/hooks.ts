@@ -16,6 +16,8 @@ import {
   type PostingWindow,
   type Product,
   type SettingsData,
+  type TikTokMode,
+  type TikTokStatus,
 } from "./client";
 import { nextStatusPoll } from "../lib/pool";
 
@@ -166,6 +168,14 @@ export const useSaveBioSettings = () =>
   useInvalidating((s: BioSettings) => api.put<BioSettings>("/settings/bio", s), [["bioSettings"]]);
 
 export const usePublishBio = () => useInvalidating(() => api.post<BioSettings>("/bio/publish"), [["bioSettings"]]);
+
+export const useTikTokStatus = () =>
+  useQuery({ queryKey: ["tiktok"], queryFn: () => api.get<TikTokStatus>("/tiktok/status") });
+
+export const useSetTikTokMode = () =>
+  useInvalidating((mode: TikTokMode) => api.put<TikTokStatus>("/settings/tiktok", { mode }), [["tiktok"]]);
+
+export const useDisconnectTikTok = () => useInvalidating(() => api.post<TikTokStatus>("/tiktok/disconnect"), [["tiktok"]]);
 
 export const useLlmSettings = () => useQuery(llmSettingsQuery);
 

@@ -15,13 +15,14 @@ from app.connectors.registry import get_connector
 from app.jobs.conversions import import_conversions
 from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers, score_products
-from app.services import bio
+from app.services import bio, tiktok
 from app.jobs.publishing import publish_due
 from app.llm.openrouter import OpenRouterClient
 from app.models import JobRun, Setting
 from app.publishers.base import Publisher
 from app.publishers.pinterest import PinterestPublisher
 from app.publishers.telegram import TelegramPublisher
+from app.publishers.tiktok import TikTokInboxPublisher, UploadPostPublisher
 from app.timeutil import now_utc
 
 log = logging.getLogger(__name__)
@@ -77,7 +78,7 @@ JOBS: dict[str, JobSpec] = {
 }
 
 
-def make_context(settings: Settings) -> JobContext:
+def make_context(settings: Settings, session: Session | None = None) -> JobContext:
     connector = get_connector(settings)
     # Sample data must never reach a real channel, whatever PUBLISH_ENABLED says.
     enabled = settings.publish_enabled and (connector.program != "fixture" or settings.allow_fixture_publish)
@@ -92,11 +93,29 @@ def make_context(settings: Settings) -> JobContext:
         publishers["pinterest"] = PinterestPublisher(
             settings.pinterest_access_token, settings.pinterest_board_id, pin_enabled, sandbox=settings.pinterest_sandbox
         )
+    if session is not None:  # TikTok's mode and login live in the database
+        tiktok_publisher = _tiktok(settings, session, connector)
+        if tiktok_publisher:
+            publishers["tiktok"] = tiktok_publisher
     return JobContext(
         llm=OpenRouterClient(settings.openrouter_api_key) if settings.openrouter_api_key else None,
         connector=connector,
         publishers=publishers,
     )
+
+
+def _tiktok(settings: Settings, session: Session, connector: Connector) -> Publisher | None:
+    mode = tiktok.mode(session)
+    if mode == "inbox" and settings.tiktok_client_key and tiktok.connection(session)["connected"]:
+        # Inbox drafts are only visible to the owner until they finish the post, so sample data may go there.
+        return TikTokInboxPublisher(
+            lambda: tiktok.access_token(session, settings), settings.publish_enabled,
+            lambda path: bio.public_photo(session, path),
+        )
+    if mode == "upload_post" and settings.upload_post_api_key and settings.upload_post_user:
+        enabled = settings.publish_enabled and (connector.program != "fixture" or settings.allow_fixture_publish)
+        return UploadPostPublisher(settings.upload_post_api_key, settings.upload_post_user, enabled)
+    return None
 
 
 # One run per job at a time: the scheduler and "run now" threads share these.
@@ -124,7 +143,7 @@ def _run_locked(name: str, session_factory: sessionmaker, settings: Settings) ->
         session.add(run)
         session.commit()
         try:
-            result = JOBS[name].func(session, make_context(settings))
+            result = JOBS[name].func(session, make_context(settings, session))
             run.status, run.message = "success", str(result) if result is not None else None
         except Exception as exc:
             session.rollback()

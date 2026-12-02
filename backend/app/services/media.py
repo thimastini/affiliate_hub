@@ -17,7 +17,6 @@ from app.models import DraftMedia
 
 IMAGE_MAX = 10 * 1024 * 1024  # Telegram's limit for photos sent by bots
 VIDEO_MAX = 300 * 1024 * 1024
-TELEGRAM_VIDEO_MAX = 50 * 1024 * 1024  # bots can't send bigger videos; the post then goes out with the photos
 MAX_IMAGES = 12
 
 
@@ -139,12 +138,9 @@ def for_draft(session: Session, draft_id: int) -> list[DraftMedia]:
 
 
 def publishable(session: Session, draft_id: int) -> list[tuple[str, Path, str]]:
-    """The uploads a channel can post, video first, then photos in order. Videos over Telegram's bot limit
-    are left out (the post then goes out with the photos)."""
+    """The owner's uploads, video first, then photos in order. Each channel applies its own limits."""
     out = []
     for m in for_draft(session, draft_id):
-        if m.kind == "video" and m.size > TELEGRAM_VIDEO_MAX:
-            continue
         path = path_of(m)
         if path.is_file():
             out.append((m.kind, path, m.content_type))
