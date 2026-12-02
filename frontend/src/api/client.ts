@@ -226,6 +226,15 @@ export interface IntegrationsStatus {
   pinterest: { enabled: boolean; token: boolean; board: boolean; sandbox: boolean };
   instagram: InstagramStatus;
   tiktok: TikTokStatus;
+  youtube: YouTubeStatus;
+}
+
+export interface YouTubeStatus {
+  enabled: boolean;
+  configured: boolean;
+  redirect_uri: string;
+  connected: boolean;
+  channel: string | null;
 }
 
 export interface InstagramStatus {
@@ -237,7 +246,7 @@ export interface InstagramStatus {
   expires_at: number | null;
 }
 
-export type IntegrationName = "shopee" | "telegram" | "pinterest" | "instagram" | "tiktok";
+export type IntegrationName = "shopee" | "telegram" | "pinterest" | "instagram" | "tiktok" | "youtube";
 
 export interface LlmCall {
   id: number;

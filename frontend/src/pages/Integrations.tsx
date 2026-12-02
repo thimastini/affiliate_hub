@@ -1,4 +1,4 @@
-import { Camera, Film, Pin, Send, Store } from "lucide-react";
+import { Camera, Film, MonitorPlay, Pin, Send, Store } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import type { IntegrationName, IntegrationsStatus } from "../api/client";
@@ -8,6 +8,7 @@ import { cn } from "../lib/utils";
 import { ErrorNote, Loading } from "../ui";
 import { InstagramSettings } from "./InstagramSettings";
 import { Check, TikTokSettings } from "./TikTokSettings";
+import { YouTubeSettings } from "./YouTubeSettings";
 
 const tabs: { name: IntegrationName; label: string; icon: ReactNode; does: string }[] = [
   { name: "shopee", label: "Shopee", icon: <Store />, does: "De onde vêm os produtos, os links de afiliado e as comissões." },
@@ -15,6 +16,7 @@ const tabs: { name: IntegrationName; label: string; icon: ReactNode; does: strin
   { name: "pinterest", label: "Pinterest", icon: <Pin />, does: "Cada post aprovado vira um pin, com foto e link rastreado." },
   { name: "instagram", label: "Instagram", icon: <Camera />, does: "Cada post aprovado vai para o seu Instagram: o vídeo vira Reel; as fotos, post ou carrossel." },
   { name: "tiktok", label: "TikTok", icon: <Film />, does: "O vídeo (ou as fotos) de cada post vai para o seu TikTok." },
+  { name: "youtube", label: "YouTube", icon: <MonitorPlay />, does: "O vídeo de cada post vira um Short público no seu canal." },
 ];
 
 const offMeans: Record<IntegrationName, string> = {
@@ -23,6 +25,7 @@ const offMeans: Record<IntegrationName, string> = {
   pinterest: "Desligado, os posts não viram pins.",
   instagram: "Desligado, nada vai para o Instagram. A legenda continua na aba Social para postar à mão.",
   tiktok: "Desligado, nada vai para o TikTok. A legenda continua na aba Vídeo para postar à mão.",
+  youtube: "Desligado, nada vai para o YouTube. Título e descrição continuam na aba Vídeo para postar à mão.",
 };
 
 function ready(name: IntegrationName, s: IntegrationsStatus): boolean {
@@ -30,6 +33,7 @@ function ready(name: IntegrationName, s: IntegrationsStatus): boolean {
   if (name === "telegram") return s.telegram.configured;
   if (name === "pinterest") return s.pinterest.token && s.pinterest.board;
   if (name === "instagram") return s.instagram.connected;
+  if (name === "youtube") return s.youtube.connected;
   return s.tiktok.inbox.connected;
 }
 
@@ -65,6 +69,8 @@ function Body({ name, s }: { name: IntegrationName; s: IntegrationsStatus }) {
       return <InstagramSettings status={s.instagram} />;
     case "tiktok":
       return <TikTokSettings status={s.tiktok} />;
+    case "youtube":
+      return <YouTubeSettings status={s.youtube} />;
   }
 }
 
