@@ -1,4 +1,4 @@
-from datetime import datetime, time, timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -12,6 +12,9 @@ from app.services.drafts import expire_stale_drafts, posting_window
 from app.services.links import MANUAL
 from app.timeutil import as_utc, to_sp
 
+# How late a run may still publish the closing-hour slot (cron runs every 5 min; covers a restart too).
+LAST_SLOT_GRACE = timedelta(minutes=15)
+
 
 def publish_due(
     session: Session, connector: Connector, publishers: dict[str, Publisher], now: datetime
@@ -23,8 +26,12 @@ def publish_due(
     """
     expire_stale_drafts(session, now)
     window = posting_window(session)
-    local = to_sp(now).time()
-    if not time(window["start_hour"]) <= local <= time(window["end_hour"]):
+    local = to_sp(now)
+    opens = local.replace(hour=window["start_hour"], minute=0, second=0, microsecond=0)
+    closes = local.replace(hour=window["end_hour"], minute=0, second=0, microsecond=0)
+    # The last slot is at the closing hour itself (next_free_slot includes it), and runs land a few
+    # seconds or minutes after a slot. Give that slot a grace period instead of an exact-instant match.
+    if not opens <= local <= closes + LAST_SLOT_GRACE:
         return 0  # overdue drafts wait for the window instead of going out at night
     spacing = timedelta(minutes=window["interval_minutes"])
     program_id = session.scalar(select(Program.id).where(Program.name == connector.program))

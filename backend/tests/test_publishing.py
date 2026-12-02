@@ -203,3 +203,15 @@ def test_import_conversions_upsert_idempotent(session):
     assert import_conversions(session, conn, NOW) == 1
     assert import_conversions(session, conn, NOW) == 1
     assert session.scalar(select(func.count(ConvRow.id))) == 1
+
+
+@pytest.mark.parametrize(("run_at", "published"), [
+    (sp(2026, 12, 1, 22, 0) + timedelta(milliseconds=6), 1),  # the real miss: the 22:00 run started at 22:00:00.006
+    (sp(2026, 12, 1, 22, 5), 1),  # one run late (a restart)
+    (sp(2026, 12, 1, 22, 16), 0),  # well past closing: waits for the morning
+])
+def test_last_slot_of_the_day_goes_out(session, drafts, run_at, published):
+    for d in drafts[1:]:  # only one draft is due, so the per-run limit doesn't mask anything
+        d.created_at = run_at - timedelta(hours=1)
+    approve_draft(session, drafts[0].id, when=sp(2026, 12, 1, 22, 0))
+    assert publish_due(session, FixtureConnector(), {"telegram": RecordingPublisher()}, run_at) == published
