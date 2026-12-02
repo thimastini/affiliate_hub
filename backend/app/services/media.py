@@ -16,6 +16,7 @@ import httpx
 from google.cloud import firestore
 
 from app.config import get_settings
+from app.services import music
 from app.store import Db, drafts
 from app.store.base import encode
 from app.store.records import Draft, Product
@@ -190,5 +191,8 @@ def publishable(uid: str, draft: Draft) -> list[tuple[str, Path, str]]:
 
 
 def as_dict(draft_id: str, m: dict) -> dict:
+    tune = m.get("music")  # only on videos the hub made (services/soundtrack.py)
     return {"id": m["file"], "kind": m["kind"], "url": f"/api/media/{draft_id}/{m['file']}", "size": m["size"],
-            "name": m["original_name"], "content_type": m["content_type"]}
+            "name": m["original_name"], "content_type": m["content_type"],
+            "music": tune and {"on": tune["on"], "volume": tune["volume"], "bpm": tune["bpm"],
+                               "style": music.STYLES[tune["style"]].name}}

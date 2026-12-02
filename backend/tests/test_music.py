@@ -1,0 +1,79 @@
+"""Background music for the product videos (services/music.py)."""
+
+import array
+import random
+import shutil
+import subprocess
+import wave
+
+import pytest
+
+from app.services import music
+
+needs_synth = pytest.mark.skipif(shutil.which("fluidsynth") is None or shutil.which("ffmpeg") is None,
+                                 reason="FluidSynth and ffmpeg are in the Docker image")
+
+
+@pytest.mark.parametrize(("niche", "style"), [("Cozinha", "lofi"), ("Casa e decoração", "lofi"),
+                                              ("Eletrônicos", "synthwave"), ("Tech gamer", "synthwave"),
+                                              ("Beleza", "pop"), ("Moda feminina", "pop"), ("Outros", "lofi"),
+                                              (None, "lofi")])
+def test_each_niche_has_its_own_style(niche, style):
+    assert music.style_for(niche) == style
+
+
+@pytest.mark.parametrize("style", list(music.STYLES))
+@pytest.mark.parametrize("seconds", [6.0, 7.5, 30.0])
+def test_a_whole_number_of_bars_fills_the_video_at_the_styles_tempo(style, seconds):
+    bars, bpm = music.tempo(seconds, style, random.Random(1))
+    assert bars * 4 * 60 / bpm == pytest.approx(seconds)
+    lo, hi = music.STYLES[style].tempo
+    assert lo <= bpm <= hi or seconds == 30.0  # very long videos may fall outside
+
+
+def test_seeds_change_the_notes_but_keep_the_style():
+    a = music._pop(random.Random(1), 16).notes
+    b = music._pop(random.Random(2), 16).notes
+    assert a != b and music._pop(random.Random(1), 16).notes == a
+
+
+def _samples(path):
+    with wave.open(str(path)) as w:
+        assert (w.getframerate(), w.getnchannels(), w.getsampwidth()) == (48_000, 2, 2)
+        return array.array("h", w.readframes(w.getnframes()))[::2]  # left channel
+
+
+@needs_synth
+@pytest.mark.parametrize("style", list(music.STYLES))
+def test_the_music_is_exactly_as_long_as_the_video_and_loops_without_a_jump(tmp_path, style):
+    out = tmp_path / "m.wav"
+    music.render(7.5, style, seed=3, out=out)
+    left = _samples(out)
+    assert len(left) == 7.5 * 48_000
+    assert abs(left[0] - left[-1]) <= max(abs(left[i + 1] - left[i]) for i in range(len(left) - 1))
+    assert not list(tmp_path.glob("*.mid")) and not list(tmp_path.glob("*.raw.wav"))
+
+
+@needs_synth
+@pytest.mark.parametrize("style", list(music.STYLES))
+def test_the_kept_copy_is_followed_by_an_identical_one_so_the_loop_point_is_seamless(tmp_path, style):
+    """render() keeps the 2nd of 3 copies: the 3rd must sound the same, tail of the one before included."""
+    rng = random.Random(4)
+    bars, bpm = music.tempo(7.5, style, rng)
+    raw = tmp_path / "raw.wav"
+    music.synth(music.STYLES[style].compose(rng, bars * 4), bpm, bars * 4, 4, raw)
+    left, n = _samples(raw), 360_000
+    second, third = left[n:2 * n], left[2 * n:3 * n]
+    diff = sum((a - b) ** 2 for a, b in zip(second, third)) / n
+    level = sum(a * a for a in second) / n
+    assert diff < level * 0.01  # the copies match to within 1% of the music's energy
+
+
+@needs_synth
+def test_the_music_plays_at_the_platforms_loudness(tmp_path):
+    out = tmp_path / "m.wav"
+    music.render(6.0, "synthwave", seed=5, out=out)
+    report = subprocess.run(["ffmpeg", "-nostats", "-i", str(out), "-af", "ebur128", "-f", "null", "-"],
+                            capture_output=True, text=True).stderr
+    loudness = float(report.split("I:")[-1].split("LUFS")[0])
+    assert abs(loudness - music.LOUDNESS) < 1.5

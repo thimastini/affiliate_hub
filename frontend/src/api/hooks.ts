@@ -171,6 +171,14 @@ export const useMediaFromProduct = () =>
     [["drafts"]],
   );
 
+// Regenerates, turns off or sets the volume of a hub-made video's music; the video comes back as a new file.
+export const useVideoMusic = () =>
+  useInvalidating(
+    ({ draftId, id, ...body }: { draftId: string; id: string; on?: boolean; volume?: number; regenerate?: boolean }) =>
+      api.patch<DraftMediaItem[]>(`/drafts/${draftId}/media/${id}/music`, body),
+    [["drafts"]],
+  );
+
 export const useReorderMedia = () =>
   useInvalidating(
     (v: { draftId: string; ids: string[] }) => api.put<DraftMediaItem[]>(`/drafts/${v.draftId}/media/order`, { ids: v.ids }),

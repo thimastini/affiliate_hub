@@ -27,10 +27,21 @@ class SlideshowError(Exception):
     """The video couldn't be made; the message is for the person."""
 
 
+def _frames(n: int) -> tuple[int, int]:
+    """Frames each photo is on screen (its fade-out included), and frames per crossfade."""
+    seconds = max(SECONDS, MIN_SECONDS / n + FADE)
+    return round(seconds * FPS), round(FADE * FPS)
+
+
+def duration(n: int) -> float:
+    """The video's exact length for n photos: every crossfade overlaps, the last one a frame less."""
+    frames, fade = _frames(n)
+    return (n * frames - n * fade + 1) / FPS
+
+
 def command(photos: list[Path], out: Path) -> list[str]:
     n = len(photos)
-    seconds = max(SECONDS, MIN_SECONDS / n + FADE)  # each photo's time on screen, its fade-out included
-    frames, fade = round(seconds * FPS), round(FADE * FPS)
+    frames, fade = _frames(n)
     args = [FFMPEG, "-hide_banner", "-loglevel", "error", "-y"]
     for p in photos:
         args += ["-i", str(p)]
@@ -64,7 +75,8 @@ def command(photos: list[Path], out: Path) -> list[str]:
                    "-c:a", "aac", "-ar", "48000", "-b:a", "64k", "-t", f"{length / FPS:.4f}", "-movflags", "+faststart", str(out)]
 
 
-def render(photos: list[Path], out: Path) -> None:
+def render(photos: list[Path], out: Path) -> float:
+    """Write the video; returns its length in seconds."""
     try:
         done = subprocess.run(command(photos, out), capture_output=True, text=True, timeout=600)
     except FileNotFoundError as exc:
@@ -74,3 +86,4 @@ def render(photos: list[Path], out: Path) -> None:
     if done.returncode != 0 or not out.is_file():
         log.error("ffmpeg failed: %s", done.stderr[-2000:])
         raise SlideshowError("Não foi possível criar o vídeo com essas fotos.")
+    return duration(len(photos))

@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from app.services import media, slideshow
+from app.services import media, music, slideshow, soundtrack
 from tests.test_llm_api import did  # noqa: F401  (fixture)
 from tests.test_media import JPG, MP4, media_dir, up  # noqa: F401  (fixture)
 
@@ -40,6 +40,7 @@ def test_the_video_uses_the_chosen_photos_in_order(client, did, fetched, monkeyp
     def render(photos, out):
         seen.extend(photos)
         out.write_bytes(MP4)
+        return 6.0
 
     monkeypatch.setattr(slideshow, "render", render)
     r = from_product(client, did, video=[uploaded, "product:0"])
@@ -96,6 +97,7 @@ def test_few_photos_still_make_a_video_long_enough_for_every_platform(tmp_path, 
     out = tmp_path / "v.mp4"
     slideshow.render([_photo(tmp_path, f"{i}.jpg") for i in range(count)], out)
     assert _duration(out) >= slideshow.MIN_SECONDS - 0.05  # Pinterest needs 4 s, Reels 3 s
+    assert abs(_duration(out) - slideshow.duration(count)) < 0.05  # the music is made to this exact length
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed here (it is in the Docker image)")
@@ -108,3 +110,69 @@ def test_the_last_frame_leads_back_into_the_first_so_replays_loop_seamlessly(tmp
     psnr = subprocess.run(["ffmpeg", "-i", str(first), "-i", str(last), "-lavfi", "psnr", "-f", "null", "-"],
                           capture_output=True, text=True).stderr
     assert float(psnr.split("average:")[1].split()[0]) > 25  # near-identical frames; a hard cut scores ~10
+
+
+def test_when_the_music_fails_the_video_goes_out_silent(client, did, fetched, monkeypatch, media_dir):  # noqa: F811
+    def render(photos, out):
+        out.write_bytes(MP4)
+        return 6.0
+
+    def fail(*args):
+        raise music.MusicError("no synth")
+
+    monkeypatch.setattr(slideshow, "render", render)
+    monkeypatch.setattr(music, "render", fail)
+    r = from_product(client, did, video=["product:0"])
+    assert r.status_code == 200, r.text
+    video = next(m for m in r.json() if m["kind"] == "video")
+    assert video["music"] is None
+    assert not list(media_dir.rglob("soundtrack-*"))
+
+
+def test_only_videos_the_hub_made_have_music_to_change(client, did, media_dir):  # noqa: F811
+    video = up(client, did, MP4, "meu.mp4").json()
+    r = client.patch(f"/api/drafts/{did}/media/{video['id']}/music", json={"volume": 50})
+    assert r.status_code == 404
+
+
+needs_synth = pytest.mark.skipif(shutil.which("fluidsynth") is None or shutil.which("ffmpeg") is None,
+                                 reason="FluidSynth and ffmpeg are in the Docker image")
+
+
+def _audio(client, item):
+    path = media.file_path("u1", item["url"].split("/")[3], item["id"])
+    probe = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,sample_rate",
+                                       "-of", "json", str(path)], capture_output=True).stdout)
+    audio = next(s for s in probe["streams"] if s["codec_type"] == "audio")
+    level = subprocess.run(["ffmpeg", "-i", str(path), "-af", "volumedetect", "-vn", "-f", "null", "-"],
+                           capture_output=True, text=True).stderr
+    return audio["sample_rate"], float(level.split("mean_volume:")[1].split("dB")[0])
+
+
+@needs_synth
+def test_the_video_gets_music_that_can_be_regenerated_turned_off_and_set_softer(client, did, monkeypatch, media_dir, tmp_path):  # noqa: F811
+    photo = tmp_path / "p.jpg"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=600x600", "-frames:v", "1", str(photo)], check=True)
+    monkeypatch.setattr(media, "fetch_photo", lambda url: photo.read_bytes())
+    video = next(m for m in from_product(client, did, video=["product:0"]).json() if m["kind"] == "video")
+    assert video["music"]["on"] and video["music"]["volume"] == soundtrack.DEFAULT_VOLUME and video["music"]["style"]
+    rate, loud = _audio(client, video)
+    assert rate == "48000" and loud > -40
+
+    def change(item, **body):
+        r = client.patch(f"/api/drafts/{did}/media/{item['id']}/music", json=body)
+        assert r.status_code == 200, r.text
+        new = next(m for m in r.json() if m["kind"] == "video")
+        assert new["id"] != item["id"]  # a new file: the old one stays cached in browsers
+        return new
+
+    softer = change(video, volume=30)
+    assert softer["music"]["volume"] == 30 and _audio(client, softer)[1] < loud - 6
+    off = change(softer, on=False)
+    assert off["music"]["on"] is False and _audio(client, off)[1] < -80  # only the silent track
+    again = change(off, regenerate=True)
+    assert again["music"]["on"] is True and again["music"]["volume"] == 30
+    assert client.patch(f"/api/drafts/{did}/media/{again['id']}/music", json={"volume": 101}).status_code == 422
+
+    assert client.delete(again["url"]).status_code == 204
+    assert not list(media_dir.rglob("soundtrack-*"))  # removing the video removes its music too

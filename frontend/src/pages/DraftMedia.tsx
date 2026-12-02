@@ -8,9 +8,12 @@ import {
   Film,
   ImagePlus,
   Images,
+  LoaderCircle,
   Maximize2,
+  Music,
   PackageOpen,
   Repeat,
+  Shuffle,
   Star,
   Trash2,
   TriangleAlert,
@@ -21,7 +24,7 @@ import { Dialog } from "radix-ui";
 import { type DragEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { type Draft, type DraftMediaItem, noteStatus } from "../api/client";
-import { useDeleteMedia, useMediaFromProduct, useReorderMedia } from "../api/hooks";
+import { useDeleteMedia, useMediaFromProduct, useReorderMedia, useVideoMusic } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { Segmented, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from "../components/ui/controls";
 import { cn } from "../lib/utils";
@@ -323,6 +326,87 @@ function Photos({ draft, editable }: { draft: Draft; editable: boolean }) {
   );
 }
 
+const BARS = 10;
+
+/** The music on a video the hub made: on or off, a new track, and the volume it gets published with. */
+function MusicPanel(props: { draftId: string; video: DraftMediaItem; editable: boolean; onNewTrack: () => void }) {
+  const { draftId, video, editable, onNewTrack } = props;
+  const music = video.music!;
+  const change = useVideoMusic();
+  const [volume, setVolume] = useState(music.volume);
+  const send = (body: { on?: boolean; volume?: number; regenerate?: boolean }, done?: string) =>
+    change.mutate({ draftId, id: video.id, ...body }, { onSuccess: () => done && toast(done), onError: (e) => toast.error(e.message) });
+  // The volume is mixed into the file: wait until the slider rests before mixing again.
+  useEffect(() => {
+    if (volume === music.volume) return;
+    const t = setTimeout(() => send({ volume }), 500);
+    return () => clearTimeout(t);
+  }, [volume]); // eslint-disable-line react-hooks/exhaustive-deps
+  const busy = change.isPending || !editable;
+
+  return (
+    <div className="space-y-3 rounded-lg bg-bg/60 p-3 ring-1 ring-line">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <Switch checked={music.on} disabled={busy} onCheckedChange={(on) => send({ on }, on ? "Música de volta" : "Música removida")} />
+          <Music className="size-4 text-primary" /> Música
+          <span className="nums text-xs font-normal text-muted">
+            {music.style}, {Math.round(music.bpm)} BPM
+          </span>
+        </label>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => {
+            onNewTrack();
+            send({ regenerate: true }, "Música nova");
+          }}
+        >
+          {change.isPending ? <LoaderCircle className="animate-spin" /> : <Shuffle />} Outra música
+        </Button>
+      </div>
+      {music.on ? (
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-semibold text-muted" id={`vol-${video.id}`}>
+            Volume
+          </span>
+          {/* Rising bars light up to the level; a native range input on top does the work (keys, screen readers). */}
+          <div className="relative h-7 flex-1 rounded-sm ring-offset-2 ring-offset-surface has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-primary">
+            <div aria-hidden="true" className="absolute inset-0 flex items-end gap-1">
+              {Array.from({ length: BARS }, (_, i) => (
+                <span
+                  key={i}
+                  style={{ height: `${30 + (i * 70) / (BARS - 1)}%` }}
+                  className={cn(
+                    "flex-1 rounded-sm transition-colors motion-reduce:transition-none",
+                    (i + 1) * (100 / BARS) <= volume ? "bg-primary" : "bg-line",
+                  )}
+                />
+              ))}
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={10}
+              value={volume}
+              disabled={busy}
+              aria-labelledby={`vol-${video.id}`}
+              aria-valuetext={`${volume}%`}
+              onChange={(e) => setVolume(Number(e.target.value))}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+            />
+          </div>
+          <span className="nums w-10 text-right text-xs font-semibold">{volume}%</span>
+        </div>
+      ) : (
+        <p className="text-xs text-muted">O vídeo sai sem música.</p>
+      )}
+    </div>
+  );
+}
+
 function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
   const video = draft.media.find((m) => m.kind === "video");
   const ref = useRef<HTMLVideoElement>(null);
@@ -332,6 +416,7 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
   const { uploads, start } = useUploads(draft.id);
   const remove = useDeleteMedia();
   const replace = useRef<HTMLInputElement>(null);
+  const playNext = useRef(false); // after "Outra música", play the new mix right away
   useEffect(() => {
     if (ref.current) ref.current.playbackRate = Number(speed);
   }, [speed, video?.id]);
@@ -368,6 +453,10 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
         onLoadedMetadata={(e) => {
           setDuration(e.currentTarget.duration);
           e.currentTarget.playbackRate = Number(speed);
+          if (playNext.current) {
+            playNext.current = false;
+            void e.currentTarget.play().catch(() => {});
+          }
         }}
         className="aspect-[4/5] w-full rounded-lg bg-black object-contain"
       />
@@ -384,6 +473,7 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
           <Repeat className="size-3.5" /> Repetir
         </label>
       </div>
+      {video.music && <MusicPanel key={`music-${video.id}`} draftId={draft.id} video={video} editable={editable} onNewTrack={() => (playNext.current = true)} />}
       <p className="nums truncate text-xs text-muted">
         {video.name}, {mb(video.size)}
         {duration ? `, ${length(duration)}` : ""}

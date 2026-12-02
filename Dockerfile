@@ -16,8 +16,9 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/venv \
     DATA_DIR=/data \
     TZ=America/Sao_Paulo
 WORKDIR /app
-# ffmpeg turns a draft's photos into a short video (services/slideshow.py).
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+# ffmpeg turns a draft's photos into a short video (services/slideshow.py); FluidSynth and the FluidR3 sound
+# font play the music composed for it (services/music.py).
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fluidsynth fluid-soundfont-gm     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project

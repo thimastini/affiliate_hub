@@ -95,6 +95,8 @@ export interface DraftMediaItem {
   size: number;
   name: string;
   content_type: string;
+  /** Music the hub composed for a video it made from the photos; null on uploads. */
+  music: { on: boolean; volume: number; style: string; bpm: number } | null;
 }
 
 export interface DraftContent {

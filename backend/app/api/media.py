@@ -1,3 +1,4 @@
+import logging
 import secrets
 from urllib.parse import unquote
 
@@ -7,11 +8,12 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from app.auth import current_db
-from app.services import media, slideshow
+from app.services import media, music, slideshow, soundtrack
 from app.store import Db, catalog, drafts
 from app.store.base import encode
 from app.store.records import Draft
 
+log = logging.getLogger(__name__)
 router = APIRouter()
 EDITABLE = ("pending", "approved", "failed")
 
@@ -58,8 +60,11 @@ def serve(draft_id: str, name: str, db: Db = Depends(current_db)):
 @router.delete("/media/{draft_id}/{name}", status_code=204)
 def remove(draft_id: str, name: str, db: Db = Depends(current_db)):
     d = _editable_draft(db, draft_id)
+    had_music = any(m["file"] == name and m.get("music") for m in d.media)
     if not media.delete(db, d, name):
         raise HTTPException(404, "media not found")
+    if had_music:
+        soundtrack.discard(media.media_root(db.uid) / d.id)
 
 
 class Order(BaseModel):
@@ -125,8 +130,15 @@ async def from_product(draft_id: str, body: FromProduct, db: Db = Depends(curren
                 else:
                     inputs.append(media.file_path(db.uid, d.id, p))
             temps.append(folder / f".video-{secrets.token_hex(8)}.mp4")
-            await run_in_threadpool(slideshow.render, inputs, temps[-1])
-            await media.save_bytes(db, d, temps[-1].read_bytes(), "video-das-fotos.mp4")
+            seconds = await run_in_threadpool(slideshow.render, inputs, temps[-1])
+            try:
+                meta = await run_in_threadpool(soundtrack.compose, folder, temps[-1], seconds, soundtrack.niche_style(db, d))
+                await soundtrack.store(db, d, folder, meta)
+            except music.MusicError:  # the video still goes out, with its silent track
+                log.exception("music for draft %s failed", d.id)
+                video = folder / soundtrack.VIDEO if (folder / soundtrack.VIDEO).is_file() else temps[-1]
+                await media.save_bytes(db, d, video.read_bytes(), "video-das-fotos.mp4")
+                soundtrack.discard(folder)
     except media.MediaRejected as exc:
         raise HTTPException(422, str(exc)) from exc
     except slideshow.SlideshowError as exc:
@@ -134,4 +146,33 @@ async def from_product(draft_id: str, body: FromProduct, db: Db = Depends(curren
     finally:
         for t in temps:
             t.unlink(missing_ok=True)
+    return [media.as_dict(d.id, m) for m in media.ordered(drafts.get(db, d.id))]
+
+
+class MusicChange(BaseModel):
+    on: bool | None = None  # off: the video goes out silent
+    volume: int | None = Field(default=None, ge=0, le=100)  # percent
+    regenerate: bool = False  # new music from a new random seed
+
+
+@router.patch("/drafts/{draft_id}/media/{name}/music")
+async def change_music(draft_id: str, name: str, body: MusicChange, db: Db = Depends(current_db)):
+    """Regenerate, turn off or set the volume of the music on a video the hub made; the video is mixed again."""
+    d = _editable_draft(db, draft_id)
+    entry = next((m for m in d.media if m["file"] == name and m.get("music")), None)
+    folder = media.media_root(db.uid) / d.id
+    if entry is None or not (folder / soundtrack.VIDEO).is_file():
+        raise HTTPException(404, "Este vídeo não tem música do hub. Crie o vídeo de novo a partir das fotos.")
+    meta = dict(entry["music"])
+    if body.volume is not None:
+        meta["volume"] = body.volume
+    if body.on is not None:
+        meta["on"] = body.on
+    try:
+        if body.regenerate:
+            meta = await soundtrack.regenerate(folder, meta)
+        await soundtrack.store(db, d, folder, meta, entry["original_name"])
+    except music.MusicError as exc:
+        log.exception("music change for draft %s failed", d.id)
+        raise HTTPException(503, "Não foi possível criar a música. Tente de novo.") from exc
     return [media.as_dict(d.id, m) for m in media.ordered(drafts.get(db, d.id))]
