@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - No new dependency: `sqlite3` from the standard library only. No ORM, no migration tool.
-- File: setting `DATABASE_PATH`, default `<DATA_DIR>/hub.db`.
+- File: setting `DATABASE_PATH`, default `<DATA_DIR>/store.db`. *(Changed during execution: `/data/hub.db` is the old pre-Firestore SQLAlchemy file and is never touched.)*
 - Every connection: `PRAGMA journal_mode=WAL`, `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=OFF`; one connection per thread.
 - Table shape: `CREATE TABLE IF NOT EXISTS <name> (uid TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (uid, id)) WITHOUT ROWID`. Shared tables use `uid = ''`.
 - Datetimes in JSON: UTC ISO-8601, always `YYYY-MM-DDTHH:MM:SS.ffffff+00:00`; naive datetimes are UTC.
@@ -140,7 +140,7 @@ def test_new_ids_look_like_firestore_ids(): ...           # 20 chars, [A-Za-z0-9
 
 ### Task 4: Copy Firestore's data at the first start
 
-**Ruling (deviation from the spec's runbook):** the deploy key only runs the VPS updater (fetch, build, health check, roll back on failure); it can't stop the container or run a one-off command. So the copy runs inside the app's startup, once, when `hub.db` holds no users and `IMPORT_FROM_FIRESTORE` is on. If the copy fails (quota, count mismatch), startup fails, the health check fails and the updater rolls back to the Firestore image. Nothing is half-copied, because the copy is one transaction.
+**Ruling (deviation from the spec's runbook):** the deploy key only runs the VPS updater (fetch, build, health check, roll back on failure); it can't stop the container or run a one-off command. So the copy runs inside the app's startup, once, when `store.db` holds no users and `IMPORT_FROM_FIRESTORE` is on. If the copy fails (quota, count mismatch), startup fails, the health check fails and the updater rolls back to the Firestore image. Nothing is half-copied, because the copy is one transaction.
 
 **Files:**
 - Create: `backend/app/store/firestore_import.py`
@@ -172,13 +172,13 @@ def test_import_runs_once_and_only_when_switched_on(monkeypatch): ...
 ### Task 5: Dev, tests and config without the Firestore emulator
 
 **Files:**
-- Modify: `docker-compose.dev.yml` (drop `FIRESTORE_EMULATOR_HOST`, the indexes/rules mounts and the Firestore emulator; keep the Auth emulator), `firebase.json` (remove the `firestore` keys and its emulator port), `test.sh` (`--only auth`), `docker-compose.yml` (comment: the Firebase key is now only for sign-in and the one-time copy; `DATABASE_PATH` defaults to `/data/hub.db`)
+- Modify: `docker-compose.dev.yml` (drop `FIRESTORE_EMULATOR_HOST`, the indexes/rules mounts and the Firestore emulator; keep the Auth emulator), `firebase.json` (remove the `firestore` keys and its emulator port), `test.sh` (`--only auth`), `docker-compose.yml` (comment: the Firebase key is now only for sign-in and the one-time copy; `DATABASE_PATH` defaults to `/data/store.db`)
 - Modify: `docs/superpowers/specs/2026-12-02-multi-user-firebase-design.md` (one line at the top: data moved to SQLite, see `2026-12-03-local-sqlite-design.md`)
 - Delete: `firestore.rules`, `firestore.indexes.json`, `firestore-debug.log`
 
 - [ ] **Step 1: Apply the changes; recreate the dev stack:** `docker compose -f docker-compose.dev.yml up -d --build --remove-orphans` — Expected: backend answers `curl -s localhost:8000/api/health` with 200; no Firestore emulator running.
 - [ ] **Step 2: Run the full backend suite and the frontend checks** — Expected: all pass, 6 known oxlint warnings.
-- [ ] **Step 3: Browser check in dev:** sign in with "Usuário de teste", run Buscar ofertas and Criar rascunhos, open Produtos, Rascunhos, Publicados, Rotinas — Expected: data shows, sidebar counts show, no console errors; `/data/hub.db` exists in the backend container.
+- [ ] **Step 3: Browser check in dev:** sign in with "Usuário de teste", run Buscar ofertas and Criar rascunhos, open Produtos, Rascunhos, Publicados, Rotinas — Expected: data shows, sidebar counts show, no console errors; `data/store.db` exists in the backend container.
 - [ ] **Step 4: Commit and push:** `git commit -m "Dev and tests run without the Firestore emulator"`.
 
 ### Task 6: Switch production over (only when Thiago says to deploy)
@@ -187,5 +187,5 @@ Needs Firestore's daily quota available (after 08:00 UTC on a day the hub hasn't
 
 - [ ] **Step 1: Deploy:** `gh workflow run deploy.yml --ref main`, then watch the run — Expected: success. The updater log shows the import's per-table counts (from `docker logs`, or ask Thiago to check them on the server).
 - [ ] **Step 2: Check the live site:** sign-in, Produtos, Rascunhos (sidebar counts as before), Publicados, Rotinas, the link page — Expected: same data as before the switch, no errors.
-- [ ] **Step 3: If the run failed and rolled back:** read the log; the Firestore image is serving again and `hub.db` is empty, so fix and redeploy. If it rolled back *after* a successful copy (a later health check failed), `hub.db` holds a stale copy and the next start would skip the import: Thiago deletes `/data/hub.db*` on the server before the retry.
+- [ ] **Step 3: If the run failed and rolled back:** read the log; the Firestore image is serving again and `store.db` is empty, so fix and redeploy. If it rolled back *after* a successful copy (a later health check failed), `store.db` holds a stale copy and the next start would skip the import: Thiago deletes `/data/store.db*` (never `hub.db`, the old backup) on the server before the retry.
 - [ ] **Step 4: A week later (follow-up, not now):** remove `IMPORT_FROM_FIRESTORE`, `firestore_import.py` and its test; Firestore's data can be deleted in the Firebase console.
