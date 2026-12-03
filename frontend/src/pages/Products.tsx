@@ -22,17 +22,23 @@ const sorts = [
 const earnPerSale = (p: Product) =>
   p.price === null || p.commission_rate === null ? null : Number(p.price) * Number(p.commission_rate);
 
+/** Shopee's seal for the shop, as the posts say it. */
+const seal = (p: Product) => (p.shop_type.includes(1) ? "Loja Oficial" : p.shop_type.some((t) => t === 2 || t === 4) ? "Indicado" : "");
+
+const untilDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+
 export default function Products() {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("score");
-  const [nicheId, setNicheId] = useState<string | null>(null);
+  const [categoryId, setCategoryId] = useState<string | null>(null);
   // Each search scans up to 300 products on the server, so wait until typing pauses.
   const [searched, setSearched] = useState(q);
   useEffect(() => {
     const t = setTimeout(() => setSearched(q.trim()), 400);
     return () => clearTimeout(t);
   }, [q]);
-  const { data, isLoading, error } = useProducts({ q: searched, sort, nicheId });
+  const { data, isLoading, error } = useProducts({ q: searched, sort, categoryId });
   const settings = useSettings();
   const patch = usePatchProduct();
   const draft = useDraftProduct();
@@ -87,7 +93,7 @@ export default function Products() {
     <Page>
       <PageHeader
         title="Produtos"
-        intro="Ofertas dos seus nichos. Crie um rascunho na hora, fixe para priorizar ou exclua para nunca usar."
+        intro="Ofertas das suas categorias. Crie um rascunho na hora, fixe para priorizar ou exclua para nunca usar."
       />
       <div className="mb-5 flex flex-wrap gap-3">
         <label className="relative min-w-60 flex-1">
@@ -96,12 +102,12 @@ export default function Products() {
           <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar pelo nome" className="pl-9" />
         </label>
         <label>
-          <span className="sr-only">Nicho</span>
-          <Select value={nicheId ?? ""} onChange={(e) => setNicheId(e.target.value || null)}>
-            <option value="">Todos os nichos</option>
-            {settings.data?.niches.map((n) => (
-              <option key={n.id} value={n.id}>
-                {n.name}
+          <span className="sr-only">Categoria</span>
+          <Select value={categoryId ?? ""} onChange={(e) => setCategoryId(e.target.value || null)}>
+            <option value="">Todas as categorias</option>
+            {settings.data?.categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
               </option>
             ))}
           </Select>
@@ -164,6 +170,8 @@ export default function Products() {
                                 </span>
                               ) : null}
                               {p.sales !== null && <span>{p.sales.toLocaleString("pt-BR")} vendidos</span>}
+                              {p.discount_rate > 0 && <span className="font-semibold text-earned">{p.discount_rate}% OFF</span>}
+                              {seal(p) && <span className="rounded bg-raised px-1.5 py-0.5 font-medium text-ink ring-1 ring-line">{seal(p)}</span>}
                               {p.shop_name && (
                                 <span className="inline-flex min-w-0 items-center gap-1">
                                   <Store className="size-3.5 shrink-0" aria-hidden />
@@ -190,6 +198,9 @@ export default function Products() {
                                 <span className="text-earned"> ({formatPercent(p.extra_commission_rate)} da loja)</span>
                               )}
                             </span>
+                            {p.period_end && Number(p.extra_commission_rate) > 0 && (
+                              <span className="text-xs text-muted">comissão extra até {untilDay(p.period_end)}</span>
+                            )}
                           </div>
                         )}
                       </td>

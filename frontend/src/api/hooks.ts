@@ -10,7 +10,8 @@ import {
   type LlmStatus,
   type Job,
   type JobRun,
-  type Niche,
+  type CategoryIn,
+  type ShopeeCategory,
   type Overview,
   type Post,
   type PostingWindow,
@@ -38,14 +39,14 @@ const overviewQuery = (days: number, includeFixture: boolean) =>
     },
   });
 
-export const DEFAULT_PRODUCT_PARAMS = { q: "", nicheId: null as string | null, sort: "score" };
-const productsQuery = (params: { q: string; nicheId: string | null; sort: string }) =>
+export const DEFAULT_PRODUCT_PARAMS = { q: "", categoryId: null as string | null, sort: "score" };
+const productsQuery = (params: { q: string; categoryId: string | null; sort: string }) =>
   queryOptions({
     queryKey: ["products", params],
     queryFn: () => {
       const qs = new URLSearchParams({ sort: params.sort, limit: "50" });
       if (params.q) qs.set("q", params.q);
-      if (params.nicheId !== null) qs.set("niche_id", params.nicheId);
+      if (params.categoryId !== null) qs.set("category_id", params.categoryId);
       return api.get<{ total: number; items: Product[] }>(`/products?${qs}`);
     },
   });
@@ -87,7 +88,7 @@ export function prefetchRoute(qc: QueryClient, path: string) {
 
 export const useOverview = (days: number, includeFixture: boolean) => useQuery(overviewQuery(days, includeFixture));
 
-export const useProducts = (params: { q: string; nicheId: string | null; sort: string }) => useQuery(productsQuery(params));
+export const useProducts = (params: { q: string; categoryId: string | null; sort: string }) => useQuery(productsQuery(params));
 
 export const useDrafts = (status: DraftStatus) =>
   useQuery({ ...draftsQuery(status), refetchInterval: (q) => draftsPoll(q.state.data) });
@@ -291,8 +292,11 @@ export const useRunJob = () => {
   });
 };
 
-export const useSaveNiches = () =>
-  useInvalidating((niches: Niche[]) => api.put("/settings/niches", niches), [["settings"]]);
+export const useCategories = () =>
+  useQuery({ queryKey: ["categories"], queryFn: () => api.get<ShopeeCategory[]>("/categories"), staleTime: 3_600_000 });
+
+export const useSaveCategories = () =>
+  useInvalidating((cats: CategoryIn[]) => api.put("/settings/categories", cats), [["settings"]]);
 
 export const useSaveSchedules = () =>
   useInvalidating((s: Record<string, string>) => api.put("/settings/schedules", s), [["settings"], ["jobs"]]);

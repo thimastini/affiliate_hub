@@ -8,7 +8,7 @@ import { useSession } from "../components/AuthGate";
 
 const gone = [
   "rascunhos, posts agendados e o histórico de publicações",
-  "nichos, horários, ajustes e a sua página de links",
+  "categorias, horários, ajustes e a sua página de links",
   "chaves da Shopee e os logins de cada rede, com o acesso cancelado no Google, TikTok e Meta",
   "vídeos e fotos que você enviou",
   "o seu login no hub",

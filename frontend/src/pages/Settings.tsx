@@ -1,16 +1,16 @@
-import { Plus, Save } from "lucide-react";
+import { Save } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
-import type { Niche, PostingWindow, SettingsData } from "../api/client";
-import { useSaveDraftsPerDay, useSaveNiches, useSaveSchedules, useSaveWindow, useSettings } from "../api/hooks";
+import type { PostingWindow } from "../api/client";
+import { useSaveDraftsPerDay, useCategories, useSaveSchedules, useSaveWindow, useSettings } from "../api/hooks";
 import { Button } from "../components/ui/button";
-import { Switch } from "../components/ui/controls";
 import { Field, Input, Select } from "../components/ui/field";
 import { ALL_DAYS, DAY_NAMES, EVERY_HOURS, EVERY_MINUTES, type Schedule, describeSchedule, fromCron, toCron } from "../lib/schedule";
 import { cn } from "../lib/utils";
 import { ErrorNote, Loading, Page, PageHeader, Panel } from "../ui";
 import { AccountSettings } from "./AccountSettings";
 import { AiModels } from "./AiModels";
+import { CategoriesEditor } from "./CategoriesEditor";
 import { BioSettings } from "./BioSettings";
 import { Integrations } from "./Integrations";
 import { PublishingSettings } from "./PublishingSettings";
@@ -22,7 +22,7 @@ const sections = [
   { id: "ia", label: "Modelos de IA" },
   { id: "bio", label: "Página de links" },
   { id: "rascunhos", label: "Rascunhos por dia" },
-  { id: "nichos", label: "Nichos" },
+  { id: "categorias", label: "Categorias" },
   { id: "horarios", label: "Horários de publicação" },
   { id: "agenda", label: "Agenda das rotinas" },
   { id: "conta", label: "Sua conta" },
@@ -43,76 +43,6 @@ const saved = (what: string) => ({
   onSuccess: () => toast.success(`${what} salvos`),
   onError: (e: Error) => toast.error(e.message),
 });
-
-function NichesEditor({ initial, moods }: { initial: Niche[]; moods: SettingsData["moods"] }) {
-  const [niches, setNiches] = useState(initial.map((n) => ({ ...n, kw: n.keywords.join(", ") })));
-  const save = useSaveNiches();
-  const update = (i: number, patch: Partial<(typeof niches)[number]>) =>
-    setNiches(niches.map((n, j) => (j === i ? { ...n, ...patch } : n)));
-
-  return (
-    <>
-      <div className="space-y-3">
-        <div aria-hidden="true" className="hidden gap-2 text-xs font-semibold text-muted md:grid md:grid-cols-[12rem_1fr_9rem_5.5rem]">
-          <span>Nome</span>
-          <span>Palavras-chave</span>
-          <span>Música dos vídeos</span>
-        </div>
-        {niches.map((n, i) => (
-          <div key={n.id ?? `new-${i}`} className="grid gap-2 md:grid-cols-[12rem_1fr_9rem_5.5rem] md:items-center">
-            <label>
-              <span className="sr-only">Nome do nicho</span>
-              <Input value={n.name} placeholder="Nome" onChange={(e) => update(i, { name: e.target.value })} />
-            </label>
-            <label>
-              <span className="sr-only">Palavras-chave de {n.name}</span>
-              <Input value={n.kw} placeholder="organizador cozinha, porta temperos" onChange={(e) => update(i, { kw: e.target.value })} />
-            </label>
-            <label>
-              <span className="sr-only">Música dos vídeos de {n.name}</span>
-              <Select
-                value={n.mood ?? ""}
-                className="w-full"
-                onChange={(e) => update(i, { mood: e.target.value || undefined })}
-              >
-                {!n.mood && <option value="">Pelo nome</option>}
-                {moods.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <Switch checked={n.enabled} onCheckedChange={(enabled) => update(i, { enabled })} />
-              Ativo
-            </label>
-          </div>
-        ))}
-      </div>
-      <div className="flex items-center gap-2">
-        <Button onClick={() => setNiches([...niches, { name: "", keywords: [], kw: "", enabled: true }])}>
-          <Plus /> Adicionar nicho
-        </Button>
-        <Button
-          variant="primary"
-          disabled={save.isPending}
-          onClick={() =>
-            save.mutate(
-              niches
-                .filter((n) => n.name.trim())
-                .map(({ kw, ...n }) => ({ ...n, keywords: kw.split(",").map((k) => k.trim()).filter(Boolean) })),
-              saved("Nichos"),
-            )
-          }
-        >
-          <Save /> Salvar nichos
-        </Button>
-      </div>
-      <ErrorNote error={save.error} />
-    </>
-  );
-}
 
 const kindLabels: Record<Schedule["kind"], string> = {
   daily: "Uma vez por dia",
@@ -295,6 +225,7 @@ function WindowEditor({ initial }: { initial: PostingWindow }) {
 
 export default function Settings() {
   const { data, isLoading, error } = useSettings();
+  const shopee = useCategories();
   if (error || isLoading || !data)
     return (
       <Page width="medium">
@@ -330,11 +261,17 @@ export default function Settings() {
           <Section id="bio" title="Página de links" intro="Sua página pública de achados, para o link na bio.">
             <BioSettings />
           </Section>
-          <Section id="rascunhos" title="Rascunhos por dia" intro="Total por dia; os nichos ativos se revezam.">
+          <Section id="rascunhos" title="Rascunhos por dia" intro="Total por dia; as categorias ativas se revezam.">
             <DraftsPerDayEditor initial={data.drafts_per_day} />
           </Section>
-          <Section id="nichos" title="Nichos" intro="Palavras-chave separadas por vírgula.">
-            <NichesEditor initial={data.niches} moods={data.moods} />
+          <Section id="categorias" title="Categorias" intro="Sobre o que você posta. Palavras-chave separadas por vírgula, se quiser buscar algo a mais.">
+            {shopee.data ? (
+              <CategoriesEditor initial={data.categories} all={shopee.data} moods={data.moods} />
+            ) : shopee.error ? (
+              <ErrorNote error={shopee.error} />
+            ) : (
+              <Loading rows={3} />
+            )}
           </Section>
           <Section id="horarios" title="Horários de publicação" intro="Aprovados ocupam o próximo horário livre desta janela.">
             <WindowEditor initial={data.posting_window} />

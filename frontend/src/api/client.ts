@@ -71,7 +71,14 @@ export interface Product {
   rating: number | null;
   sales: number | null;
   shop_name: string | null;
-  niche_id: string | null;
+  category_id: string | null;
+  subcategory_id: string | null;
+  /** Shopee's discount, in percent (0: none). */
+  discount_rate: number;
+  /** Shopee's shop seals: 1 Loja Oficial, 2 or 4 Indicado. */
+  shop_type: number[];
+  /** When the extra commission ends (ISO), or null. */
+  period_end: string | null;
   pinned: boolean;
   excluded: boolean;
   score: number | null;
@@ -163,13 +170,35 @@ export interface Job {
   last_run: JobRun | null;
 }
 
-export interface Niche {
-  id?: string;
+/** One of Shopee's categories the person posts about. */
+export interface Category {
+  id: string;
   name: string;
-  keywords: string[];
+  /** Shopee dropped it: nothing new is found there. */
+  gone: boolean;
   enabled: boolean;
+  /** Empty: the whole category. */
+  subcategories: { id: string; name: string }[];
+  keywords: string[];
   /** The music style of its videos (a key of SettingsData.moods); the server fills in the default for the name. */
   mood?: string;
+}
+
+/** What PUT /settings/categories takes. */
+export interface CategoryIn {
+  id: string;
+  enabled: boolean;
+  subcategories: string[];
+  keywords: string[];
+  mood?: string;
+}
+
+/** A top-level category in Shopee's shared list, with its live subcategories. */
+export interface ShopeeCategory {
+  id: string;
+  name: string;
+  gone: boolean;
+  children: { id: string; name: string }[];
 }
 
 export interface PostingWindow {
@@ -179,8 +208,8 @@ export interface PostingWindow {
 }
 
 export interface SettingsData {
-  niches: Niche[];
-  /** Music styles for the niches' videos (services/music.py). */
+  categories: Category[];
+  /** Music styles for the categories' videos (services/music.py). */
   moods: { value: string; label: string }[];
   schedules: Record<string, string>;
   posting_window: PostingWindow;

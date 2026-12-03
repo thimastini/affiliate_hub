@@ -8,7 +8,7 @@ import { cn } from "../lib/utils";
 import { ErrorNote, Loading, Page, PageHeader, Panel, Status } from "../ui";
 
 export const jobNames: Record<string, { label: string; does: string; icon?: ReactNode }> = {
-  ingest_offers: { label: "Buscar ofertas", does: "Busca produtos nos nichos ativos e recalcula a pontuação.", icon: <Search /> },
+  ingest_offers: { label: "Buscar ofertas", does: "Busca produtos nas categorias ativas e recalcula a pontuação.", icon: <Search /> },
   build_drafts: { label: "Criar rascunhos", does: "Cria rascunhos de post para os produtos mais bem pontuados.", icon: <WandSparkles /> },
   publish_due: { label: "Publicar aprovados", does: "Publica o próximo rascunho aprovado cujo horário chegou.", icon: <Send /> },
   import_conversions: { label: "Importar comissões", does: "Traz os pedidos e comissões dos últimos 30 dias.", icon: <Download /> },
