@@ -13,6 +13,7 @@ from app.llm.validate import normalize_hashtags
 from app.llm.openrouter import OpenRouterClient
 from app.services import bio, compose, media
 from app.services.copywriter import REGENERATE_DEADLINE, CopyUnavailable, write_copy
+from app.jobs.drafting import CHANNEL
 from app.services.drafts import approve_draft
 from app.services.links import CHANNEL_CODES, LinkUnavailable, manual_link
 from app.store import Db, catalog, drafts
@@ -190,6 +191,22 @@ def regenerate(
         name = "grátis" if body.pool == "free" else "pago"
         raise HTTPException(503, f"Nenhum modelo {name} respondeu ({exc}). O texto atual foi mantido.") from exc
     return one(db, d)
+
+
+@router.post("/products/{product_id}/draft", status_code=201)
+def draft_product(product_id: str, db: Db = Depends(current_db), llm: OpenRouterClient | None = Depends(get_llm_client)):
+    """Draft one product now, outside the daily job (and its daily total)."""
+    p = catalog.get_product(db, product_id)
+    if p is None:
+        raise HTTPException(404, "product not found")
+    if p.excluded:
+        raise HTTPException(409, "Produto excluído: volte a usá-lo antes de criar um rascunho.")
+    if product_id in drafts.waiting_product_ids(db):
+        raise HTTPException(409, "Este produto já tem um rascunho esperando.")
+    d = drafts.save(db, Draft(id="", product_id=p.id, channel=CHANNEL, text=p.title, image_url=p.image_url,
+                              created_at=now_utc()))
+    write_copy(db, d, llm, deadline_s=REGENERATE_DEADLINE)  # no model in time: template copy, like the job
+    return draft_dict(d, p)
 
 
 class Approve(BaseModel):

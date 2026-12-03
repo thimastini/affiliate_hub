@@ -129,6 +129,10 @@ export const usePatchProduct = () =>
     return api.patch<Product>(`/products/${id}`, body);
   }, [["products"]]);
 
+/** Drafts one product now, writing its copy before answering (up to ~90 s with slow models). */
+export const useDraftProduct = () =>
+  useInvalidating((id: string) => api.post<Draft>(`/products/${id}/draft`), [["drafts"], ["llmStatus"]]);
+
 export type DraftPatch = Partial<{
   headline: string;
   text: string;

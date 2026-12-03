@@ -1,13 +1,15 @@
-import { Ban, Pin, PinOff, Search, Star } from "lucide-react";
+import { Ban, Check, LoaderCircle, PenLine, Pin, PinOff, Search, Star, Store } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
-import { usePatchProduct, useProducts, useSettings } from "../api/hooks";
+import type { Product } from "../api/client";
+import { useDraftProduct, usePatchProduct, useProducts, useSettings } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { Tooltip } from "../components/ui/controls";
 import { Input, Select } from "../components/ui/field";
 import { formatBRL, formatPercent } from "../lib/format";
 import { cn } from "../lib/utils";
-import { Empty, ErrorNote, Loading, Page, PageHeader, Panel, tableHead, td, th } from "../ui";
+import { Empty, ErrorNote, Loading, Page, PageHeader, Panel, PriceTag, tableHead, td, th } from "../ui";
 
 const sorts = [
   { value: "score", label: "Melhor pontuação" },
@@ -15,6 +17,10 @@ const sorts = [
   { value: "price", label: "Menor preço" },
   { value: "updated", label: "Atualizados recentemente" },
 ];
+
+/** What one sale pays: the price times Shopee's total rate (the shop's extra is already inside it). */
+const earnPerSale = (p: Product) =>
+  p.price === null || p.commission_rate === null ? null : Number(p.price) * Number(p.commission_rate);
 
 export default function Products() {
   const [q, setQ] = useState("");
@@ -29,6 +35,35 @@ export default function Products() {
   const { data, isLoading, error } = useProducts({ q: searched, sort, nicheId });
   const settings = useSettings();
   const patch = usePatchProduct();
+  const draft = useDraftProduct();
+  const navigate = useNavigate();
+  // Several rows can be drafting at once (each waits on a model), so track them here, not on the mutation.
+  const [writing, setWriting] = useState<Set<string>>(new Set());
+  const [drafted, setDrafted] = useState<Set<string>>(new Set());
+  const mark = (set: typeof setWriting, id: string, on: boolean) =>
+    set((s) => {
+      const next = new Set(s);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
+  const createDraft = async (p: Product) => {
+    mark(setWriting, p.id, true);
+    try {
+      await draft.mutateAsync(p.id);
+      mark(setDrafted, p.id, true);
+      toast.success("Rascunho criado", {
+        description: p.title.slice(0, 70),
+        action: { label: "Abrir", onClick: () => navigate("/rascunhos") },
+      });
+    } catch (e) {
+      toast.error((e as Error).message, { description: p.title.slice(0, 70) });
+    } finally {
+      mark(setWriting, p.id, false);
+    }
+  };
+
   const toggle = (id: string, title: string, change: { pinned?: boolean; excluded?: boolean }) =>
     patch.mutate(
       { id, ...change },
@@ -52,7 +87,7 @@ export default function Products() {
     <Page>
       <PageHeader
         title="Produtos"
-        intro="Ofertas dos seus nichos. Fixe para priorizar; exclua para nunca usar."
+        intro="Ofertas dos seus nichos. Crie um rascunho na hora, fixe para priorizar ou exclua para nunca usar."
       />
       <div className="mb-5 flex flex-wrap gap-3">
         <label className="relative min-w-60 flex-1">
@@ -96,79 +131,121 @@ export default function Products() {
               <thead className={tableHead}>
                 <tr>
                   <th className={th}>Produto ({data.total})</th>
-                  <th className={`${th} text-right`}>Preço</th>
-                  <th className={`${th} text-right`}>Nota</th>
-                  <th className={`${th} text-right`}>Vendidos</th>
-                  <th className={`${th} text-right`}>Comissão</th>
-                  <th className={`${th} text-right`}>Pontos</th>
+                  <th className={`${th} hidden text-right sm:table-cell`}>Preço</th>
+                  <th className={`${th} text-right`}>Você ganha por venda</th>
+                  <th className={`${th} hidden text-right lg:table-cell`}>Pontos</th>
                   <th className={`${th} text-right`}>
-                    <span className="sr-only">Uso</span>
+                    <span className="sr-only">Ações</span>
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {data.items.map((p) => (
-                  <tr key={p.id} className={cn("transition-colors hover:bg-raised/60", p.excluded && "opacity-45", p.pinned && "bg-primary/5")}>
-                    <td className={td}>
-                      <div className="flex items-center gap-3">
-                        {p.image_url ? (
-                          <img src={p.image_url} alt="" loading="lazy" className="size-11 shrink-0 rounded-md object-cover ring-1 ring-line" />
+                {data.items.map((p) => {
+                  const earn = earnPerSale(p);
+                  const busy = writing.has(p.id);
+                  return (
+                    <tr key={p.id} className={cn("transition-colors hover:bg-raised/60", p.excluded && "opacity-45", p.pinned && "bg-primary/5")}>
+                      <td className={td}>
+                        <div className="flex items-center gap-3.5">
+                          {p.image_url ? (
+                            <img src={p.image_url} alt="" loading="lazy" className="size-14 shrink-0 rounded-lg object-cover ring-1 ring-line" />
+                          ) : (
+                            <span className="size-14 shrink-0 rounded-lg bg-raised" />
+                          )}
+                          <div className="min-w-0">
+                            <a href={p.url} target="_blank" rel="noreferrer" className="line-clamp-2 max-w-xl font-medium hover:text-primary-text 2xl:max-w-3xl">
+                              {p.title}
+                            </a>
+                            <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-muted">
+                              {p.rating ? (
+                                <span className="inline-flex items-center gap-1 text-ink">
+                                  <Star className="size-3.5 fill-tag text-tag" aria-hidden />
+                                  {p.rating.toLocaleString("pt-BR")}
+                                </span>
+                              ) : null}
+                              {p.sales !== null && <span>{p.sales.toLocaleString("pt-BR")} vendidos</span>}
+                              {p.shop_name && (
+                                <span className="inline-flex min-w-0 items-center gap-1">
+                                  <Store className="size-3.5 shrink-0" aria-hidden />
+                                  <span className="truncate">{p.shop_name}</span>
+                                </span>
+                              )}
+                              <span className="sm:hidden">{p.price === null ? "" : formatBRL(p.price)}</span>
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className={`${td} hidden whitespace-nowrap text-right font-semibold sm:table-cell`}>
+                        {p.price === null ? "—" : formatBRL(p.price)}
+                      </td>
+                      <td className={`${td} whitespace-nowrap text-right`}>
+                        {earn === null ? (
+                          "—"
                         ) : (
-                          <span className="size-11 shrink-0 rounded-md bg-raised" />
+                          <div className="flex flex-col items-end gap-1">
+                            <PriceTag value={earn} size="text-2xl" hole="var(--surface)" />
+                            <span className="text-xs text-muted">
+                              {formatPercent(p.commission_rate)}
+                              {Number(p.extra_commission_rate) > 0 && (
+                                <span className="text-earned"> ({formatPercent(p.extra_commission_rate)} da loja)</span>
+                              )}
+                            </span>
+                          </div>
                         )}
-                        <a href={p.url} target="_blank" rel="noreferrer" className="line-clamp-2 max-w-md hover:text-primary-text 2xl:max-w-3xl">
-                          {p.title}
-                        </a>
-                      </div>
-                    </td>
-                    <td className={`${td} whitespace-nowrap text-right font-semibold`}>{p.price === null ? "—" : formatBRL(p.price)}</td>
-                    <td className={`${td} whitespace-nowrap text-right`}>
-                      {p.rating ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Star className="size-3.5 fill-tag text-tag" />
-                          {p.rating.toLocaleString("pt-BR")}
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className={`${td} text-right`}>{p.sales?.toLocaleString("pt-BR") ?? "—"}</td>
-                    <td className={`${td} whitespace-nowrap text-right`}>
-                      {formatPercent(p.commission_rate)}
-                      {Number(p.extra_commission_rate) > 0 && (
-                        <span className="block text-xs font-semibold text-earned">{formatPercent(p.extra_commission_rate)} extra da loja</span>
-                      )}
-                    </td>
-                    <td className={`${td} text-right`}>{p.score === null ? "—" : (p.score % 10).toFixed(2)}</td>
-                    <td className={`${td} text-right`}>
-                      <div className="flex justify-end gap-1">
-                        <Tooltip content={p.pinned ? "Desafixar" : "Fixar: vira rascunho primeiro"}>
-                          <Button
-                            size="icon"
-                            variant={p.pinned ? "primary" : "ghost"}
-                            aria-pressed={p.pinned}
-                            aria-label={p.pinned ? "Desafixar" : "Fixar"}
-                            onClick={() => toggle(p.id, p.title, { pinned: !p.pinned })}
-                          >
-                            {p.pinned ? <PinOff /> : <Pin />}
-                          </Button>
-                        </Tooltip>
-                        <Tooltip content={p.excluded ? "Voltar a usar" : "Excluir: nunca vira rascunho"}>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-pressed={p.excluded}
-                            aria-label={p.excluded ? "Voltar a usar" : "Excluir"}
-                            className={cn(p.excluded && "bg-fail/15 text-fail")}
-                            onClick={() => toggle(p.id, p.title, { excluded: !p.excluded })}
-                          >
-                            <Ban />
-                          </Button>
-                        </Tooltip>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className={`${td} hidden text-right text-muted lg:table-cell`}>
+                        {p.score === null ? "—" : (p.score % 10).toFixed(2)}
+                      </td>
+                      <td className={`${td} text-right`}>
+                        <div className="flex items-center justify-end gap-1">
+                          {drafted.has(p.id) ? (
+                            <Button asChild size="sm" variant="ghost" className="text-earned">
+                              <Link to="/rascunhos">
+                                <Check />
+                                Em rascunhos
+                              </Link>
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="quiet"
+                              disabled={busy || p.excluded}
+                              aria-busy={busy}
+                              aria-label={busy ? "Escrevendo rascunho" : "Criar rascunho"}
+                              onClick={() => createDraft(p)}
+                            >
+                              {busy ? <LoaderCircle className="animate-spin" /> : <PenLine />}
+                              <span className="hidden md:inline">{busy ? "Escrevendo…" : "Criar rascunho"}</span>
+                            </Button>
+                          )}
+                          <Tooltip content={p.pinned ? "Desafixar" : "Fixar: vira rascunho primeiro"}>
+                            <Button
+                              size="icon"
+                              variant={p.pinned ? "primary" : "ghost"}
+                              aria-pressed={p.pinned}
+                              aria-label={p.pinned ? "Desafixar" : "Fixar"}
+                              onClick={() => toggle(p.id, p.title, { pinned: !p.pinned })}
+                            >
+                              {p.pinned ? <PinOff /> : <Pin />}
+                            </Button>
+                          </Tooltip>
+                          <Tooltip content={p.excluded ? "Voltar a usar" : "Excluir: nunca vira rascunho"}>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              aria-pressed={p.excluded}
+                              aria-label={p.excluded ? "Voltar a usar" : "Excluir"}
+                              className={cn(p.excluded && "bg-fail/15 text-fail")}
+                              onClick={() => toggle(p.id, p.title, { excluded: !p.excluded })}
+                            >
+                              <Ban />
+                            </Button>
+                          </Tooltip>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

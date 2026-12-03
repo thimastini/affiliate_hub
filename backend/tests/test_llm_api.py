@@ -133,3 +133,12 @@ def test_alert_counts_every_event_since_the_ack(client, db, did):
         log(db, did, model=None, pool="template", ok=False, error=f"e{i}", created_at=start + timedelta(seconds=i))
     alert = client.get("/api/llm/status").json()["alert"]
     assert (alert["count"], alert["template"], alert["last_error"]) == (205, 205, "e204")
+
+
+def test_draft_a_product_now(client, db, did):
+    pid = drafts.get(db, did).product_id
+    assert client.post(f"/api/products/{pid}/draft").status_code == 409  # already has a waiting draft
+    client.post(f"/api/drafts/{did}/reject")
+    body = client.post(f"/api/products/{pid}/draft").json()
+    assert body["product_id"] == pid and body["status"] == "pending" and body["has_content"]
+    assert client.post("/api/products/nope/draft").status_code == 404
