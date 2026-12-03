@@ -1,16 +1,22 @@
 """The one-time copy of Firestore's data into SQLite, at the first start after the switch.
 
-It runs only when IMPORT_FROM_FIRESTORE is on and the database has no users yet. It is one transaction: if
+It runs only when IMPORT_FROM_FIRESTORE is on and it hasn't run before (a marker row records it, so a deleted
+account is never brought back). It is one transaction: if
 anything fails (Firestore's quota, a count that doesn't match), nothing is kept and startup fails, so the
 deploy's health check fails and the server goes back to the previous version.
 """
 
 import logging
+from datetime import UTC, datetime
 
 from app.config import Settings
 from app.store import docs
 
 log = logging.getLogger(__name__)
+
+
+def _marker(target: docs.Client) -> docs.DocumentReference:
+    return target.collection("meta").document("firestore_import")
 
 
 def _firestore():
@@ -44,11 +50,12 @@ def copy(source, target: docs.Client) -> dict[str, int]:
             stored = conn.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
             if stored != n:
                 raise RuntimeError(f"{table}: {n} documents read but {stored} stored")
+        _marker(target).set({"at": datetime.now(UTC), "counts": counts})
     return counts
 
 
 def import_if_empty(target: docs.Client, settings: Settings) -> None:
-    if not settings.import_from_firestore or target.collection("users").limit(1).get():
+    if not settings.import_from_firestore or _marker(target).get().exists:
         return
     counts = copy(_firestore(), target)
     log.info("Copied from Firestore: %s", ", ".join(f"{t} {n}" for t, n in sorted(counts.items())) or "nothing")

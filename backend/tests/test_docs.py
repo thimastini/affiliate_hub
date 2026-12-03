@@ -269,3 +269,25 @@ def test_strings_that_look_like_times_stay_strings(col):
     col.document("d").set({"at": text, "when": datetime(2026, 12, 3, tzinfo=UTC)})
     got = col.document("d").get().to_dict()
     assert got["at"] == text and isinstance(got["when"], datetime)
+
+
+def test_a_failed_commit_releases_the_write_lock(tmp_path):
+    client = docs.Client(tmp_path / "c.db")
+    real = client._raw()
+
+    class FailingCommit:  # stands in for a full disk at COMMIT time
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+        def execute(self, sql, *args):
+            if sql == "COMMIT":
+                raise sqlite3.OperationalError("database or disk is full")
+            return real.execute(sql, *args)
+
+    client._local.conn = FailingCommit()
+    with pytest.raises(sqlite3.OperationalError):
+        client.collection("t").document("a").set({"a": 1})
+    assert not real.in_transaction
+    other = docs.Client(tmp_path / "c.db")
+    other._raw().execute("PRAGMA busy_timeout=200")
+    other.collection("t").document("b").set({"b": 1})  # would wait and fail if the lock were still held

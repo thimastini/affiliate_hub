@@ -123,3 +123,20 @@ def test_import_runs_once_and_only_when_switched_on(target, monkeypatch):
     assert built == [1] and [s.id for s in target.collection("users").get()] == ["u1"]
     firestore_import.import_if_empty(target, Settings(import_from_firestore=True))  # a restart: already copied
     assert built == [1]
+
+
+def test_a_deleted_last_account_is_never_brought_back(target, monkeypatch):
+    built = []
+    monkeypatch.setattr(firestore_import, "_firestore", lambda: built.append(1) or FakeFirestore(dict(SOURCE)))
+    firestore_import.import_if_empty(target, Settings(import_from_firestore=True))
+    target.recursive_delete(target.collection("users").document("u1"))  # the only person deletes their account
+    firestore_import.import_if_empty(target, Settings(import_from_firestore=True))
+    assert built == [1] and not target.collection("users").get()
+
+
+def test_an_empty_firestore_is_copied_once(target, monkeypatch):
+    built = []
+    monkeypatch.setattr(firestore_import, "_firestore", lambda: built.append(1) or FakeFirestore({}))
+    for _ in range(2):
+        firestore_import.import_if_empty(target, Settings(import_from_firestore=True))
+    assert built == [1]

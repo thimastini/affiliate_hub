@@ -336,10 +336,15 @@ class Client:
         conn.execute("BEGIN IMMEDIATE")
         try:
             yield conn
-        except BaseException:
-            conn.execute("ROLLBACK")
+            conn.execute("COMMIT")
+        except BaseException:  # a failed COMMIT too (a full disk): never leave this thread holding the write lock
+            if conn.in_transaction:
+                try:
+                    conn.execute("ROLLBACK")
+                except sqlite3.Error:
+                    conn.close()  # closing ends the transaction; the next call opens a fresh connection
+                    self._local.conn = None
             raise
-        conn.execute("COMMIT")
 
     def collection(self, name: str) -> CollectionReference:
         return CollectionReference(self, name)
