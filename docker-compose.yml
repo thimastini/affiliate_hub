@@ -26,10 +26,13 @@ services:
       CLICK_LOG_DIR: /clicks
       # Photos and videos uploaded for drafts live in the persistent volume.
       MEDIA_DIR: /data/media
-      # Firestore and sign-in: the Firebase Admin SDK key, kept on the server only (never in git).
-      # Put it at /opt/apps/affiliate_hub/firebase-sa.json first (chown 10001, chmod 400).
+      # The data lives in /data/hub.db (SQLite). The Firebase Admin SDK key is for sign-in, and for the one-time
+      # copy below. Kept on the server only (never in git): /opt/apps/affiliate_hub/firebase-sa.json (chown 10001, chmod 400).
       GOOGLE_CLOUD_PROJECT: fid-affiliate-hub
       GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-sa.json
+      # The move from Firestore: the first start copies its data into an empty hub.db, or fails (and the deploy
+      # rolls back). Remove this a week after the switch, with app/store/firestore_import.py.
+      IMPORT_FROM_FIRESTORE: "1"
     volumes:
       - affiliate_hub_data:/data
       # Outside the per-commit release folder, so it survives deploys. The updater sets APP_DATA_DIR to

@@ -35,7 +35,11 @@ def create_app(*, start_scheduler: bool = True, static_dir: str | None = None) -
         from app.auth import get_db
         from app.store.base import INDEXES
 
-        (app.dependency_overrides.get(get_db) or get_db)().ensure_schema(INDEXES)  # tables, then their indexes
+        db = (app.dependency_overrides.get(get_db) or get_db)()
+        db.ensure_schema(INDEXES)  # tables, then their indexes
+        from app.store.firestore_import import import_if_empty
+
+        import_if_empty(db, settings)  # once, at the first start after the move from Firestore
         if start_scheduler and settings.scheduler_enabled:
             from app.scheduler import build_scheduler, load_status, missed_jobs, run_missed
             from app.store import Db
