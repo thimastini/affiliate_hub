@@ -33,3 +33,12 @@ def test_fixture_conversions_use_given_sub_ids_in_range():
 
 def test_registry_uses_fixture_without_keys():
     assert get_connector(Settings(shopee_app_id=None, shopee_app_secret=None)).program == "fixture"
+
+
+def test_fixture_offers_have_categories_and_shop_type():
+    offers, _ = FixtureConnector().fetch_offers("organizador", 1)
+    for o in offers:
+        assert len(o.category_ids) == 3
+        assert str(o.category_ids[0]) in {"100636", "100630", "100631", "100632", "100637"}
+        assert o.shop_type in {(), (1,), (2,)}
+        assert 0 <= o.discount_rate <= 80

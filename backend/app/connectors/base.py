@@ -16,6 +16,13 @@ class Offer:
     shop_name: str
     commission_rate: Decimal  # the total Shopee pays (its own part + the seller's extra)
     extra_commission_rate: Decimal  # the seller's part, already inside commission_rate
+    discount_rate: int = 0  # the "-68%" Shopee shows
+    shop_type: tuple[int, ...] = ()  # 1 = Mall/Oficial, 2 = Preferred, 4 = Preferred Plus
+    period_end: datetime | None = None  # when the offer's commission ends; None = no end
+    category_ids: tuple[int, ...] = ()  # Shopee's [L1, L2, L3]
+    shop_id: str = ""
+    shopee_commission_rate: Decimal = Decimal(0)  # Shopee's own part of commission_rate
+    price_max: Decimal | None = None
 
 
 @dataclass(frozen=True)

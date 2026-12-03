@@ -88,6 +88,9 @@ def _merge(program: str, o: Offer, niche_id: str, existing: Product | None) -> P
     p.price, p.rating, p.sales, p.shop_name = o.price, o.rating, o.sales, o.shop_name
     p.commission_rate = Decimal(o.commission_rate)
     p.extra_commission_rate = Decimal(o.extra_commission_rate)
+    p.discount_rate, p.shop_type, p.period_end = o.discount_rate, list(o.shop_type), o.period_end
+    p.category_ids, p.shop_id, p.price_max = list(o.category_ids), o.shop_id or None, o.price_max
+    p.shopee_commission_rate = Decimal(o.shopee_commission_rate)
     p.seen_at = p.updated_at = now
     p.score = product_score(p)
     return p

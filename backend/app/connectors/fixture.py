@@ -9,6 +9,7 @@ from app.connectors.base import Conversion, Offer
 
 PAGES = 2
 PER_PAGE = 5
+CATEGORIES = ("100636", "100630", "100631", "100632", "100637")  # the new-account defaults
 
 
 class FixtureConnector:
@@ -22,6 +23,7 @@ class FixtureConnector:
         if page > PAGES:
             return [], False
         rng = random.Random(f"{keyword}:{page}")
+        more = random.Random(f"{keyword}:{page}:more")
         offers = []
         for i in range(PER_PAGE):
             ext = hashlib.sha1(f"{keyword}:{page}:{i}".encode()).hexdigest()[:10]
@@ -40,6 +42,10 @@ class FixtureConnector:
                     commission_rate=Decimal(rng.choice(["0.03", "0.05", "0.08"]))
                     + (extra := Decimal(rng.choice(["0", "0.02", "0.05"]))),
                     extra_commission_rate=extra,
+                    # their own draws, so the fields above keep the values they always had
+                    category_ids=(int(more.choice(CATEGORIES)), more.randrange(100700, 100800), 0),
+                    shop_type=more.choice([(), (), (1,), (2,)]),
+                    discount_rate=more.choice([0, 10, 25, 40, 60, 80]),
                 )
             )
         return offers, page < PAGES

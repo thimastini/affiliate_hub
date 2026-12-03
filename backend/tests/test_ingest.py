@@ -107,3 +107,16 @@ def test_a_failing_keyword_keeps_the_rest_and_reports(person):
     with pytest.raises(RuntimeError, match="1 of 2 keywords failed"):
         ingest_offers(person, StubConnector({"a": [offer("1")]}, fail_on="b"))
     assert list(saved(person)) == ["1"]
+
+
+def test_saved_products_keep_the_offer_details(person):
+    from dataclasses import replace
+    from datetime import UTC, datetime
+
+    end = datetime(2026, 12, 31, tzinfo=UTC)
+    o = replace(offer("x"), discount_rate=40, shop_type=(1,), period_end=end, category_ids=(100636, 100717, 0),
+                shop_id="9", shopee_commission_rate=Decimal("0.03"), price_max=Decimal("59.90"))
+    ingest_offers(person, StubConnector({"a": [o]}))
+    p = saved(person)["x"]
+    assert (p.discount_rate, p.shop_type, p.period_end, p.category_ids) == (40, [1], end, [100636, 100717, 0])
+    assert (p.shop_id, p.shopee_commission_rate, p.price_max) == ("9", Decimal("0.03"), Decimal("59.90"))

@@ -35,6 +35,13 @@ class Product:
     score: float | None = None
     commission_rate: Decimal = Decimal(0)  # the latest offer's
     extra_commission_rate: Decimal = Decimal(0)  # the seller's part, already inside commission_rate
+    discount_rate: int = 0
+    shop_type: list[int] = field(default_factory=list)  # 1 = Loja Oficial, 2 / 4 = Indicado
+    period_end: datetime | None = None  # the offer's commission ends then; None = no end
+    category_ids: list[int] = field(default_factory=list)  # Shopee's [L1, L2, L3]
+    shop_id: str | None = None
+    shopee_commission_rate: Decimal = Decimal(0)
+    price_max: Decimal | None = None
     seen_at: datetime = field(default_factory=now_utc)
     updated_at: datetime = field(default_factory=now_utc)
 

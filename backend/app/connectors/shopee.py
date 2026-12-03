@@ -43,6 +43,13 @@ def _dec(value) -> Decimal:
     return Decimal(str(value)) if value not in (None, "") else Decimal(0)
 
 
+NO_END = 32503651199  # periodEndTime for an offer with no end date (year 3000)
+
+
+def _end(value) -> datetime | None:
+    return None if not value or int(value) >= NO_END else datetime.fromtimestamp(int(value), UTC)
+
+
 class ShopeeConnector:
     program = "shopee"
 
@@ -94,7 +101,8 @@ class ShopeeConnector:
         data = self._query(
             f"{{productOfferV2(keyword:{_lit(keyword)},page:{page},limit:50){{"
             "nodes{itemId productName productLink offerLink imageUrl priceMin sales "
-            "ratingStar shopName commissionRate sellerCommissionRate} "
+            "ratingStar shopName commissionRate sellerCommissionRate priceDiscountRate shopType periodEndTime "
+            "productCatIds shopId shopeeCommissionRate priceMax} "
             "pageInfo{hasNextPage}}}"
         )["productOfferV2"]
         offers = [
@@ -109,6 +117,13 @@ class ShopeeConnector:
                 shop_name=n.get("shopName") or "",
                 commission_rate=_dec(n.get("commissionRate")),
                 extra_commission_rate=_dec(n.get("sellerCommissionRate")),
+                discount_rate=int(n.get("priceDiscountRate") or 0),
+                shop_type=tuple(int(t) for t in n.get("shopType") or ()),
+                period_end=_end(n.get("periodEndTime")),
+                category_ids=tuple(int(c) for c in n.get("productCatIds") or ()),
+                shop_id=str(n.get("shopId") or ""),
+                shopee_commission_rate=_dec(n.get("shopeeCommissionRate")),
+                price_max=_dec(n["priceMax"]) if n.get("priceMax") not in (None, "") else None,
             )
             for n in data["nodes"]
         ]

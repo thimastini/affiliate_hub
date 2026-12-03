@@ -55,6 +55,29 @@ def test_fetch_offers_parses_nodes():
     assert o.extra_commission_rate == Decimal("0.02")
 
 
+
+def test_offers_carry_discount_shop_type_period_and_categories():
+    node = {**NODE, "priceDiscountRate": 68, "shopType": [1], "periodEndTime": 1798772399,
+            "productCatIds": [100636, 100717, 0], "shopId": 123, "shopeeCommissionRate": "0.03", "priceMax": "59.90"}
+
+    def handler(req):
+        return gql({"productOfferV2": {"nodes": [node], "pageInfo": {"hasNextPage": False}}})
+
+    (o,), _ = make(handler).fetch_offers("organizador", 1)
+    assert o.discount_rate == 68 and o.shop_type == (1,)
+    assert o.period_end == datetime.fromtimestamp(1798772399, UTC)
+    assert o.category_ids == (100636, 100717, 0) and o.shop_id == "123"
+    assert o.shopee_commission_rate == Decimal("0.03") and o.price_max == Decimal("59.90")
+
+
+def test_year_3000_means_no_end():
+    def handler(req):
+        return gql({"productOfferV2": {"nodes": [{**NODE, "periodEndTime": 32503651199}],
+                                       "pageInfo": {"hasNextPage": False}}})
+
+    (o,), _ = make(handler).fetch_offers("organizador", 1)
+    assert o.period_end is None
+
 def test_request_is_signed():
     seen = {}
 
