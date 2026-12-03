@@ -28,6 +28,13 @@ export function formatDateSP(iso: string | null | undefined): string {
   return dateSP.format(parseUTC(iso)).replace(",", "");
 }
 
+/** Seconds as a stopwatch reads them: 0:07, 1:05, 1:02:03. */
+export function formatElapsed(seconds: number): string {
+  const s = Math.floor(seconds);
+  const mmss = `${Math.floor((s % 3600) / 60)}:${String(s % 60).padStart(2, "0")}`;
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${mmss.padStart(5, "0")}` : mmss;
+}
+
 export function formatPercent(rate: number | string | null | undefined): string {
   if (rate === null || rate === undefined) return "—";
   return `${(Number(rate) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;

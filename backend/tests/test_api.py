@@ -210,3 +210,36 @@ def test_categories_list_carries_each_ones_top_subcategories(client, shopee_list
     assert pets["top"] == ["100800"]  # only named, live subcategories: the unnamed and unknown ones are left out
     beauty = next(c for c in client.get("/api/categories").json() if c["id"] == "100630")
     assert beauty["top"] == []
+
+
+def test_a_runs_log_is_served_to_its_owner_only(client, db, monkeypatch):
+    import logging
+
+    from app import scheduler as sched
+    from app.store import Db, jobs
+    from app.store.records import JobRun
+
+    def job(db, ctx):
+        logging.getLogger("app.x").info("hello")
+        return "1 products saved"
+
+    monkeypatch.setitem(sched.JOBS, "ingest_offers", sched.JobSpec("ingest_offers", job, sched.JOBS["ingest_offers"].default_cron))
+    client.post("/api/jobs/ingest_offers/run")
+    (run,) = client.get("/api/jobs/ingest_offers/runs").json()
+    got = client.get(f"/api/jobs/ingest_offers/runs/{run['id']}/log").json()
+    assert got["status"] == "success" and [line["msg"] for line in got["lines"]] == ["hello"]
+    client.post("/api/jobs/build_drafts/run")  # did nothing: not in the history, but still the last run
+    last = {j["name"]: j for j in client.get("/api/jobs").json()}["build_drafts"]["last_run"]
+    assert client.get(f"/api/jobs/build_drafts/runs/{last['id']}/log").status_code == 200
+    jobs.add_history(Db(db.client, "someone-else"), JobRun(id="theirs", job_name="ingest_offers", status="success",
+                                                          log=[{"t": 0, "level": "info", "msg": "private"}]))
+    assert client.get("/api/jobs/ingest_offers/runs/theirs/log").status_code == 404
+    assert client.get("/api/jobs/ingest_offers/runs/nope/log").status_code == 404
+
+
+def test_a_run_in_progress_leads_the_history(client, db, monkeypatch):
+    from app import scheduler as sched
+    from app.store.records import JobRun
+
+    monkeypatch.setitem(sched.STATUS, (db.uid, "ingest_offers"), JobRun(id="live", job_name="ingest_offers"))
+    assert client.get("/api/jobs/ingest_offers/runs").json()[0]["id"] == "live"

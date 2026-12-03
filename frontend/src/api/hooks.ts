@@ -10,6 +10,7 @@ import {
   type LlmStatus,
   type Job,
   type JobRun,
+  type JobRunLog,
   type CategoryIn,
   type ShopeeCategory,
   type Overview,
@@ -100,13 +101,22 @@ export const usePosts = (includeFixture: boolean) => useQuery(postsQuery(include
 export const useJobs = () =>
   useQuery({ ...jobsQuery, refetchInterval: (q) => jobsPoll(q.state.data), refetchOnWindowFocus: true });
 
-// History holds finished runs only (each poll reads documents), so it refreshes when the job's run ends.
-export const useJobRuns = (name: string, enabled: boolean, lastRunAt: string | null | undefined) =>
+// Each poll reads documents, so the history refreshes only when the last run changes: one starts or ends.
+export const useJobRuns = (name: string, enabled: boolean, lastRun: string | undefined) =>
   useQuery({
-    queryKey: ["jobRuns", name, lastRunAt],
+    queryKey: ["jobRuns", name, lastRun],
     queryFn: () => api.get<JobRun[]>(`/jobs/${name}/runs`),
     enabled,
     refetchOnWindowFocus: true,
+    placeholderData: (previous) => previous, // the list stays put while a finished run refreshes it
+  });
+
+/** A run's log; asked for every second while the run goes on, once after. */
+export const useJobRunLog = (name: string, runId: string, running: boolean) =>
+  useQuery({
+    queryKey: ["jobRunLog", name, runId],
+    queryFn: () => api.get<JobRunLog>(`/jobs/${name}/runs/${runId}/log`),
+    refetchInterval: (q) => ((q.state.data?.status ?? (running ? "running" : "")) === "running" ? 1000 : false),
   });
 
 export const useSettings = () => useQuery(settingsQuery);

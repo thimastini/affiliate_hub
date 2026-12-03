@@ -6,6 +6,7 @@ has a spare. Pinned products are refreshed whenever they show up.
 This keeps Firestore writes to a few dozen a day instead of thousands.
 """
 
+import logging
 from decimal import Decimal
 
 from google.cloud.firestore_v1.base_query import FieldFilter
@@ -17,6 +18,8 @@ from app.store import Db, catalog, categories
 from app.store.records import Category, Product
 from app.store.users import DEFAULT_DRAFTS_PER_DAY, user
 from app.timeutil import now_utc
+
+log = logging.getLogger(__name__)
 
 READ_TOP = 30  # candidates checked against what's stored (excluded, pinned): one read each
 
@@ -45,12 +48,13 @@ def passes_floors(o: Offer) -> bool:
     return bool(o.rating) and o.rating >= FLOOR_RATING and (o.sales or 0) >= FLOOR_SALES
 
 
-def _sources(chosen: list[Category]) -> list[tuple[str, dict, str | None]]:
+def _sources(chosen: list[Category], names: dict[str, str]) -> list[tuple[str, dict, str | None]]:
     """(label, fetch_offers options, the category its results join; None = by Shopee's own category)."""
     out = []
     for c in chosen:  # best sellers per category; a whole category lists only with the seller-commission filter
         for target in c.subcategories or [c.id]:
-            out.append((f"categoria {target}", {"category_id": target, "ams_only": target == c.id}, c.id))
+            out.append((names.get(target) or f"categoria {target}", {"category_id": target, "ams_only": target == c.id},
+                        c.id))
     out.append(("Top Performing", {"top": True}, None))
     for c in chosen:
         for keyword in c.keywords:
@@ -74,18 +78,21 @@ def _own_category(o: Offer, chosen: dict[str, Category]) -> str | None:
 def ingest_offers(db: Db, connector: Connector, max_pages: int = 3) -> int:
     """Gather each enabled category's offers from every source and save the best. Returns how many were saved."""
     keep = 2 * int(user(db).get("drafts_per_day") or DEFAULT_DRAFTS_PER_DAY)
-    chosen = categories.of(db, enabled_only=True)
+    shared = categories.shared(db.client)
+    chosen = categories.of(db, enabled_only=True, shared=shared)
     by_id = {c.id: c for c in chosen}
     # external ID → (offer, category ID, passes the floors); the first category wins
     candidates: dict[str, tuple[Offer, str, bool]] = {}
     failed: list[tuple[str, Exception]] = []
     met: set[tuple[str, str]] = set()  # (L1, L2) pairs seen, so new subcategories join the shared list
-    sources = _sources(chosen)
+    sources = _sources(chosen, {cid: c.name_pt for cid, c in shared.items() if c.name_pt})
+    log.info("Searching %d sources for %d categories; keeping the best %d products", len(sources), len(chosen), keep)
     for label, options, category_id in sources:
         keyword = options.pop("keyword", None)
         try:
             for page in range(1, max_pages + 1):
                 offers, has_next = connector.fetch_offers(keyword, page, **options)
+                log.info("%s, page %d: %d offers", label, page, len(offers))
                 for o in offers:
                     if len(o.category_ids) > 1 and o.category_ids[0] and o.category_ids[1]:
                         met.add((str(o.category_ids[0]), str(o.category_ids[1])))
@@ -95,10 +102,13 @@ def ingest_offers(db: Db, connector: Connector, max_pages: int = 3) -> int:
                 if not has_next:
                     break
         except Exception as exc:  # one bad source (e.g. rate limit) must not stop the rest
+            log.warning("%s failed: %s", label, exc)
             failed.append((label, exc))
     if met:
         category_list.seen_subcategories(db.client, met, now_utc())
+    log.info("%d offers found, %d pass the floors", len(candidates), sum(1 for _, _, ok in candidates.values() if ok))
     saved = _save_best(db, connector.program, candidates, keep)
+    log.info("Saved the best %d products", saved)
     if failed:
         names = ", ".join(k for k, _ in failed)
         raise RuntimeError(f"{len(failed)} of {len(sources)} searches failed: {names} (first error: {failed[0][1]})")

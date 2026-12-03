@@ -1,3 +1,4 @@
+import logging
 from collections import defaultdict
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -7,6 +8,8 @@ from app.connectors.fixture import FixtureConnector
 from app.services.earnings import CANCELLED
 from app.store import Db, posts
 from app.store.records import Conversion
+
+log = logging.getLogger(__name__)
 
 # Shopee validates orders over weeks (longer for imported items), so re-read a rolling window to catch status
 # changes. Its report goes back "3 months", which can be as short as 90 days, so stay just inside that.
@@ -18,6 +21,7 @@ def import_conversions(db: Db, connector: Connector, now: datetime) -> int:
         connector.sub_ids = [p.sub_id for p in posts.recent(db, None, 500) if p.sub_id]
     fetched = list(connector.fetch_conversions(now - WINDOW, now))
     matched = posts.by_sub_ids(db, [c.sub_id for c in fetched])
+    log.info("%d orders in the last %d days; %d posts have orders", len(fetched), WINDOW.days, len(matched))
     rows = []
     for c in fetched:
         post = matched.get(c.sub_id)

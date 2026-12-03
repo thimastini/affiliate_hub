@@ -16,6 +16,7 @@ from app.connectors.base import Connector
 from app.connectors.fixture import FixtureConnector
 from app.connectors.registry import get_connector, shares_keys
 from app.connectors.shopee import ShopeeConnector
+from app.joblog import capture
 from app.jobs.conversions import import_conversions
 from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers
@@ -198,10 +199,11 @@ def run_job(name: str, client: firestore.Client, uid: str, settings: Settings) -
         return JobRun(id="", job_name=name, status="skipped", message="already running", finished_at=now_utc())
     try:
         db = Db(client, uid)
-        run = JobRun(id="", job_name=name)
+        run = JobRun(id=db.col("jobRuns").document().id, job_name=name)  # its id now: the page follows its log live
         STATUS[(uid, name)] = run  # shows as running; not stored (a restart re-runs a missed daily job)
         try:
-            result = JOBS[name].func(db, make_context(settings, db))
+            with capture(run.log):
+                result = JOBS[name].func(db, make_context(settings, db))
             run.status, run.message = "success", str(result) if result is not None else None
         except Exception as exc:
             log.exception("job %s failed for %s", name, uid)

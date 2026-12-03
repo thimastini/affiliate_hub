@@ -129,6 +129,7 @@ class JobRun:
     finished_at: datetime | None = None
     status: str = "running"
     message: str | None = None
+    log: list[dict] = field(default_factory=list)  # what the job said as it ran: {t: seconds in, level, msg}
 
 
 @dataclass

@@ -163,6 +163,13 @@ export interface JobRun {
   finished_at: string | null;
 }
 
+/** What a run's job said as it ran; `t` is seconds since it started. */
+export interface JobRunLog {
+  status: JobRun["status"];
+  message: string | null;
+  lines: { t: number; level: "info" | "warning" | "error"; msg: string }[];
+}
+
 export interface Job {
   name: string;
   cron: string;

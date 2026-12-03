@@ -27,6 +27,11 @@ def add_history(db: Db, run: JobRun) -> JobRun:
     return run
 
 
+def get_run(db: Db, run_id: str) -> JobRun | None:
+    snap = db.col("jobRuns").document(run_id).get()
+    return load(JobRun, snap) if snap.exists else None
+
+
 def history(db: Db, name: str, limit: int) -> list[JobRun]:
     query = (db.col("jobRuns").where(filter=FieldFilter("job_name", "==", name))
              .order_by("started_at", direction=firestore.Query.DESCENDING).limit(limit))

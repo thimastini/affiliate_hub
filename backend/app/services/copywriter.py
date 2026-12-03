@@ -1,5 +1,6 @@
 """Writes a draft's copy with the model pools: free (in order) -> paid (only if every free one failed) -> template."""
 
+import logging
 import re
 import threading
 import time as _time
@@ -14,6 +15,8 @@ from app.store import Db, catalog, categories, drafts
 from app.store.records import Draft, LlmCall, Product
 from app.store.users import get_setting
 from app.timeutil import SP, now_utc, to_sp
+
+log = logging.getLogger(__name__)
 
 Mode = Literal["auto", "free", "paid"]
 # Free models are off by default: paid copy is cheap enough to cover the month (Dec 2026).
@@ -181,8 +184,10 @@ def write_copy(db: Db, draft: Draft, client: Client | None, mode: Mode = "auto",
                         break
                     outcome = _attempt(db, draft, client, pool, model, messages, at)
                 if isinstance(outcome, str):
+                    log.info("%s: %s", model, outcome)
                     reason = outcome
                     continue
+                log.info("%s wrote it", model)
                 _apply(draft, outcome.data, outcome.model, pool, now)
                 drafts.update(db, draft, "content", "headline", "text")
                 return pool
@@ -193,6 +198,7 @@ def write_copy(db: Db, draft: Draft, client: Client | None, mode: Mode = "auto",
     if mode != "auto" and draft.content is not None:
         # An explicit regenerate that found no model keeps the copy (and hand edits) it already had.
         raise CopyUnavailable(reason)
+    log.info("Default text: %s", reason)
     _apply(draft, template_content(product), None, "template", now)
     _log(db, draft, "template", None, False, reason)
     drafts.update(db, draft, "content", "headline", "text")

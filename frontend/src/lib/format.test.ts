@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatUSD, fillDays, formatBRL, formatDateSP, spLocalToISO, splitBRL } from "./format";
+import { formatUSD, fillDays, formatBRL, formatDateSP, formatElapsed, spLocalToISO, splitBRL } from "./format";
 
 describe("spLocalToISO", () => {
   it("reads a datetime-local value as São Paulo time, whatever the browser timezone", () => {
@@ -49,5 +49,14 @@ describe("formatUSD", () => {
     expect(formatUSD(0.000123)).toBe("US$ 0,00012");
     expect(formatUSD(0.0021)).toBe("US$ 0,0021");
     expect(formatUSD(0.000001)).toBe("menos de US$ 0,00001");
+  });
+});
+
+describe("formatElapsed", () => {
+  it("reads like a stopwatch", () => {
+    expect(formatElapsed(0)).toBe("0:00");
+    expect(formatElapsed(7.4)).toBe("0:07");
+    expect(formatElapsed(65)).toBe("1:05");
+    expect(formatElapsed(3723)).toBe("1:02:03");
   });
 });

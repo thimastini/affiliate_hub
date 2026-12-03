@@ -167,3 +167,42 @@ def test_the_category_refresh_tries_the_next_person_when_keys_fail(people, monke
 
     monkeypatch.setattr(sched, "get_connector", lambda settings, db: Keyed(db.uid))
     assert "1 categories from Shopee" in sched.refresh_categories_job(people, SETTINGS)
+
+
+def test_a_run_keeps_only_what_its_job_logged_through_the_app(people, monkeypatch):
+    import logging
+    import threading
+
+    def job(db, ctx):
+        logging.getLogger("app.jobs.ingest").info("searching %s", "Beleza")
+        logging.getLogger("httpx").warning("POST https://api.telegram.org/botSECRET/sendMessage")  # never caught
+        t = threading.Thread(target=lambda: logging.getLogger("app.x").info("another thread"))
+        t.start()
+        t.join()
+        return "1 products saved"
+
+    fake(monkeypatch, "ingest_offers", job)
+    run = run_job("ingest_offers", people, "a", SETTINGS)
+    assert [(line["level"], line["msg"]) for line in run.log] == [("info", "searching Beleza")]
+    (stored,) = jobs.history(Db(people, "a"), "ingest_offers", 10)
+    assert (stored.id, stored.log) == (run.id, run.log) and run.id
+
+
+def test_a_running_job_shows_its_lines_so_far_and_a_long_log_is_capped(people, monkeypatch):
+    import logging
+
+    from app import joblog
+
+    seen = []
+
+    def chatty(db, ctx):
+        logging.getLogger("app.x").info("first")
+        seen.append(list(sched.STATUS[("a", "ingest_offers")].log))
+        for i in range(joblog.MAX_LINES + 50):
+            logging.getLogger("app.x").info("line %d %s", i, "x" * 1000)
+        return "1 products saved"
+
+    fake(monkeypatch, "ingest_offers", chatty)
+    run = run_job("ingest_offers", people, "a", SETTINGS)
+    assert [line["msg"] for line in seen[0]] == ["first"]
+    assert len(run.log) == joblog.MAX_LINES and max(len(line["msg"]) for line in run.log) == joblog.MAX_CHARS
