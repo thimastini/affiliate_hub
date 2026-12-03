@@ -52,6 +52,51 @@ def get_all(db: Db = Depends(current_db), settings: Settings = Depends(get_setti
     }
 
 
+def _fold(name: str) -> str:
+    return unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()  # Áudio by the As
+
+
+@router.get("/categories")
+def list_categories(db: Db = Depends(current_db)):
+    """Shopee's categories for the pickers: named ones only, with their live subcategories."""
+    shared = categories.shared(db.client)
+    named = [c for c in shared.values() if c.name_pt]
+    children: dict[str, list] = {}
+    for c in sorted((c for c in named if c.level == 2 and not c.gone_since), key=lambda c: _fold(c.name_pt)):
+        children.setdefault(c.parent or "", []).append({"id": c.id, "name": c.name_pt})
+    return [{"id": c.id, "name": c.name_pt, "gone": bool(c.gone_since), "children": children.get(c.id, [])}
+            for c in sorted((c for c in named if c.level == 1), key=lambda c: _fold(c.name_pt))]
+
+
+class CategoryIn(BaseModel):
+    id: str = Field(pattern=r"^[0-9]{1,20}$")
+    enabled: bool = True
+    subcategories: list[str] = Field(default_factory=list, max_length=100)
+    keywords: list[str] = Field(default_factory=list, max_length=50)
+    mood: str | None = None  # a key of music.STYLES; None: the default for the name
+
+
+@router.put("/settings/categories")
+def put_categories(body: list[CategoryIn], db: Db = Depends(current_db)):
+    """The person's full list of categories (ones left out are removed); only Shopee's own ids."""
+    shared = categories.shared(db.client)
+    if len({c.id for c in body}) != len(body):
+        raise HTTPException(422, "a category appears twice")
+    for c in body:
+        top = shared.get(c.id)
+        if top is None or top.level != 1:
+            raise HTTPException(422, f"unknown category {c.id}")
+        wrong = [s for s in c.subcategories if (shared.get(s) is None or shared[s].level != 2 or shared[s].parent != c.id)]
+        if wrong:
+            raise HTTPException(422, f"subcategories not in {c.id}: {', '.join(wrong)}")
+        if c.mood is not None and c.mood not in music.STYLES:
+            raise HTTPException(422, "unknown mood")
+    categories.save(db, [Category(id=c.id, enabled=c.enabled, subcategories=list(dict.fromkeys(c.subcategories)),
+                                  keywords=[k.strip() for k in c.keywords if k.strip()], mood=c.mood)
+                         for c in body])
+    return categories_out(db)
+
+
 @router.put("/settings/schedules")
 def put_schedules(body: dict[str, str], request: Request, db: Db = Depends(current_db),
                   settings: Settings = Depends(get_settings)):

@@ -1,3 +1,6 @@
+import unicodedata
+from datetime import UTC, datetime
+
 import pytest
 
 from app.config import Settings, get_settings
@@ -118,3 +121,65 @@ def test_music_moods_and_posting_window(client):
     assert r.status_code == 200
     assert client.get("/api/settings").json()["posting_window"]["start_hour"] == 9
     assert client.put("/api/settings/posting-window", json={"start_hour": 22, "end_hour": 9, "interval_minutes": 30}).status_code == 422
+
+
+@pytest.fixture
+def shopee_list(db):
+    from app.store import categories
+    from app.store.records import ShopeeCategory
+
+    categories.seed_shared_if_empty(db.client)
+    categories.save_shared(db.client, [
+        ShopeeCategory(id="100800", level=2, parent="100631", name_en="Pet Food", name_pt="Alimentação Pet"),
+        ShopeeCategory(id="100801", level=2, parent="100631"),  # met in a search, no name yet
+        ShopeeCategory(id="100642", level=1, name_en="Tickets", name_pt="Ingressos e Vouchers",
+                       gone_since=datetime(2026, 12, 1, tzinfo=UTC)),
+    ])
+    return db
+
+
+def test_put_then_get_categories_round_trips(client, shopee_list):
+    body = [{"id": "100631", "enabled": True, "subcategories": ["100800"], "keywords": [" cama pet ", ""],
+             "mood": "synthwave"}, {"id": "100636", "enabled": False, "subcategories": [], "keywords": []}]
+    r = client.put("/api/settings/categories", json=body)
+    assert r.status_code == 200
+    got = {c["id"]: c for c in client.get("/api/settings").json()["categories"]}
+    assert got == {c["id"]: c for c in r.json()}
+    pets = got["100631"]
+    assert (pets["name"], pets["keywords"], pets["mood"]) == ("Animais Domésticos", ["cama pet"], "synthwave")
+    assert pets["subcategories"] == [{"id": "100800", "name": "Alimentação Pet"}]
+    assert got["100636"]["enabled"] is False and got["100636"]["mood"]  # the default for its name
+
+
+@pytest.mark.parametrize("body", [
+    [{"id": "999999", "enabled": True, "subcategories": [], "keywords": []}],  # not Shopee's
+    [{"id": "100800", "enabled": True, "subcategories": [], "keywords": []}],  # a subcategory, not a category
+    [{"id": "100631", "enabled": True, "subcategories": [], "keywords": []}] * 2,  # twice
+    [{"id": "100636", "enabled": True, "subcategories": ["100800"], "keywords": []}],  # under another category
+    [{"id": "100631", "enabled": True, "subcategories": [], "keywords": [], "mood": "heavy metal"}],
+    [{"id": "../x", "enabled": True, "subcategories": [], "keywords": []}],
+])
+def test_put_categories_rejects_unknown_duplicate_and_misplaced_ids(client, shopee_list, body):
+    before = client.get("/api/settings").json()["categories"]
+    assert client.put("/api/settings/categories", json=body).status_code == 422
+    assert client.get("/api/settings").json()["categories"] == before
+
+
+def test_categories_list_hides_unnamed_subcategories_and_marks_gone(client, shopee_list):
+    found = {c["id"]: c for c in client.get("/api/categories").json()}
+    assert len(found) == 30 and found["100642"]["gone"] is True and found["100631"]["gone"] is False
+    assert found["100631"]["children"] == [{"id": "100800", "name": "Alimentação Pet"}]
+    names = [c["name"] for c in found.values()]
+    fold = lambda n: unicodedata.normalize("NFKD", n).encode("ascii", "ignore").decode().lower()  # Áudio by the As
+    assert names == sorted(names, key=fold)
+
+
+def test_products_filter_by_category(client, db):
+    from app.store import catalog
+    from app.store.records import Product
+
+    for pid, cat in (("a", "100636"), ("b", "100631")):
+        catalog.save_product(db, Product(id=f"fixture_{pid}", program="fixture", external_id=pid, title=pid,
+                                         url="https://x", category_id=cat, score=0.5))
+    items = client.get("/api/products?category_id=100631").json()["items"]
+    assert [i["id"] for i in items] == ["fixture_b"]
