@@ -95,7 +95,7 @@ What secondary sources add (conflicting, so treat as unverified):
 
 ## Open API (for automation)
 
-Shopee runs an **Affiliate Open API** for Brazil at `open-api.affiliate.shopee.com.br/graphql`. You get an **App ID + Secret** from the dashboard after approval, and requests are signed with HMAC-SHA256. Queries seen in third-party SDKs include `productOfferV2`, `shopOfferV2`, `shopeeOfferV2`, `generateShortLink` and `conversionReport` (**sub-IDs** let you attribute sales to individual posts). Details and caveats are in [07-automation-and-apis.md](07-automation-and-apis.md). [secondary]
+Shopee runs an **Affiliate Open API** for Brazil at `open-api.affiliate.shopee.com.br/graphql`. You get an **App ID + Secret** from the dashboard after approval, and requests are signed with SHA-256. It offers product, shop and category offers, a daily product feed, short links (one or 50 at a time) and conversion reports; **sub-IDs** attribute sales to individual posts. Everything it offers, its limits and what to build with it: [17-shopee-open-api.md](17-shopee-open-api.md). [official]
 
 ## Campaign calendar
 

@@ -40,15 +40,17 @@ sources:
 ## Affiliate APIs
 
 ### Shopee Affiliate Open API (Brazil)
-- **Endpoint:** `https://open-api.affiliate.shopee.com.br/graphql` (GraphQL over HTTPS) [secondary: SDKs and tools].
+> **Checked against the official doc and live calls on 2026-12-03: see [17-shopee-open-api.md](17-shopee-open-api.md)** for the full operation list, limits and what to build. The lines below are kept as first researched.
+
+- **Endpoint:** `https://open-api.affiliate.shopee.com.br/graphql` (GraphQL over HTTPS) [official].
 - **Access:** after you're approved as an affiliate, get an **App ID + Secret** in the dashboard's Open API section. Some markets require a separate application.
-- **Auth:** a signed `Authorization` header. Community SDKs describe it as a SHA-256 signature over `AppId + Timestamp + Payload + Secret`. Others call it HMAC-SHA256. **Check the official doc in the dashboard before coding** [unverified].
-- **Queries seen in community tools** [unverified against the official schema]:
+- **Auth:** a signed `Authorization` header. It's a plain SHA-256 over `AppId + Timestamp + Payload + Secret` (not HMAC), with the timestamp within 10 minutes of Shopee's clock [official].
+- **Queries** (the full list of 9 is in [17](17-shopee-open-api.md)) [official]:
   - `productOfferV2`: search products with commission rate, price, sales, rating, image and offer link. Pages of up to about 500.
   - `shopOfferV2` / `shopeeOfferV2`: shop and campaign offers
   - `generateShortLink`: affiliate short link from a product URL, with **`subIds`** for per-post tracking
   - `conversionReport`: orders and commission by sub-ID
-- **Rate limit:** not documented publicly. Error code `10030` = rate limited [secondary]. Cache aggressively.
+- **Rate limit:** **8000 calls/hour** per app; over it, error code `10030` [official].
 - **Rule:** the API is the sanctioned path. **Don't scrape** Shopee pages.
 
 ### Mercado Livre
@@ -76,7 +78,7 @@ Not researched. They all have affiliate APIs or feeds of some kind. Check when y
 
 ## Tracking design
 
-- **One sub-ID per post** (e.g. `pin_2027w03_organizador01`). Shopee reportedly allows several sub-ID slots [unverified for BR]. If it does, use them for `channel`, `campaign`, `content_id`.
+- **One sub-ID per post** (e.g. `pin_2027w03_organizador01`). Shopee allows **5 sub-ID slots**, returned joined with `-` [official]. The hub uses `[channel code, post number]`.
 - Join Shopee's `conversionReport` → `posts` table → commission per post, channel, product and template.
 - **Don't** put your own redirect domain in front of links on **Pinterest** (redirects and shorteners get flagged) or for **Amazon** (cloaking restrictions). A redirect domain is fine on your own site and Telegram, as long as the program's terms allow it [confirm per program].
 - Native integrations may not carry your sub-IDs, so you'd attribute them from the platform's own report. Unknown until tested.
@@ -104,7 +106,7 @@ Ship value in the order that needs the fewest approvals:
 
 ## Open questions (resolve by testing or reading official docs)
 
-1. The official Shopee Open API doc: signature format, `generateShortLink` and sub-ID syntax, rate limits, and the automation terms.
+1. ~~The official Shopee Open API doc: signature format, `generateShortLink` and sub-ID syntax, rate limits~~: answered in [17](17-shopee-open-api.md). The automation terms are still open.
 2. Can **native Shopee product tags** be applied through the Pinterest, IG, FB or YouTube APIs, or only in-app?
 3. Pinterest Standard-access review criteria and timeline. Does Pinterest's CSV bulk upload still exist for business accounts?
 4. Instagram publishing limit: 50 or 100 per 24 h.
