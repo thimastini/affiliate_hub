@@ -5,8 +5,8 @@ import pytest
 
 from app.jobs.drafting import REPOST_AFTER, build_drafts
 from app.services.drafts import approve_draft, expire_stale_drafts, format_brl
-from app.store import catalog, drafts
-from app.store.records import Draft, Niche, Product
+from app.store import catalog, categories, drafts
+from app.store.records import Category, Draft, Product
 from app.store.users import ensure_user, update_user
 
 NOW = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)  # 12:00 in São Paulo
@@ -19,22 +19,22 @@ def test_format_brl_thousands():
 @pytest.fixture
 def person(db):
     ensure_user(db.client, db.uid, "u1@example.com", "Test")
-    catalog.save_niches(db, [Niche(id=f"n{i}", name=f"N{i}", keywords=["k"]) for i in (1, 2, 3)])
+    categories.save(db, [Category(id=f"n{i}", keywords=["k"]) for i in (1, 2, 3)])
     return db
 
 
-def add_products(db, niche_id, scores, program="fixture"):
+def add_products(db, category_id, scores, program="fixture"):
     for i, s in enumerate(scores):
-        catalog.save_product(db, Product(id=f"{program}_{niche_id}_{i}", program=program, external_id=f"{niche_id}_{i}",
-                                         title=f"P {niche_id} {i}", url="https://x", price=Decimal("10"),
-                                         niche_id=niche_id, score=s, seen_at=NOW))
+        catalog.save_product(db, Product(id=f"{program}_{category_id}_{i}", program=program, external_id=f"{category_id}_{i}",
+                                         title=f"P {category_id} {i}", url="https://x", price=Decimal("10"),
+                                         category_id=category_id, score=s, seen_at=NOW))
 
 
-def per_niche(db):
+def per_category(db):
     counts = {}
     for d in drafts.list_drafts(db, None):
-        niche = catalog.get_product(db, d.product_id).niche_id
-        counts[niche] = counts.get(niche, 0) + 1
+        category = catalog.get_product(db, d.product_id).category_id
+        counts[category] = counts.get(category, 0) + 1
     return [counts.get(n, 0) for n in ("n1", "n2", "n3")]
 
 
@@ -42,15 +42,15 @@ def test_drafts_per_day_is_a_total_shared_in_turns(person):
     for n in ("n1", "n2", "n3"):
         add_products(person, n, [0.9, 0.8, 0.7, 0.6])
     assert build_drafts(person, now=NOW) == 5
-    assert per_niche(person) == [2, 2, 1]
+    assert per_category(person) == [2, 2, 1]
 
 
-def test_a_niche_with_only_weak_products_passes_its_turn(person):
+def test_a_category_with_only_weak_products_passes_its_turn(person):
     add_products(person, "n1", [0.9, 0.8, 0.7])
     add_products(person, "n2", [0.2, 0.1])
     add_products(person, "n3", [0.9, 0.25])
     assert build_drafts(person, now=NOW) == 4
-    assert per_niche(person) == [3, 0, 1]
+    assert per_category(person) == [3, 0, 1]
 
 
 def test_the_daily_total_counts_drafts_already_made_today(person):

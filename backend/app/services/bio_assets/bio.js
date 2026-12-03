@@ -6,7 +6,7 @@
   var items = Array.prototype.slice.call(document.querySelectorAll(".item"));
   var none = document.querySelector(".none");
   var chips = document.querySelector(".chips");
-  var niche = "";
+  var category = "";
 
   function fold(s) {
     return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -19,9 +19,9 @@
     var shown = 0;
     var exact = null;
     items.forEach(function (li) {
-      var okNiche = !niche || li.dataset.niche === niche;
+      var okCategory = !category || li.dataset.category === category;
       var okQuery = !raw || (number ? li.dataset.n.indexOf(number) === 0 : fold(li.dataset.q).indexOf(words) !== -1);
-      var visible = okNiche && okQuery;
+      var visible = okCategory && okQuery;
       li.hidden = !visible;
       li.classList.toggle("hit", Boolean(number) && li.dataset.n === number);
       if (visible) shown++;
@@ -57,7 +57,7 @@
     chips.addEventListener("click", function (e) {
       var b = e.target.closest("button");
       if (!b) return;
-      niche = b.dataset.niche;
+      category = b.dataset.category;
       chips.querySelectorAll("button").forEach(function (x) {
         x.setAttribute("aria-pressed", String(x === b));
       });

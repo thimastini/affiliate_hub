@@ -25,7 +25,7 @@ def import_conversions(db: Db, connector: Connector, now: datetime) -> int:
             id="", program=connector.program, external_order_id=c.external_order_id, sub_id=c.sub_id,
             order_value=c.order_value, commission=c.commission, status=c.status, ordered_at=c.ordered_at,
             # copied so earnings never read posts
-            channel=post.channel if post else None, niche=post.niche if post else None,
+            channel=post.channel if post else None, category=post.category if post else None,
             product_title=post.title if post else None, product_id=post.product_id if post else None))
     posts.save_conversions(db, rows)
     # Each matched post's total, for the posts list (every order of that sub-ID, not just this window).

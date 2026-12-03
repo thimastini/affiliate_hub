@@ -36,9 +36,8 @@ def _reset_process_state(tmp_path, monkeypatch):
 def client(db):
     from app.auth import current_db, get_firestore
     from app.main import create_app
-    from app.store.users import ensure_user
 
-    ensure_user(db.client, db.uid, "u1@example.com", "Test")
+    signed_up(db)
     app = create_app(start_scheduler=False)
     app.dependency_overrides[current_db] = lambda: db
     app.dependency_overrides[get_firestore] = lambda: db.client
@@ -71,10 +70,21 @@ def db(fs):
     return Db(fs, "u1")
 
 
-@pytest.fixture
-def person(db):
-    """The store of a signed-up person: their user doc and the default niche."""
+STARTER_KEYWORDS = ("organizador cozinha", "kit skincare", "cama pet", "body bebê", "garrafa térmica")
+
+
+def signed_up(db):
+    """A person's user doc and default categories, each with one search word so test mode finds sample products."""
+    from app.store import categories
+    from app.store.records import Category
     from app.store.users import ensure_user
 
     ensure_user(db.client, db.uid, "u1@example.com", "Test")
+    categories.save(db, [Category(id=c, keywords=[k]) for c, k in zip(categories.DEFAULTS, STARTER_KEYWORDS)])
     return db
+
+
+@pytest.fixture
+def person(db):
+    """The store of a signed-up person: their user doc and the default categories."""
+    return signed_up(db)

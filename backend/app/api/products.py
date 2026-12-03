@@ -22,7 +22,8 @@ def product_dict(p: Product) -> dict:
         "rating": p.rating,
         "sales": p.sales,
         "shop_name": p.shop_name,
-        "niche_id": p.niche_id,
+        "category_id": p.category_id,
+        "subcategory_id": p.subcategory_id,
         "pinned": p.pinned,
         "excluded": p.excluded,
         "score": p.score,
@@ -33,9 +34,9 @@ def product_dict(p: Product) -> dict:
 
 
 @router.get("/products")
-def list_products(niche_id: str | None = None, q: str | None = None, sort: str = "score", limit: int = 50,
+def list_products(category_id: str | None = None, q: str | None = None, sort: str = "score", limit: int = 50,
                   db: Db = Depends(current_db)):
-    total, items = catalog.list_products(db, niche_id=niche_id, q=q, sort=sort, limit=min(limit, 200))
+    total, items = catalog.list_products(db, category_id=category_id, q=q, sort=sort, limit=min(limit, 200))
     waiting = drafts.waiting_product_ids(db)
     return {"total": total, "items": [{**product_dict(p), "has_draft": p.id in waiting} for p in items]}
 

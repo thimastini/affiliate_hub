@@ -9,11 +9,25 @@ from app.timeutil import now_utc
 
 
 @dataclass
-class Niche:
-    id: str
-    name: str
-    keywords: list[str] = field(default_factory=list)
+class ShopeeCategory:
+    """One of Shopee's categories, in the list shared by everyone (top-level shopee_categories)."""
+    id: str  # Shopee's category id
+    level: int  # 1 or 2
+    parent: str | None = None  # an L2's L1
+    name_en: str = ""
+    name_pt: str = ""  # "" until a name is known: kept out of the pickers
+    gone_since: datetime | None = None  # missing from Shopee for MISSES_TO_GONE refreshes in a row
+    misses: int = 0
+    updated_at: datetime = field(default_factory=now_utc)
+
+
+@dataclass
+class Category:
+    """A Shopee category a person posts about (users/{uid}/categories/{id})."""
+    id: str  # Shopee's L1 id
     enabled: bool = True
+    subcategories: list[str] = field(default_factory=list)  # L2 ids; empty = the whole category
+    keywords: list[str] = field(default_factory=list)  # extra searches, optional
     mood: str | None = None  # the music style of its videos (services/music.py); None: the default for its name
 
 
@@ -29,7 +43,8 @@ class Product:
     rating: float | None = None
     sales: int | None = None
     shop_name: str | None = None
-    niche_id: str | None = None
+    category_id: str | None = None  # Shopee's L1 id
+    subcategory_id: str | None = None  # Shopee's L2 id
     pinned: bool = False
     excluded: bool = False
     score: float | None = None
@@ -83,7 +98,7 @@ class Post:
     title: str = ""
     price: Decimal | None = None
     image_url: str | None = None
-    niche: str = ""
+    category: str = ""  # its name at posting time
     headline: str | None = None
     program: str = "shopee"
     product_id: str = ""
@@ -101,7 +116,7 @@ class Conversion:
     status: str
     ordered_at: datetime
     channel: str | None = None  # copied from the matching post
-    niche: str | None = None
+    category: str | None = None
     product_title: str | None = None
     product_id: str | None = None
 

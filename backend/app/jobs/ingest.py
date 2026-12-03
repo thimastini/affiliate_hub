@@ -11,7 +11,7 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app.connectors.base import Connector, Offer
 from app.services.scoring import PINNED_BOOST, score
-from app.store import Db, catalog
+from app.store import Db, catalog, categories
 from app.store.records import Product
 from app.store.users import DEFAULT_DRAFTS_PER_DAY, user
 from app.timeutil import now_utc
@@ -35,19 +35,19 @@ def product_score(p: Product) -> float | None:
 
 
 def ingest_offers(db: Db, connector: Connector, max_pages: int = 3) -> int:
-    """Search every enabled niche's keywords and save the best offers. Returns how many were saved."""
+    """Search every enabled category's keywords and save the best offers. Returns how many were saved."""
     keep = 2 * int(user(db).get("drafts_per_day") or DEFAULT_DRAFTS_PER_DAY)
-    candidates: dict[str, tuple[Offer, str]] = {}  # external ID → (offer, niche ID); the first niche wins
+    candidates: dict[str, tuple[Offer, str]] = {}  # external ID → (offer, category ID); the first category wins
     failed: list[tuple[str, Exception]] = []
-    niches = catalog.niches(db, enabled_only=True)
-    total = sum(len(n.keywords) for n in niches)
-    for niche in niches:
-        for keyword in niche.keywords:
+    chosen_categories = categories.of(db, enabled_only=True)
+    total = sum(len(c.keywords) for c in chosen_categories)
+    for category in chosen_categories:
+        for keyword in category.keywords:
             try:
                 for page in range(1, max_pages + 1):
                     offers, has_next = connector.fetch_offers(keyword, page)
                     for o in offers:
-                        candidates.setdefault(o.external_id, (o, niche.id))
+                        candidates.setdefault(o.external_id, (o, category.id))
                     if not has_next:
                         break
             except Exception as exc:  # one bad keyword (e.g. rate limit) must not stop the rest
@@ -66,25 +66,25 @@ def _save_best(db: Db, program: str, candidates: dict[str, tuple[Offer, str]], k
     stored = catalog.get_products(db, [catalog.product_id(program, o.external_id) for _, o, _ in top])
     pinned = {s.id for s in db.col("products").where(filter=FieldFilter("pinned", "==", True)).select([]).stream()}
     chosen = []
-    for _, o, niche_id in top:  # the best, skipping products the person excluded
+    for _, o, category_id in top:  # the best, skipping products the person excluded
         existing = stored.get(catalog.product_id(program, o.external_id))
         if len(chosen) < keep and not (existing and existing.excluded):
-            chosen.append((o, niche_id, existing))
+            chosen.append((o, category_id, existing))
     count = len(chosen)
     taken = {o.external_id for o, _, _ in chosen}
-    for _, o, niche_id in ranked:  # pinned products are refreshed wherever they rank
+    for _, o, category_id in ranked:  # pinned products are refreshed wherever they rank
         pid = catalog.product_id(program, o.external_id)
         if pid in pinned and o.external_id not in taken:
-            chosen.append((o, niche_id, stored.get(pid) or catalog.get_product(db, pid)))
-    for o, niche_id, existing in chosen:
-        catalog.save_product(db, _merge(program, o, niche_id, existing))
+            chosen.append((o, category_id, stored.get(pid) or catalog.get_product(db, pid)))
+    for o, category_id, existing in chosen:
+        catalog.save_product(db, _merge(program, o, category_id, existing))
     return count
 
 
-def _merge(program: str, o: Offer, niche_id: str, existing: Product | None) -> Product:
+def _merge(program: str, o: Offer, category_id: str, existing: Product | None) -> Product:
     now = now_utc()
     p = existing or Product(id=catalog.product_id(program, o.external_id), program=program,
-                            external_id=o.external_id, title=o.title, url=o.url, niche_id=niche_id)
+                            external_id=o.external_id, title=o.title, url=o.url, category_id=category_id)
     p.title, p.url, p.image_url = o.title, o.url, o.image_url
     p.price, p.rating, p.sales, p.shop_name = o.price, o.rating, o.sales, o.shop_name
     p.commission_rate = Decimal(o.commission_rate)

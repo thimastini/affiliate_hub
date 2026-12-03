@@ -8,7 +8,8 @@ from app.connectors.base import Offer
 from app.jobs import ingest
 from app.jobs.ingest import ingest_offers
 from app.store import catalog
-from app.store.records import Niche
+from app.store import categories
+from app.store.records import Category
 from app.store.users import ensure_user, update_user
 
 
@@ -38,12 +39,12 @@ class StubConnector:
 @pytest.fixture
 def person(db):
     ensure_user(db.client, db.uid, "u1@example.com", "Test")
-    catalog.save_niches(db, [Niche(id="n1", name="Casa", keywords=["a"])])
+    categories.save(db, [Category(id="n1", keywords=["a"])])
     return db
 
 
-def set_niche(db, keywords, enabled=True):
-    catalog.save_niches(db, [Niche(id="n1", name="Casa", keywords=keywords, enabled=enabled)])
+def set_category(db, keywords, enabled=True):
+    categories.save(db, [Category(id="n1", keywords=keywords, enabled=enabled)])
 
 
 def saved(db):
@@ -62,13 +63,13 @@ def test_search_keeps_only_twice_drafts_per_day(person):
 
 
 def test_the_same_product_from_two_keywords_is_saved_once(person):
-    set_niche(person, ["a", "b"])
+    set_category(person, ["a", "b"])
     assert ingest_offers(person, StubConnector({"a": [offer("1")], "b": [offer("1")]})) == 1
     assert list(saved(person)) == ["1"]
 
 
-def test_disabled_niches_are_skipped(person):
-    set_niche(person, ["a"], enabled=False)
+def test_disabled_categories_are_skipped(person):
+    set_category(person, ["a"], enabled=False)
     assert ingest_offers(person, StubConnector({"a": [offer("1")]})) == 0
 
 
@@ -103,7 +104,7 @@ def test_search_reads_at_most_thirty_product_docs(person, monkeypatch):
 
 
 def test_a_failing_keyword_keeps_the_rest_and_reports(person):
-    set_niche(person, ["a", "b"])
+    set_category(person, ["a", "b"])
     with pytest.raises(RuntimeError, match="1 of 2 keywords failed"):
         ingest_offers(person, StubConnector({"a": [offer("1")]}, fail_on="b"))
     assert list(saved(person)) == ["1"]

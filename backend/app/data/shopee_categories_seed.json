@@ -1,0 +1,282 @@
+[
+ {
+  "id": "100001",
+  "level": 1,
+  "parent": null,
+  "name_en": "Health",
+  "name_pt": "Saúde"
+ },
+ {
+  "id": "100009",
+  "level": 1,
+  "parent": null,
+  "name_en": "Fashion Accessories",
+  "name_pt": "Acessórios de Moda"
+ },
+ {
+  "id": "100010",
+  "level": 1,
+  "parent": null,
+  "name_en": "Home Appliances",
+  "name_pt": "Eletrodomésticos"
+ },
+ {
+  "id": "100011",
+  "level": 1,
+  "parent": null,
+  "name_en": "Men Clothes",
+  "name_pt": "Roupas Masculinas"
+ },
+ {
+  "id": "100012",
+  "level": 1,
+  "parent": null,
+  "name_en": "Men Shoes",
+  "name_pt": "Sapatos Masculinos"
+ },
+ {
+  "id": "100013",
+  "level": 1,
+  "parent": null,
+  "name_en": "Mobile & Gadgets",
+  "name_pt": "Celulares e Dispositivos"
+ },
+ {
+  "id": "100015",
+  "level": 1,
+  "parent": null,
+  "name_en": "Travel & Luggage",
+  "name_pt": "Viagens e Bagagens"
+ },
+ {
+  "id": "100016",
+  "level": 1,
+  "parent": null,
+  "name_en": "Women Bags",
+  "name_pt": "Bolsas Femininas"
+ },
+ {
+  "id": "100017",
+  "level": 1,
+  "parent": null,
+  "name_en": "Women Clothes",
+  "name_pt": "Roupas Femininas"
+ },
+ {
+  "id": "100531",
+  "level": 1,
+  "parent": null,
+  "name_en": "Food Delivery",
+  "name_pt": "Delivery de Comida"
+ },
+ {
+  "id": "100532",
+  "level": 1,
+  "parent": null,
+  "name_en": "Women Shoes",
+  "name_pt": "Sapatos Femininos"
+ },
+ {
+  "id": "100533",
+  "level": 1,
+  "parent": null,
+  "name_en": "Men Bags",
+  "name_pt": "Bolsas Masculinas"
+ },
+ {
+  "id": "100534",
+  "level": 1,
+  "parent": null,
+  "name_en": "Watches",
+  "name_pt": "Relógios"
+ },
+ {
+  "id": "100535",
+  "level": 1,
+  "parent": null,
+  "name_en": "Audio",
+  "name_pt": "Áudio"
+ },
+ {
+  "id": "100629",
+  "level": 1,
+  "parent": null,
+  "name_en": "Food & Beverages",
+  "name_pt": "Alimentos e Bebidas"
+ },
+ {
+  "id": "100630",
+  "level": 1,
+  "parent": null,
+  "name_en": "Beauty",
+  "name_pt": "Beleza"
+ },
+ {
+  "id": "100631",
+  "level": 1,
+  "parent": null,
+  "name_en": "Pets",
+  "name_pt": "Animais Domésticos"
+ },
+ {
+  "id": "100632",
+  "level": 1,
+  "parent": null,
+  "name_en": "Mom & Baby",
+  "name_pt": "Mãe e Bebê"
+ },
+ {
+  "id": "100633",
+  "level": 1,
+  "parent": null,
+  "name_en": "Baby & Kids Fashion",
+  "name_pt": "Moda Infantil"
+ },
+ {
+  "id": "100634",
+  "level": 1,
+  "parent": null,
+  "name_en": "Gaming & Consoles",
+  "name_pt": "Jogos e Consoles"
+ },
+ {
+  "id": "100635",
+  "level": 1,
+  "parent": null,
+  "name_en": "Cameras & Drones",
+  "name_pt": "Câmeras e Drones"
+ },
+ {
+  "id": "100636",
+  "level": 1,
+  "parent": null,
+  "name_en": "Home & Living",
+  "name_pt": "Casa e Decoração"
+ },
+ {
+  "id": "100637",
+  "level": 1,
+  "parent": null,
+  "name_en": "Sports & Outdoors",
+  "name_pt": "Esportes e Atividades ao Ar Livre"
+ },
+ {
+  "id": "100638",
+  "level": 1,
+  "parent": null,
+  "name_en": "Stationery",
+  "name_pt": "Papelaria"
+ },
+ {
+  "id": "100639",
+  "level": 1,
+  "parent": null,
+  "name_en": "Hobbies & Collections",
+  "name_pt": "Hobbies e Coleções"
+ },
+ {
+  "id": "100640",
+  "level": 1,
+  "parent": null,
+  "name_en": "Automobiles",
+  "name_pt": "Peças e Acessórios para Veículos"
+ },
+ {
+  "id": "100641",
+  "level": 1,
+  "parent": null,
+  "name_en": "Motorcycles",
+  "name_pt": "Motocicletas"
+ },
+ {
+  "id": "100642",
+  "level": 1,
+  "parent": null,
+  "name_en": "Tickets, Vouchers & Services",
+  "name_pt": "Ingressos e Vouchers"
+ },
+ {
+  "id": "100643",
+  "level": 1,
+  "parent": null,
+  "name_en": "Books & Magazines",
+  "name_pt": "Livros e Revistas"
+ },
+ {
+  "id": "100644",
+  "level": 1,
+  "parent": null,
+  "name_en": "Computers & Accessories",
+  "name_pt": "Computadores e Acessórios"
+ },
+ {
+  "id": "100700",
+  "level": 2,
+  "parent": "100636",
+  "name_en": "Kitchenware",
+  "name_pt": "Utensílios de Cozinha"
+ },
+ {
+  "id": "100701",
+  "level": 2,
+  "parent": "100636",
+  "name_en": "Home Organization",
+  "name_pt": "Organização da Casa"
+ },
+ {
+  "id": "100702",
+  "level": 2,
+  "parent": "100630",
+  "name_en": "Skincare",
+  "name_pt": "Cuidados com a Pele"
+ },
+ {
+  "id": "100703",
+  "level": 2,
+  "parent": "100630",
+  "name_en": "Hair Care",
+  "name_pt": "Cuidados com o Cabelo"
+ },
+ {
+  "id": "100704",
+  "level": 2,
+  "parent": "100631",
+  "name_en": "Dog & Cat Accessories",
+  "name_pt": "Acessórios para Cães e Gatos"
+ },
+ {
+  "id": "100705",
+  "level": 2,
+  "parent": "100631",
+  "name_en": "Pet Food",
+  "name_pt": "Alimentação Pet"
+ },
+ {
+  "id": "100706",
+  "level": 2,
+  "parent": "100632",
+  "name_en": "Baby Care",
+  "name_pt": "Cuidados com o Bebê"
+ },
+ {
+  "id": "100707",
+  "level": 2,
+  "parent": "100632",
+  "name_en": "Feeding",
+  "name_pt": "Alimentação do Bebê"
+ },
+ {
+  "id": "100708",
+  "level": 2,
+  "parent": "100637",
+  "name_en": "Fitness",
+  "name_pt": "Fitness e Musculação"
+ },
+ {
+  "id": "100709",
+  "level": 2,
+  "parent": "100637",
+  "name_en": "Camping",
+  "name_pt": "Camping e Trilha"
+ }
+]

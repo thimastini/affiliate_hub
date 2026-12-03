@@ -16,8 +16,8 @@ from app.jobs.publishing import publish_due
 from app.main import create_app
 from app.scheduler import load_status, missed_jobs, parse_cron
 from app.services.drafts import approve_draft, expire_stale_drafts
-from app.store import catalog, drafts, jobs, posts
-from app.store.records import JobRun, Niche
+from app.store import catalog, categories, drafts, jobs, posts
+from app.store.records import Category, JobRun
 from app.store.users import update_user
 from app.timeutil import SP
 
@@ -92,7 +92,7 @@ def test_pending_drafts_expire_after_7_days(person):
 
 def test_ingest_skips_failing_keyword_and_continues(person):
     update_user(person, {"drafts_per_day": 30})  # keep every offer, so both keywords show
-    catalog.save_niches(person, [Niche(id="n1", name="Casa", keywords=["a", "b", "c"])])
+    categories.save(person, [Category(id="n1", keywords=["a", "b", "c"])])
 
     class Conn(FixtureConnector):
         def fetch_offers(self, keyword, page):

@@ -9,8 +9,8 @@ import pytest
 
 from app.config import Settings, get_settings
 from app.connectors.fixture import FixtureConnector
-from app.store import Db, catalog, drafts, posts
-from app.store.records import Draft, Niche, Post, Product
+from app.store import Db, catalog, categories, drafts, posts
+from app.store.records import Draft, Post, Product
 from app.store.users import ensure_user
 
 NOW = datetime(2026, 12, 2, 15, tzinfo=UTC)
@@ -75,12 +75,6 @@ def test_odd_ids_are_not_found_not_errors(client, bad):
     assert client.patch(f"/api/products/{bad}", json={"pinned": True}).status_code == 404
 
 
-def test_niches_need_plain_ids_and_a_sane_count(client):
-    assert client.put("/api/settings/niches", json=[{"id": "__x__", "name": "A", "keywords": []}]).status_code == 422
-    many = [{"name": f"N{i}", "keywords": []} for i in range(51)]
-    assert client.put("/api/settings/niches", json=many).status_code == 422
-
-
 def test_a_draft_whose_product_is_gone_is_404_not_500(client, db):
     from tests.helpers import seeded_draft
 
@@ -107,21 +101,19 @@ def test_shutdown_waits_for_a_run_started_by_hand():
     assert done == [1]
 
 
-def test_signing_in_twice_at_once_makes_one_set_of_niches(fs):
+def test_signing_in_twice_at_once_makes_one_set_of_categories(fs):
     threads = [threading.Thread(target=ensure_user, args=(fs, "twin", "t@example.com", "T")) for _ in range(4)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
-    niches = catalog.niches(Db(fs, "twin"))
-    assert len(niches) == 16  # the Shopee affiliate categories, once each
+    assert sorted(c.id for c in categories.of(Db(fs, "twin"))) == sorted(categories.DEFAULTS)  # once each
 
 
-def test_a_new_person_starts_with_the_shopee_categories(fs):
+def test_a_new_person_starts_with_the_five_default_categories_on(fs):
     ensure_user(fs, "new", "n@example.com", "N")
-    niches = {n.name: n for n in catalog.niches(Db(fs, "new"))}
-    assert {"Acessórios de Moda", "Celulares e Dispositivos", "Peças e Acessórios para Veículos", "Beleza"} <= set(niches)
-    assert all(n.enabled and len(n.keywords) == 2 for n in niches.values())
+    found = categories.of(Db(fs, "new"))
+    assert {c.id for c in found} == set(categories.DEFAULTS) and all(c.enabled for c in found)
 
 
 def test_abandoned_connect_attempts_are_cleaned_up(person):

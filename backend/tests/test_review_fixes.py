@@ -14,8 +14,8 @@ from app.jobs.publishing import publish_due
 from app.scheduler import JOBS, JobSpec, make_context, run_job
 from app.services import integrations
 from app.services.drafts import approve_draft
-from app.store import catalog, drafts, posts
-from app.store.records import Niche
+from app.store.records import Category
+from app.store import catalog, categories, drafts, posts
 from app.store.users import update_user
 
 NOW = datetime(2026, 12, 1, 13, 0, tzinfo=UTC)
@@ -124,7 +124,7 @@ def test_ingest_failure_still_saves_and_scores_the_rest(person, monkeypatch):
                 raise RuntimeError("rate limit")
             return super().fetch_offers(keyword, page)
 
-    catalog.save_niches(person, [Niche(id="n1", name="Casa", keywords=["a", "b"])])
+    categories.save(person, [Category(id="n1", keywords=["a", "b"])])
     monkeypatch.setattr("app.scheduler.get_connector", lambda s, db=None: HalfConnector())
     run = run_job("ingest_offers", person.client, person.uid, Settings())
     assert run.status == "failed"

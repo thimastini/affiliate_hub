@@ -72,7 +72,7 @@ class Item:
     price: Decimal
     link: str
     image: str | None
-    niche: str
+    category: str
     added: datetime
 
 
@@ -105,7 +105,7 @@ def _item(post: Post, draft_override: Decimal | None) -> dict | None:
     return {"number": post.number, "page": page, "draft_id": post.draft_id, "product_id": post.product_id,
             "name": (post.headline or _short_name(post.title))[:90], "price": str(post.price or 0),
             "override": draft_override is not None, "link": post.link, "image": post.image_url,
-            "niche": post.niche, "added": as_utc(post.published_at).isoformat()}
+            "category": post.category, "added": as_utc(post.published_at).isoformat()}
 
 
 def _rebuild(db: Db) -> dict:
@@ -193,7 +193,7 @@ def items(data: dict, channel: str, now: datetime) -> list[Item]:
             continue  # one card per product post: the newest link
         seen.add(i["draft_id"])
         out.append(Item(number=i["number"], name=i["name"], price=Decimal(i["price"]), link=link,
-                        image=_https(i["image"]), niche=i["niche"], added=added))
+                        image=_https(i["image"]), category=i.get("category", ""), added=added))
         if len(out) == MAX_ITEMS:
             break
     return out
@@ -228,7 +228,7 @@ def _card(item: Item, now: datetime) -> str:
         else '<span class="noimg" aria-hidden="true"></span>'
     )
     return (
-        f'<li class="item" id="n{item.number}" data-n="{item.number}" data-q="{_e(item.name.lower())}" data-niche="{_e(item.niche)}">'
+        f'<li class="item" id="n{item.number}" data-n="{item.number}" data-q="{_e(item.name.lower())}" data-category="{_e(item.category)}">'
         f'<a href="{_e(link)}" rel="sponsored noopener" target="_blank">'
         f'<span class="pic">{image}</span>'
         f'<span class="body">'
@@ -249,13 +249,13 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
         for label, url in (("Grupo no WhatsApp", _https(cfg["whatsapp_url"])), ("Canal no Telegram", _https(cfg["telegram_url"])))
         if url
     )
-    niches = sorted({i.niche for i in entries if i.niche})
+    names = sorted({i.category for i in entries if i.category})
     chips = (
         '<div class="chips" role="group" aria-label="Filtrar por tipo" hidden>'
-        '<button type="button" aria-pressed="true" data-niche="">Tudo</button>'
-        + "".join(f'<button type="button" aria-pressed="false" data-niche="{_e(n)}">{_e(n)}</button>' for n in niches)
+        '<button type="button" aria-pressed="true" data-category="">Tudo</button>'
+        + "".join(f'<button type="button" aria-pressed="false" data-category="{_e(n)}">{_e(n)}</button>' for n in names)
         + "</div>"
-        if len(niches) > 1
+        if len(names) > 1
         else ""
     )
     cards = "".join(_card(i, now) for i in entries)

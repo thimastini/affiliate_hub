@@ -1,10 +1,10 @@
 [
-  {"title": "Organizador de Cozinha 5 em 1 Suporte para Tampas, Panelas, Talheres e Porta-Tempero", "price": "20.95", "rating": 4.9, "sales": 30000, "shop": "", "niche": "Casa e cozinha", "keywords": ["organizador cozinha"]},
-  {"title": "Kit Potes Herméticos Organizador de Mantimentos Transparente Com Trava BPA Free", "price": "39.90", "rating": 4.9, "sales": 20000, "shop": "", "niche": "Casa e cozinha", "keywords": ["organizador cozinha", "potes herméticos"]},
-  {"title": "Armazenamento De Cozinha Rack De Toalhas Racks De Esponja Drenagem Escova De Parede", "price": "23.99", "rating": 4.9, "sales": 9000, "shop": "", "niche": "Casa e cozinha", "keywords": ["utensílios cozinha"]},
-  {"title": "Organizador de Panelas e Tampas Deslizante Ajustável | Suporte de Cozinha em Aço Carbono Antiferrugem", "price": "94.62", "rating": 5.0, "sales": 235, "shop": "", "niche": "Casa e cozinha", "keywords": ["organizador cozinha"]},
-  {"title": "Kit colmeia Organizadora de gavetas P, M, G, GG - Organizaplus", "price": "14.90", "rating": 5.0, "sales": 100000, "shop": "Organizaplus", "niche": "Casa e organização", "keywords": ["organizador gaveta"]},
-  {"title": "Escova Secadora 110V Alisador Elétrica Quente Cabelo Com 3 Em1 Hair Styler", "price": "40.99", "rating": 4.9, "sales": 60000, "shop": "", "niche": "Beleza", "keywords": ["escova secadora"]},
-  {"title": "Escova secador Modeladora Taiff Oval Easy Pink", "price": "190.00", "rating": 4.9, "sales": 8000, "shop": "Taiff", "niche": "Beleza", "keywords": ["escova secadora"]},
-  {"title": "CAMA PET DONUT NUVEM PELUCIA REDONDA CAMINHA PELUCIADA NINHO CASINHA CASA COLCHONETE C", "price": "64.83", "rating": 4.8, "sales": 510, "shop": "", "niche": "Pet", "keywords": ["cama pet"]}
+  {"title": "Organizador de Cozinha 5 em 1 Suporte para Tampas, Panelas, Talheres e Porta-Tempero", "price": "20.95", "rating": 4.9, "sales": 30000, "shop": "", "category": "Casa e cozinha", "keywords": ["organizador cozinha"]},
+  {"title": "Kit Potes Herméticos Organizador de Mantimentos Transparente Com Trava BPA Free", "price": "39.90", "rating": 4.9, "sales": 20000, "shop": "", "category": "Casa e cozinha", "keywords": ["organizador cozinha", "potes herméticos"]},
+  {"title": "Armazenamento De Cozinha Rack De Toalhas Racks De Esponja Drenagem Escova De Parede", "price": "23.99", "rating": 4.9, "sales": 9000, "shop": "", "category": "Casa e cozinha", "keywords": ["utensílios cozinha"]},
+  {"title": "Organizador de Panelas e Tampas Deslizante Ajustável | Suporte de Cozinha em Aço Carbono Antiferrugem", "price": "94.62", "rating": 5.0, "sales": 235, "shop": "", "category": "Casa e cozinha", "keywords": ["organizador cozinha"]},
+  {"title": "Kit colmeia Organizadora de gavetas P, M, G, GG - Organizaplus", "price": "14.90", "rating": 5.0, "sales": 100000, "shop": "Organizaplus", "category": "Casa e organização", "keywords": ["organizador gaveta"]},
+  {"title": "Escova Secadora 110V Alisador Elétrica Quente Cabelo Com 3 Em1 Hair Styler", "price": "40.99", "rating": 4.9, "sales": 60000, "shop": "", "category": "Beleza", "keywords": ["escova secadora"]},
+  {"title": "Escova secador Modeladora Taiff Oval Easy Pink", "price": "190.00", "rating": 4.9, "sales": 8000, "shop": "Taiff", "category": "Beleza", "keywords": ["escova secadora"]},
+  {"title": "CAMA PET DONUT NUVEM PELUCIA REDONDA CAMINHA PELUCIADA NINHO CASINHA CASA COLCHONETE C", "price": "64.83", "rating": 4.8, "sales": 510, "shop": "", "category": "Pet", "keywords": ["cama pet"]}
 ]

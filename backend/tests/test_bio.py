@@ -20,7 +20,7 @@ NOW = datetime(2026, 12, 1, 15, tzinfo=UTC)
 
 def item(**kw):
     base = dict(number=42, name="Organizador de gaveta", price=Decimal("29.9"), link="https://s.shopee.com.br/abc",
-                image="https://down-br.img.susercontent.com/file/x", niche="Cozinha", added=NOW - timedelta(hours=1))
+                image="https://down-br.img.susercontent.com/file/x", category="Cozinha", added=NOW - timedelta(hours=1))
     return bio.Item(**{**base, **kw})
 
 

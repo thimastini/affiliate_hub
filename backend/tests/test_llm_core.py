@@ -29,7 +29,7 @@ VALID = {
 
 FACTS = Facts(
     title="Organizador de Cozinha 5 em 1 Suporte para Tampas, Panelas, Talheres e Porta-Tempero",
-    price=Decimal("20.95"), rating=4.9, sales=30000, shop="", niche="Casa e cozinha",
+    price=Decimal("20.95"), rating=4.9, sales=30000, shop="", category="Casa e cozinha",
     keywords=["organizador cozinha"],
 )
 

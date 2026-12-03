@@ -133,7 +133,7 @@ async def from_product(draft_id: str, body: FromProduct, db: Db = Depends(curren
             temps.append(folder / f".video-{secrets.token_hex(8)}.mp4")
             seconds = await run_in_threadpool(slideshow.render, inputs, temps[-1])
             try:
-                meta = await run_in_threadpool(soundtrack.compose, folder, temps[-1], seconds, soundtrack.niche_style(db, d))
+                meta = await run_in_threadpool(soundtrack.compose, folder, temps[-1], seconds, soundtrack.category_style(db, d))
                 await soundtrack.store(db, d, folder, meta)
             except music.MusicError:  # the video still goes out, with its silent track
                 log.exception("music for draft %s failed", d.id)
@@ -154,7 +154,7 @@ class MusicChange(BaseModel):
     on: bool | None = None  # off: the video goes out silent
     volume: int | None = Field(default=None, ge=0, le=100)  # percent
     regenerate: bool = False  # new music from a new random seed
-    mood: str | None = None  # new music in this style, whatever the niche
+    mood: str | None = None  # new music in this style, whatever the category
     elaborate: bool | None = None  # new music in the "Elaborada" (True) or "Simples" (False) arrangement
 
     @field_validator("mood")

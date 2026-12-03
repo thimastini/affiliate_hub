@@ -1,29 +1,38 @@
 import unicodedata
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, model_validator
 from app.auth import current_db
 from app.config import Settings, get_settings
 from app.scheduler import JOBS, parse_cron, saved_schedules, sync_user_jobs
 from app.services import demo, integrations, music, pinterest, shopee
 from app.services.drafts import posting_window
-from app.store import Db, catalog
-from app.store.records import Niche
+from app.store import Db, categories
+from app.store.records import Category
 from app.store.users import DEFAULT_DRAFTS_PER_DAY, put_setting, update_user, user
 
 router = APIRouter()
 
 
-def niche_dict(n: Niche) -> dict:
-    return {"id": n.id, "name": n.name, "keywords": n.keywords, "enabled": n.enabled,
-            "mood": n.mood or music.style_for(n.name)}
+def category_dict(c: Category, shared: dict) -> dict:
+    """A person's category with the names from Shopee's shared list."""
+    info = shared.get(c.id)
+    name = info.name_pt if info else ""
+    return {"id": c.id, "name": name, "gone": bool(info and info.gone_since), "enabled": c.enabled,
+            "subcategories": [{"id": s, "name": shared[s].name_pt if s in shared else ""} for s in c.subcategories],
+            "keywords": c.keywords, "mood": c.mood or music.style_for(name)}
+
+
+def categories_out(db: Db) -> list[dict]:
+    shared = categories.shared(db.client)
+    return [category_dict(c, shared) for c in categories.of(db)]
 
 
 @router.get("/settings")
 def get_all(db: Db = Depends(current_db), settings: Settings = Depends(get_settings)):
     # Only report whether secrets are set; never return their values.
     return {
-        "niches": [niche_dict(n) for n in catalog.niches(db)],
+        "categories": categories_out(db),
         "moods": sorted(({"value": k, "label": s.name} for k, s in music.STYLES.items()),
                         key=lambda m: unicodedata.normalize("NFKD", m["label"]).lower()),  # Épico by the Es
         "schedules": saved_schedules(db),
@@ -41,36 +50,6 @@ def get_all(db: Db = Depends(current_db), settings: Settings = Depends(get_setti
             "publish_live": integrations.live(db),  # "Publicar de verdade" in Ajustes
         },
     }
-
-
-MAX_NICHES = 50
-
-
-class NicheIn(BaseModel):
-    id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
-    name: str = Field(min_length=1, max_length=100)
-    keywords: list[str]
-    enabled: bool = True
-    mood: str | None = None  # a key of music.STYLES; None: the default for the name
-
-    @field_validator("mood")
-    @classmethod
-    def known_mood(cls, v: str | None) -> str | None:
-        if v is not None and v not in music.STYLES:
-            raise ValueError("unknown mood")
-        return v
-
-
-@router.put("/settings/niches")
-def put_niches(body: list[NicheIn], db: Db = Depends(current_db)):
-    """The person's full list of niches (ones left out are removed)."""
-    if len(body) > MAX_NICHES:
-        raise HTTPException(422, f"at most {MAX_NICHES} niches")
-    catalog.save_niches(db, [Niche(id=item.id or "", name=item.name.strip(),
-                                   keywords=[k.strip() for k in item.keywords if k.strip()], enabled=item.enabled,
-                                   mood=item.mood)
-                             for item in body])
-    return [niche_dict(n) for n in catalog.niches(db)]
 
 
 @router.put("/settings/schedules")
@@ -129,6 +108,6 @@ def clear_demo_data(db: Db = Depends(current_db)):
 
 @router.put("/settings/drafts-per-day")
 def put_drafts_per_day(body: DraftsPerDay, db: Db = Depends(current_db)):
-    """How many drafts a day the person reviews: a total across niches, shared in turns."""
+    """How many drafts a day the person reviews: a total across categories, shared in turns."""
     update_user(db, {"drafts_per_day": body.value})
     return {"drafts_per_day": body.value}

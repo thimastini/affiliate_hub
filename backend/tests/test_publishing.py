@@ -13,7 +13,7 @@ from app.publishers.base import Transient
 from app.publishers.telegram import TelegramPublisher
 from app.services.drafts import approve_draft, next_free_slot
 from app.services.earnings import earnings
-from app.store import catalog, posts
+from app.store import catalog, categories, posts
 from app.store import drafts as store
 from app.store.records import Conversion as ConvRow
 from app.store.users import put_setting, update_user
@@ -216,7 +216,7 @@ def test_posts_carry_what_the_link_page_needs(person, drafts):
     product = catalog.get_product(person, draft.product_id)
     assert (post.title, post.product_id, post.program) == (product.title, product.id, "fixture")
     assert post.price == product.price and isinstance(post.price, Decimal)
-    assert post.image_url == (draft.image_url or product.image_url) and post.niche == catalog.get_niche(person, product.niche_id).name
+    assert post.image_url == (draft.image_url or product.image_url) and post.category == categories.name(person.client, product.category_id)
     assert post.headline == draft.headline and draft.last_published_at == NOW
 
 

@@ -10,7 +10,7 @@ from typing import Literal, Protocol
 from app.llm.brief import DEFAULT_POOLS, PROMPT_VERSION, Facts, build_messages
 from app.llm.openrouter import LLMError, LLMResult
 from app.llm.validate import check, normalize_hashtags
-from app.store import Db, catalog, drafts
+from app.store import Db, catalog, categories, drafts
 from app.store.records import Draft, LlmCall, Product
 from app.store.users import get_setting
 from app.timeutil import SP, now_utc, to_sp
@@ -80,15 +80,15 @@ def free_availability(db: Db, now: datetime | None = None) -> dict:
 
 
 def facts_for(db: Db, product: Product) -> Facts:
-    niche = catalog.get_niche(db, product.niche_id) if product.niche_id else None
+    category = categories.get(db, product.category_id)
     return Facts(
         title=product.title,
         price=product.price or 0,
         rating=product.rating,
         sales=product.sales,
         shop=product.shop_name or "",
-        niche=niche.name if niche else "Casa",
-        keywords=niche.keywords if niche else [],
+        category=categories.name(db.client, product.category_id) or "Casa",
+        keywords=category.keywords if category else [],
     )
 
 

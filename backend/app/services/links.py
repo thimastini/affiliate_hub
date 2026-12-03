@@ -9,7 +9,7 @@ from datetime import datetime
 
 from app.connectors.base import Connector
 from app.services import compose
-from app.store import Db, catalog, posts
+from app.store import Db, catalog, categories, posts
 from app.store.records import Draft, Post, Product
 
 MANUAL = "manual"  # external_post_id of posts the owner publishes by hand
@@ -23,11 +23,10 @@ class LinkUnavailable(Exception):
 
 def new_post(db: Db, draft: Draft, product: Product, channel: str, now: datetime, **fields) -> Post:
     """A numbered post carrying what the link page and earnings show, so they never look the draft up."""
-    niche = catalog.get_niche(db, product.niche_id) if product.niche_id else None
     return posts.create(db, Post(
         number=0, draft_id=draft.id, channel=channel, published_at=now, title=product.title,
         price=compose.price_and_date(draft, product)[0], image_url=draft.image_url or product.image_url,
-        niche=niche.name if niche else "", headline=draft.headline, program=product.program,
+        category=categories.name(db.client, product.category_id), headline=draft.headline, program=product.program,
         product_id=product.id, **fields))
 
 

@@ -45,7 +45,7 @@ class Facts:
     rating: float | None
     sales: int | None
     shop: str
-    niche: str
+    category: str
     keywords: list[str] = field(default_factory=list)
 
 
@@ -138,7 +138,7 @@ def facts_text(f: Facts) -> str:
     lines = [f"Produto: {f.title}"]
     if f.shop:
         lines.append(f"Loja: {f.shop}")
-    lines.append(f"Nicho: {f.niche}")
+    lines.append(f"Categoria: {f.category}")
     if f.keywords:
         lines.append(f"Palavras-chave de busca: {', '.join(f.keywords)}")
     if f.rating:

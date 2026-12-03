@@ -38,7 +38,10 @@ def create_app(*, start_scheduler: bool = True, static_dir: str | None = None) -
             from app.store import Db
             from app.timeutil import now_utc
 
+            from app.store import categories
+
             client = get_firestore()
+            categories.seed_shared_if_empty(client)  # Shopee's categories in Portuguese until the first refresh
             uids = load_status(client, settings)
             app.state.scheduler = build_scheduler(client, settings)
             app.state.scheduler.start()

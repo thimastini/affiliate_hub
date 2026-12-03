@@ -4,6 +4,7 @@ import time
 
 from app.store import Db
 from app.store import users
+from app.store.categories import DEFAULTS
 
 
 def test_first_sign_in_creates_the_person_with_defaults(fs):
@@ -12,8 +13,8 @@ def test_first_sign_in_creates_the_person_with_defaults(fs):
     doc = fs.collection("users").document("a").get().to_dict()
     assert doc["email"] == "a@x.com" and doc["drafts_per_day"] == 5
     assert users.all_uids(fs) == ["a"]
-    niches = [n.to_dict()["name"] for n in fs.collection("users/a/niches").stream()]
-    assert sorted(niches) == sorted(name for name, _ in users.DEFAULT_NICHES)  # the starter niches, created once
+    found = [c.id for c in fs.collection("users/a/categories").list_documents()]
+    assert sorted(found) == sorted(DEFAULTS)  # the starter categories, created once
 
 
 def test_settings_are_per_person(fs):

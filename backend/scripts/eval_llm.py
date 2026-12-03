@@ -29,7 +29,7 @@ def load_products(path: Path = PRODUCTS) -> list[Facts]:
     return [
         Facts(
             title=p["title"], price=Decimal(p["price"]), rating=p["rating"], sales=p["sales"],
-            shop=p["shop"], niche=p["niche"], keywords=p["keywords"],
+            shop=p["shop"], category=p["category"], keywords=p["keywords"],
         )
         for p in json.loads(path.read_text(encoding="utf-8"))
     ]

@@ -6,6 +6,7 @@ services:
     working_dir: /app
     volumes:
       - ./backend:/app
+      - ./firestore.indexes.json:/firestore.indexes.json  # test_store_core and scripts.write_indexes read it at the repo root
       - backend_venv:/venv
       - uv_cache:/root/.cache/uv
     env_file:

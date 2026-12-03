@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi.concurrency import run_in_threadpool
 
 from app.services import media, music
-from app.store import Db, catalog, drafts
+from app.store import Db, catalog, categories, drafts
 from app.store.base import encode
 from app.store.records import Draft
 
@@ -20,12 +20,12 @@ VIDEO, MUSIC = "soundtrack-video.mp4", "soundtrack-music.wav"  # not shaped like
 DEFAULT_VOLUME = 30  # percent of the platforms' usual loudness: under any voice-over, room to go up
 
 
-def niche_style(db: Db, draft: Draft) -> str:
+def category_style(db: Db, draft: Draft) -> str:
     product = catalog.get_product(db, draft.product_id)
-    niche = catalog.get_niche(db, product.niche_id) if product and product.niche_id else None
-    if niche and niche.mood in music.STYLES:
-        return niche.mood
-    return music.style_for(niche.name if niche else None)
+    category = categories.get(db, product.category_id) if product else None
+    if category and category.mood in music.STYLES:
+        return category.mood
+    return music.style_for(categories.name(db.client, product.category_id) if product else None)
 
 
 def _render(folder: Path, meta: dict) -> dict:

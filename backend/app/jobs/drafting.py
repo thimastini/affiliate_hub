@@ -1,7 +1,7 @@
 from datetime import datetime, time, timedelta
 
 from app.services.copywriter import write_copy
-from app.store import Db, catalog, drafts, posts
+from app.store import Db, catalog, categories, drafts, posts
 from app.store.records import Draft
 from app.store.users import DEFAULT_DRAFTS_PER_DAY, user
 from app.timeutil import SP, now_utc, to_sp
@@ -10,11 +10,11 @@ CHANNEL = "telegram"
 # Cooldown: a product isn't drafted again until this long after its last post, so one audience
 # doesn't get the same product twice in a row (Shopee's terms ban duplicate content to the same audience).
 REPOST_AFTER = timedelta(days=14)
-MIN_SCORE = 0.3  # a niche whose next product scores lower passes its turn: no weak drafts
+MIN_SCORE = 0.3  # a category whose next product scores lower passes its turn: no weak drafts
 
 
 def build_drafts(db: Db, program: str | None = None, llm=None, now: datetime | None = None) -> int:
-    """Up to drafts_per_day drafts a day in total; enabled niches take turns offering their next best product."""
+    """Up to drafts_per_day drafts a day in total; enabled categories take turns offering their next best product."""
     now = now or now_utc()
     today = datetime.combine(to_sp(now).date(), time(0), tzinfo=SP)
     remaining = user(db).get("drafts_per_day", DEFAULT_DRAFTS_PER_DAY) - drafts.created_since(db, today)
@@ -23,8 +23,8 @@ def build_drafts(db: Db, program: str | None = None, llm=None, now: datetime | N
     recent = (drafts.recent_product_ids(db, now - REPOST_AFTER) | drafts.waiting_product_ids(db)
               | posts.product_ids_since(db, now - REPOST_AFTER))
     queues = []
-    for niche in catalog.niches(db, enabled_only=True):
-        best = catalog.best_unposted(db, niche.id, recent, remaining)
+    for category in categories.of(db, enabled_only=True):
+        best = catalog.best_unposted(db, category.id, recent, remaining)
         queues.append([p for p in best if p.score >= MIN_SCORE and (program is None or p.program == program)])
     picked = []
     while len(picked) < remaining and any(queues):

@@ -193,7 +193,7 @@ def test_the_video_gets_music_that_can_be_regenerated_turned_off_and_set_softer(
     assert again["music"]["on"] is True and again["music"]["volume"] == 10
     assert client.patch(f"/api/drafts/{did}/media/{again['id']}/music", json={"volume": 101}).status_code == 422
     assert again["music"]["track"] != track  # new music, new file for the player
-    zen = change(again, mood="zen")  # any mood, whatever the niche
+    zen = change(again, mood="zen")  # any mood, whatever the category
     assert (zen["music"]["mood"], zen["music"]["style"], zen["music"]["volume"]) == ("zen", "Zen", 10)
     assert zen["music"]["track"] != again["music"]["track"]
     assert client.patch(f"/api/drafts/{did}/media/{zen['id']}/music", json={"mood": "polka"}).status_code == 422
