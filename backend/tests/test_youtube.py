@@ -147,7 +147,7 @@ def test_quota_errors_read_plainly(tmp_path):
 
 
 def test_context_adds_youtube_only_when_connected_and_switched_on(db):
-    s = Settings(youtube_client_id="cid", youtube_client_secret="csec", publish_enabled=True)
+    s = Settings(youtube_client_id="cid", youtube_client_secret="csec")
     assert "youtube" not in make_context(s, db).publishers
     _connect(db)
     assert make_context(s, db).publishers["youtube"].enabled is False  # sample data never goes public

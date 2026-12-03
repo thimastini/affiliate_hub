@@ -8,7 +8,7 @@ from app.store import drafts
 
 SECRETS = Settings(
     shopee_app_id="APPID-SECRET-1", shopee_app_secret="S3CR3T-SHOPEE",
-    telegram_bot_token="TG-TOKEN-XYZ", telegram_channel_id="@canal", publish_enabled=False,
+    telegram_bot_token="TG-TOKEN-XYZ", telegram_channel_id="@canal",
 )
 
 
@@ -67,7 +67,7 @@ def test_settings_never_returns_secrets(client):
         assert secret not in text
     body = client.get("/api/settings").json()
     assert body["connectors"] == {"shopee": "configured", "telegram": "configured", "pinterest": "missing",
-                                  "publish_enabled": False}
+                                  "publish_live": False}
 
 
 def test_invalid_cron_rejected(client):

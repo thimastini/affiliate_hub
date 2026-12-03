@@ -2,9 +2,10 @@ import { ChartArea, Package, Send, Store } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useOverview } from "../api/hooks";
-import { Segmented, SwitchRow } from "../components/ui/controls";
+import { Segmented } from "../components/ui/controls";
 import { channelNames } from "../lib/channels";
 import { fillDays, formatBRL, formatDay } from "../lib/format";
+import { useSampleData } from "../lib/sample";
 import { Empty, ErrorNote, Loading, Page, PageHeader, Panel, PriceTag, Skeleton } from "../ui";
 
 const programNames: Record<string, string> = { shopee: "Shopee", fixture: "Dados de exemplo" };
@@ -70,13 +71,12 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
 
 export default function Overview() {
   const [days, setDays] = useState("30");
-  const [fixture, setFixture] = useState(false);
+  const [fixture] = useSampleData();
   const { data, isLoading, error } = useOverview(Number(days), fixture);
 
   return (
     <Page>
       <PageHeader title="Resultados">
-        <SwitchRow checked={fixture} onCheckedChange={setFixture} label="Dados de exemplo" />
         <Segmented
           label="Período"
           value={days}
@@ -110,7 +110,7 @@ export default function Overview() {
             <Empty title={`Nenhuma venda nos últimos ${days} dias`} icon={<ChartArea />}>
               {fixture
                 ? "Esta conta ainda não tem dados de exemplo: eles vêm dos posts publicados em modo de teste."
-                : 'Aparecem quando "Importar comissões" encontrar pedidos dos seus links. Ligue "Dados de exemplo" para ver um exemplo.'}
+                : 'Aparecem quando "Importar comissões" encontrar pedidos dos seus links.'}
             </Empty>
           ) : (
             <>

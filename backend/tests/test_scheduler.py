@@ -8,7 +8,7 @@ from app.scheduler import JOBS, JobSpec, build_scheduler, run_job, sync_user_job
 from app.store import Db, jobs
 from app.store.users import ensure_user, put_setting
 
-SETTINGS = Settings(shopee_app_id=None, shopee_app_secret=None, publish_enabled=False,
+SETTINGS = Settings(shopee_app_id=None, shopee_app_secret=None,
                     allowed_emails="a@example.com,b@example.com")
 
 

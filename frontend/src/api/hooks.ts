@@ -293,6 +293,15 @@ export const useSaveNiches = () =>
 export const useSaveSchedules = () =>
   useInvalidating((s: Record<string, string>) => api.put("/settings/schedules", s), [["settings"], ["jobs"]]);
 
+export const useSetPublishLive = () =>
+  useInvalidating((value: boolean) => api.put("/settings/publish-live", { value }), [["settings"], ["integrations"]]);
+
+export const useClearDemoData = () =>
+  useInvalidating(
+    () => api.delete<{ products: number; drafts: number; posts: number; conversions: number }>("/demo-data"),
+    [["drafts"], ["posts"], ["overview"], ["products"]],
+  );
+
 export const useSaveDraftsPerDay = () =>
   useInvalidating((value: number) => api.put("/settings/drafts-per-day", { value }), [["settings"]]);
 

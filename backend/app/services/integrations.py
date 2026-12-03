@@ -7,7 +7,7 @@
 
 from app.services import tiktok
 from app.store import Db
-from app.store.users import get_setting, put_setting
+from app.store.users import get_setting, put_setting, update_user, user
 
 NAMES = ("shopee", "telegram", "pinterest", "instagram", "facebook", "threads", "tiktok", "youtube")
 
@@ -27,3 +27,12 @@ def set_enabled(db: Db, name: str, value: bool) -> None:
         tiktok.set_enabled(db, value)
         return
     put_setting(db, "integrations", {**get_setting(db, "integrations"), name: value})
+
+
+def live(db: Db | None) -> bool:
+    """Posts go out for real once the person turns "Publicar de verdade" on in Ajustes; until then they're simulated."""
+    return db is not None and bool(user(db).get("publish_live"))
+
+
+def set_live(db: Db, value: bool) -> None:
+    update_user(db, {"publish_live": value})

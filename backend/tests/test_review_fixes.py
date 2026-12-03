@@ -12,6 +12,7 @@ from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers
 from app.jobs.publishing import publish_due
 from app.scheduler import JOBS, JobSpec, make_context, run_job
+from app.services import integrations
 from app.services.drafts import approve_draft
 from app.store import catalog, drafts, posts
 from app.store.records import Niche
@@ -84,21 +85,30 @@ def test_job_does_not_run_twice_at_once(person, monkeypatch):
     assert second.status == "skipped"
 
 
-def test_fixture_mode_never_publishes_for_real():
-    settings = Settings(
-        shopee_app_id=None, shopee_app_secret=None,
-        telegram_bot_token="t", telegram_channel_id="@c", publish_enabled=True,
-    )
-    assert make_context(settings).publishers["telegram"].enabled is False
+def test_fixture_mode_never_publishes_for_real(db, client):  # client: signed in, so the .env channel is theirs
+    integrations.set_live(db, True)
+    settings = Settings(shopee_app_id=None, shopee_app_secret=None, telegram_bot_token="t", telegram_channel_id="123")
+    assert make_context(settings, db).publishers["telegram"].enabled is False
 
 
-def test_fixture_publish_allowed_only_with_explicit_test_flag():
-    base = dict(shopee_app_id=None, shopee_app_secret=None, telegram_bot_token="t",
-                telegram_channel_id="123", publish_enabled=True)
-    assert make_context(Settings(**base, allow_fixture_publish=True)).publishers["telegram"].enabled is True
+def test_fixture_publish_allowed_only_with_explicit_test_flag(db, client):
+    base = dict(shopee_app_id=None, shopee_app_secret=None, telegram_bot_token="t", telegram_channel_id="123")
+    integrations.set_live(db, True)
+    assert make_context(Settings(**base, allow_fixture_publish=True), db).publishers["telegram"].enabled is True
     # The test flag alone never turns publishing on.
-    off = {**base, "publish_enabled": False}
-    assert make_context(Settings(**off, allow_fixture_publish=True)).publishers["telegram"].enabled is False
+    integrations.set_live(db, False)
+    assert make_context(Settings(**base, allow_fixture_publish=True), db).publishers["telegram"].enabled is False
+
+
+def test_each_account_publishes_for_real_only_once_it_turns_that_on(db, client):
+    settings = Settings(telegram_bot_token="t", telegram_channel_id="123", allow_fixture_publish=True)  # any connector
+    assert make_context(settings, db).publishers["telegram"].enabled is False  # every account starts in test mode
+    assert client.get("/api/settings").json()["connectors"]["publish_live"] is False
+    assert client.put("/api/settings/publish-live", json={"value": True}).json() == {"publish_live": True}
+    assert make_context(settings, db).publishers["telegram"].enabled is True
+    assert client.get("/api/settings").json()["connectors"]["publish_live"] is True
+    assert client.put("/api/settings/publish-live", json={"value": False}).json() == {"publish_live": False}
+    assert make_context(settings, db).publishers["telegram"].enabled is False
 
 
 def test_build_drafts_only_for_active_program(person):

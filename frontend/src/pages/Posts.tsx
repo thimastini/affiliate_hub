@@ -1,23 +1,17 @@
 import { Copy, FlaskConical, Send } from "lucide-react";
-import { useState } from "react";
 import { usePosts } from "../api/hooks";
-import { SwitchRow } from "../components/ui/controls";
 import { channelNames } from "../lib/channels";
 import { formatBRL, formatDateSP } from "../lib/format";
+import { useSampleData } from "../lib/sample";
 import { cn } from "../lib/utils";
 import { Empty, ErrorNote, Loading, Page, PageHeader, Panel, tableHead, td, th } from "../ui";
 
 export default function Posts() {
-  const [fixture, setFixture] = useState(false);
-  const { data, isLoading, error } = usePosts(fixture);
+  const [sample] = useSampleData();
+  const { data, isLoading, error } = usePosts(sample);
   return (
     <Page>
-      <PageHeader
-        title="Publicados"
-        intro="Cada post tem rastreio próprio: a comissão volta para ele."
-      >
-        <SwitchRow checked={fixture} onCheckedChange={setFixture} label="Comissões de exemplo" />
-      </PageHeader>
+      <PageHeader title="Publicados" intro="Cada post tem rastreio próprio: a comissão volta para ele." />
       <ErrorNote error={error} />
       {isLoading || !data ? (
         <Loading rows={5} />

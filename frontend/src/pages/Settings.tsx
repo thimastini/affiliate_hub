@@ -13,9 +13,11 @@ import { AccountSettings } from "./AccountSettings";
 import { AiModels } from "./AiModels";
 import { BioSettings } from "./BioSettings";
 import { Integrations } from "./Integrations";
+import { PublishingSettings } from "./PublishingSettings";
 import { jobNames } from "./Jobs";
 
 const sections = [
+  { id: "publicacao", label: "Publicação" },
   { id: "integracoes", label: "Integrações" },
   { id: "ia", label: "Modelos de IA" },
   { id: "bio", label: "Página de links" },
@@ -316,6 +318,9 @@ export default function Settings() {
           </ul>
         </nav>
         <div className="min-w-0 space-y-12">
+          <Section id="publicacao" title="Publicação" intro="Teste à vontade; quando estiver pronto, ligue a publicação real.">
+            <PublishingSettings />
+          </Section>
           <Section id="integracoes" title="Integrações" intro="Conecte suas contas e escolha o que cada uma publica.">
             <Integrations />
           </Section>

@@ -38,7 +38,7 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
   patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, body),
   put: <T>(path: string, body: unknown) => request<T>("PUT", path, body),
-  delete: (path: string) => request<void>("DELETE", path),
+  delete: <T = void>(path: string) => request<T>("DELETE", path),
 };
 
 export type Money = number;
@@ -187,7 +187,8 @@ export interface SettingsData {
     shopee: "configured" | "fixture";
     telegram: "configured" | "missing";
     pinterest: "configured" | "sandbox" | "missing";
-    publish_enabled: boolean;
+    /** "Publicar de verdade" is on: approved posts go out for real. */
+    publish_live: boolean;
   };
 }
 
@@ -258,7 +259,7 @@ export interface TelegramStatus extends ChannelFormats {
 export type PublishingChannel = "telegram" | "pinterest" | "instagram" | "facebook" | "threads" | "tiktok" | "youtube";
 
 export interface IntegrationsStatus {
-  publish_enabled: boolean;
+  publish_live: boolean;
   shopee: ShopeeStatus;
   telegram: TelegramStatus;
   pinterest: PinterestStatus & ChannelFormats;

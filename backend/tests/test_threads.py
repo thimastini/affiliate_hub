@@ -172,7 +172,7 @@ def test_processing_errors_and_a_revoked_login_surface():
 # --- Wiring -----------------------------------------------------------------------------------------
 
 def test_context_adds_threads_only_when_connected_and_switched_on(db):
-    s = Settings(threads_app_id="tapp", threads_app_secret="tsec", publish_enabled=True)
+    s = Settings(threads_app_id="tapp", threads_app_secret="tsec")
     assert "threads" not in make_context(s, db).publishers
     _connect(db)
     assert make_context(s, db).publishers["threads"].enabled is False  # sample data never goes public

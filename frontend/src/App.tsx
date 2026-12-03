@@ -1,4 +1,4 @@
-import { CalendarClock, ChartArea, FlaskConical, LogOut, Moon, Package, PenLine, Send, Settings as SettingsIcon, Sparkles, Sun } from "lucide-react";
+import { CalendarClock, ChartArea, CircleCheck, FlaskConical, LogOut, Moon, Package, PenLine, Send, Settings as SettingsIcon, Sparkles, Sun } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { NavLink, Route, Routes } from "react-router";
 import { Toaster } from "sonner";
@@ -26,19 +26,26 @@ const nav = [
   { to: "/ajustes", label: "Ajustes", icon: SettingsIcon },
 ];
 
-function TestModeChip() {
+/** Test mode or live, at a glance; both open Ajustes → Publicação, where the switches are. */
+function ModeChip() {
   const { data } = useSettings();
   if (!data) return null;
-  const fixture = data.connectors.shopee === "fixture";
-  const dryRun = !data.connectors.publish_enabled;
-  if (!fixture && !dryRun) return null;
-  const why = [fixture && "dados de exemplo (sem chaves da Shopee)", dryRun && "publicação desativada"].filter(Boolean).join(" e ");
+  const sample = data.connectors.shopee === "fixture";
+  const simulated = !data.connectors.publish_live;
+  const live = !sample && !simulated;
+  const why = [sample && "produtos de exemplo (sem chaves da Shopee)", simulated && "posts só simulados"].filter(Boolean).join(" e ");
   return (
-    <Tooltip content={`Modo de teste: ${why}.`}>
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-warn/15 px-2.5 py-1 text-xs font-semibold text-warn">
-        <FlaskConical className="size-3.5" />
-        <span className="hidden md:inline">Modo de teste</span>
-      </span>
+    <Tooltip content={live ? "Produção: produtos reais e posts saindo de verdade." : `Modo de teste: ${why}.`}>
+      <NavLink
+        to="/ajustes#publicacao"
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-primary",
+          live ? "bg-earned/15 text-earned" : "bg-warn/15 text-warn",
+        )}
+      >
+        {live ? <CircleCheck className="size-3.5" /> : <FlaskConical className="size-3.5" />}
+        <span className="hidden md:inline">{live ? "Produção" : "Modo de teste"}</span>
+      </NavLink>
     </Tooltip>
   );
 }
@@ -138,7 +145,7 @@ function Sidebar() {
         </ul>
       </nav>
       <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0 md:flex-col md:items-start md:gap-3 md:px-1">
-        <TestModeChip />
+        <ModeChip />
         <ThemeToggle />
         <SignOutButton />
       </div>

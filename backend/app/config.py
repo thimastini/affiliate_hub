@@ -35,7 +35,6 @@ class Settings(BaseSettings):
     youtube_client_id: str | None = None
     youtube_client_secret: str | None = None
     hub_url: str = "https://hub.fiders.com.br"
-    publish_enabled: bool = False
     # Test only: let sample-data posts reach Telegram (point TELEGRAM_CHANNEL_ID at a private chat).
     allow_fixture_publish: bool = False
     scheduler_enabled: bool = True

@@ -236,7 +236,7 @@ def test_facebook_revoked_login_asks_to_reconnect_and_dry_run_calls_nothing():
 # --- Wiring -----------------------------------------------------------------------------------------
 
 def test_context_adds_each_channel_only_when_ready_and_switched_on(db):
-    s = Settings(meta_app_id="app", meta_app_secret="sec", meta_config_id="cfg", publish_enabled=True)
+    s = Settings(meta_app_id="app", meta_app_secret="sec", meta_config_id="cfg")
     assert not {"instagram", "facebook"} & set(make_context(s, db).publishers)
     _connect(db, instagram=False)
     pubs = make_context(s, db).publishers

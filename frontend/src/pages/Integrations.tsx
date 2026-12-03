@@ -209,9 +209,10 @@ export function Integrations() {
 
   return (
     <>
-      {!data.publish_enabled && (
+      {!data.publish_live && (
         <p className="mb-4 rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn">
-          Publicação desativada no servidor (PUBLISH_ENABLED): os posts são só simulados e não saem de verdade.
+          Modo de teste: os posts aprovados são só simulados. Ligue "Publicar de verdade" em{" "}
+          <a href="#publicacao" className="font-semibold underline">Publicação</a>.
         </p>
       )}
       <Tabs value={open} onValueChange={choose} orientation="vertical" className="grid gap-6 xl:grid-cols-[14rem_1fr]">

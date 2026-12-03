@@ -177,7 +177,7 @@ def test_context_picks_the_tiktok_publisher_by_mode(db):
 
     put_secret(db, "tiktok_tokens", {"access_token": "a", "refresh_token": "r",
                                                     "expires_at": time.time() + 7200, "refresh_expires_at": time.time() + 9999})
-    s = Settings(tiktok_client_key="ck", tiktok_client_secret="cs", publish_enabled=True)
+    s = Settings(tiktok_client_key="ck", tiktok_client_secret="cs")
     tiktok.set_mode(db, "direct")
     assert make_context(s, db).publishers["tiktok"].direct is True
     tiktok.set_mode(db, "inbox")

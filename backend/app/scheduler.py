@@ -118,8 +118,9 @@ def make_context(settings: Settings, db: Db | None = None) -> JobContext:
 
 
 def _publishers(settings: Settings, db: Db | None, connector: Connector) -> dict[str, Publisher]:
-    # Sample data must never reach a real channel, whatever PUBLISH_ENABLED says.
-    enabled = settings.publish_enabled and (connector.program != "fixture" or settings.allow_fixture_publish)
+    live = integrations.live(db)  # off until the person turns it on in Ajustes: posts are simulated
+    # Sample data must never reach a real channel, whatever the switches say.
+    enabled = live and (connector.program != "fixture" or settings.allow_fixture_publish)
     publishers: dict[str, Publisher] = {}
     # One shared hub bot posts to each person's own channel; the owner's .env channel is never someone else's.
     tg_channel = telegram.channel(db, settings)
@@ -129,7 +130,7 @@ def _publishers(settings: Settings, db: Db | None, connector: Connector) -> dict
         board = pinterest.connection(db, settings)["board_id"] if pinterest.configured(settings) else None
         if board and integrations.enabled(db, "pinterest"):  # no board yet: skip, don't dry-run
             # Sandbox pins are private to their owner, so sample data may go there.
-            pin_enabled = settings.publish_enabled and (
+            pin_enabled = live and (
                 settings.pinterest_sandbox or connector.program != "fixture" or settings.allow_fixture_publish
             )
             publishers["pinterest"] = PinterestPublisher(
@@ -160,7 +161,7 @@ def _tiktok(settings: Settings, db: Db) -> Publisher | None:
     if mode in ("inbox", "direct") and settings.tiktok_client_key and tiktok.connection(db)["connected"]:
         # Inbox drafts and "Only me" posts are visible only to the owner, so sample data may go there.
         return TikTokInboxPublisher(
-            lambda: tiktok.access_token(db, settings), settings.publish_enabled,
+            lambda: tiktok.access_token(db, settings), integrations.live(db),
             lambda path: bio.public_photo(db, path), direct=mode == "direct",
         )
     return None

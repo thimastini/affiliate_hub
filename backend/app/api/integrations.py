@@ -31,7 +31,7 @@ def list_integrations(db: Db = Depends(current_db), settings: Settings = Depends
     keys = shopee.status(db, settings)
     channel = telegram.channel(db, settings)
     return {
-        "publish_enabled": settings.publish_enabled,
+        "publish_live": integrations.live(db),
         "shopee": {"enabled": on["shopee"], "configured": keys["source"] is not None, "keys": keys},
         "telegram": _with_formats(db, "telegram", {
             "enabled": on["telegram"],

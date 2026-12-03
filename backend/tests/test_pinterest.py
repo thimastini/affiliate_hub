@@ -226,11 +226,12 @@ def test_boards_page_through_and_only_a_listed_board_can_be_chosen(db):
 
 
 def test_context_adds_pinterest_per_person_once_a_board_is_chosen(db):
-    s = Settings(pinterest_app_id="pid", pinterest_app_secret="psec", publish_enabled=True)
+    s = Settings(pinterest_app_id="pid", pinterest_app_secret="psec")
     assert "pinterest" not in make_context(s, db).publishers
     _connect(db, board=False)
     assert "pinterest" not in make_context(s, db).publishers  # no board yet: skip, don't dry-run
     _connect(db)
+    integrations.set_live(db, True)
     pub = make_context(s, db).publishers["pinterest"]
     assert pub.board_id == "b1" and pub.enabled  # sandbox pins are private, so sample data may go there
     integrations.set_enabled(db, "pinterest", False)
