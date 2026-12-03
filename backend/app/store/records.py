@@ -34,7 +34,7 @@ class Product:
     excluded: bool = False
     score: float | None = None
     commission_rate: Decimal = Decimal(0)  # the latest offer's
-    extra_commission_rate: Decimal = Decimal(0)
+    extra_commission_rate: Decimal = Decimal(0)  # the seller's part, already inside commission_rate
     seen_at: datetime = field(default_factory=now_utc)
     updated_at: datetime = field(default_factory=now_utc)
 

@@ -36,8 +36,10 @@ class FixtureConnector:
                     rating=round(rng.uniform(4.0, 5.0), 1),
                     sales=rng.randrange(10, 20000),
                     shop_name=f"Loja {rng.randrange(1, 50)}",
-                    commission_rate=Decimal(rng.choice(["0.03", "0.05", "0.08"])),
-                    extra_commission_rate=Decimal(rng.choice(["0", "0.02", "0.05"])),
+                    # Shopee's rate is the total: the seller's extra is inside it (same draws, same order as before)
+                    commission_rate=Decimal(rng.choice(["0.03", "0.05", "0.08"]))
+                    + (extra := Decimal(rng.choice(["0", "0.02", "0.05"]))),
+                    extra_commission_rate=extra,
                 )
             )
         return offers, page < PAGES

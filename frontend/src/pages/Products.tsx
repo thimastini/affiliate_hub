@@ -136,7 +136,7 @@ export default function Products() {
                     <td className={`${td} whitespace-nowrap text-right`}>
                       {formatPercent(p.commission_rate)}
                       {Number(p.extra_commission_rate) > 0 && (
-                        <span className="block text-xs font-semibold text-earned">+{formatPercent(p.extra_commission_rate)} extra</span>
+                        <span className="block text-xs font-semibold text-earned">{formatPercent(p.extra_commission_rate)} extra da loja</span>
                       )}
                     </td>
                     <td className={`${td} text-right`}>{p.score === null ? "—" : (p.score % 10).toFixed(2)}</td>

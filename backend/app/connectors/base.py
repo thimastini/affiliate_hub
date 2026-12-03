@@ -14,8 +14,8 @@ class Offer:
     rating: float
     sales: int
     shop_name: str
-    commission_rate: Decimal
-    extra_commission_rate: Decimal
+    commission_rate: Decimal  # the total Shopee pays (its own part + the seller's extra)
+    extra_commission_rate: Decimal  # the seller's part, already inside commission_rate
 
 
 @dataclass(frozen=True)

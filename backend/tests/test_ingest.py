@@ -12,9 +12,14 @@ from app.store.records import Niche
 from app.store.users import ensure_user, update_user
 
 
-def offer(ext, price="49.90", sales=100, rating=4.8, commission="0.05"):
+def offer(ext, price="49.90", sales=100, rating=4.8, commission="0.05", extra="0"):
     return Offer(ext, f"P{ext}", f"https://shopee.com.br/{ext}", "img", Decimal(price), rating, sales,
-                 "Loja", Decimal(commission), Decimal("0"))
+                 "Loja", Decimal(commission), Decimal(extra))
+
+
+def test_the_sellers_extra_is_already_inside_the_commission_rate():
+    """Shopee's commissionRate is the total: 0.13 = 0.03 Shopee + 0.10 seller. Adding the extra again counted it twice."""
+    assert ingest.offer_score(offer("a", commission="0.13", extra="0.10")) == ingest.offer_score(offer("b", commission="0.13"))
 
 
 class StubConnector:

@@ -22,14 +22,14 @@ READ_TOP = 30  # candidates checked against what's stored (excluded, pinned): on
 def offer_score(o: Offer) -> float | None:
     if not o.price or o.price <= 0:
         return None
-    return score(o.price, o.rating or 0.0, o.sales or 0, o.commission_rate + o.extra_commission_rate)
+    return score(o.price, o.rating or 0.0, o.sales or 0, o.commission_rate)  # the total: the seller's extra is inside it
 
 
 def product_score(p: Product) -> float | None:
     """A stored product's score: None when excluded or unpriced; pinned ones rank above everything."""
     if p.excluded or not p.price or p.price <= 0:
         return None
-    s = score(p.price, p.rating or 0.0, p.sales or 0, p.commission_rate + p.extra_commission_rate)
+    s = score(p.price, p.rating or 0.0, p.sales or 0, p.commission_rate)
     return s + PINNED_BOOST if p.pinned else s
 
 

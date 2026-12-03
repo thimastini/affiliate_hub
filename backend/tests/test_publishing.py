@@ -338,6 +338,19 @@ def test_import_conversions_upsert_idempotent(person):
     assert len(posts.conversions_between(person, NOW - timedelta(days=1), NOW + timedelta(days=1))) == 1
 
 
+def test_import_rereads_the_three_months_shopee_keeps(person):
+    """Orders settle over weeks; one bought 35 days ago and completed on day 40 must still be re-read."""
+    seen = []
+
+    class Window(ConvConnector):
+        def fetch_conversions(self, since, until):
+            seen.append((since, until))
+            return []
+
+    import_conversions(person, Window(), NOW)
+    assert seen == [(NOW - timedelta(days=89), NOW)]  # Shopee keeps "3 months": at least 90 days
+
+
 def test_import_copies_the_post_onto_the_order_and_totals_the_post(person, drafts):
     approve_all_due(person, drafts)
     publish_due(person, FixtureConnector(), {"telegram": RecordingPublisher()}, NOW)

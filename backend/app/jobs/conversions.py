@@ -8,8 +8,9 @@ from app.services.earnings import CANCELLED
 from app.store import Db, posts
 from app.store.records import Conversion
 
-# Shopee validates orders over weeks, so re-read a rolling window to catch status changes.
-WINDOW = timedelta(days=30)
+# Shopee validates orders over weeks (longer for imported items), so re-read a rolling window to catch status
+# changes. Its report goes back "3 months", which can be as short as 90 days, so stay just inside that.
+WINDOW = timedelta(days=89)
 
 
 def import_conversions(db: Db, connector: Connector, now: datetime) -> int:
