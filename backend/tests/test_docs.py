@@ -246,3 +246,26 @@ def test_ensure_schema_creates_tables_and_indexes(client, tmp_path):
     assert set(docs.TABLES) <= names
     assert any(n.startswith("ix_drafts_") for n in names)
     assert con.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+
+
+def test_create_refuses_an_existing_document(col):
+    col.document("d").create({"a": 1})
+    with pytest.raises(docs.AlreadyExists):
+        col.document("d").create({"a": 2})
+    assert col.document("d").get().to_dict() == {"a": 1}
+
+
+def test_a_failed_first_write_leaves_the_table_usable(client):
+    fresh = client.collection("users").document("u1").collection("posts")
+    with pytest.raises(NotFound):
+        fresh.document("x").update({"a": 1})  # the table is created inside a transaction that rolls back
+    assert ids(fresh) == []
+    fresh.document("y").set({"a": 1})
+    assert ids(fresh) == ["y"]
+
+
+def test_strings_that_look_like_times_stay_strings(col):
+    text = datetime(2026, 12, 3, 22, 0, 0, 123456, tzinfo=UTC).isoformat()
+    col.document("d").set({"at": text, "when": datetime(2026, 12, 3, tzinfo=UTC)})
+    got = col.document("d").get().to_dict()
+    assert got["at"] == text and isinstance(got["when"], datetime)

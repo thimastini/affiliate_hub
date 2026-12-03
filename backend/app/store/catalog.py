@@ -3,19 +3,19 @@
 import time
 from datetime import datetime
 
-from google.cloud import firestore
-from google.cloud.firestore_v1.base_query import FieldFilter
+from app.store import docs
+from app.store.docs import FieldFilter
 
 from app import joblog
 from app.store.base import Db, encode, index, valid_id
 from app.store.records import Product, dump, load
 
 SORTS = {  # the hub's sort options: (field, direction)
-    "score": ("score", firestore.Query.DESCENDING),
+    "score": ("score", docs.Query.DESCENDING),
     # Prices are stored exactly ({"$dec": "9.90"}), which sorts as text; this numeric copy sorts right.
-    "price": ("price_num", firestore.Query.ASCENDING),
-    "sales": ("sales", firestore.Query.DESCENDING),
-    "updated": ("updated_at", firestore.Query.DESCENDING),
+    "price": ("price_num", docs.Query.ASCENDING),
+    "sales": ("sales", docs.Query.DESCENDING),
+    "updated": ("updated_at", docs.Query.DESCENDING),
 }
 for _field, _dir in SORTS.values():
     index("products", ("category_id", "ASCENDING"), (_field, _dir))
@@ -64,7 +64,7 @@ def list_products(db: Db, category_id: str | None = None, q: str | None = None, 
         field, direction = SORTS.get(sort, SORTS["score"])
         field = "price" if field == "price_num" else field
         found.sort(key=lambda p: (getattr(p, field) is None, getattr(p, field) or 0),
-                   reverse=direction == firestore.Query.DESCENDING)
+                   reverse=direction == docs.Query.DESCENDING)
         return len(found), found[:limit]
     query = _in_category(db, category_id)
     total = query.count().get()[0][0].value
@@ -86,7 +86,7 @@ def _search_window(db: Db, category_id: str | None) -> list[Product]:
     hit = _searched.get((db.uid, category_id))
     if hit and hit[0] > time.monotonic():
         return hit[1]
-    recent = _in_category(db, category_id).order_by("updated_at", direction=firestore.Query.DESCENDING).limit(SEARCH_WINDOW)
+    recent = _in_category(db, category_id).order_by("updated_at", direction=docs.Query.DESCENDING).limit(SEARCH_WINDOW)
     window = [load(Product, s) for s in recent.stream()]
     _searched[(db.uid, category_id)] = (time.monotonic() + SEARCH_CACHE_SECONDS, window)
     return window
@@ -100,7 +100,7 @@ def updated_since(db: Db, since: datetime) -> dict[str, Product]:
 def best_unposted(db: Db, category_id: str, exclude_ids: set[str], limit: int) -> list[Product]:
     """The category's best-scored products, skipping excluded ones and those in `exclude_ids`."""
     rows = (db.col("products").where(filter=FieldFilter("category_id", "==", category_id))
-            .order_by("score", direction=firestore.Query.DESCENDING).limit(limit + len(exclude_ids) + 20).stream())
+            .order_by("score", direction=docs.Query.DESCENDING).limit(limit + len(exclude_ids) + 20).stream())
     out = []
     for p in (load(Product, s) for s in rows):
         if p.score is None or p.excluded or p.id in exclude_ids:

@@ -4,7 +4,7 @@ import logging
 from collections.abc import Callable
 from datetime import datetime
 
-from google.cloud import firestore
+from app.store import docs
 
 from app.store import categories
 from app.store.records import ShopeeCategory
@@ -15,7 +15,7 @@ log = logging.getLogger(__name__)
 Translate = Callable[[list[str]], dict[str, str]]  # English names -> Portuguese
 
 
-def refresh(client: firestore.Client, connector, translate: Translate | None, now: datetime) -> str:
+def refresh(client: docs.Client, connector, translate: Translate | None, now: datetime) -> str:
     """Read Shopee's categories, add new ones, and count the missing. Nothing is written if Shopee fails."""
     top = connector.fetch_top_categories()
     feed = connector.fetch_feed_categories()
@@ -64,7 +64,7 @@ def _translated(translate: Translate, names: list[str]) -> dict[str, str]:
     return found
 
 
-def seen_subcategories(client: firestore.Client, pairs: set[tuple[str, str]], now: datetime) -> None:
+def seen_subcategories(client: docs.Client, pairs: set[tuple[str, str]], now: datetime) -> None:
     """Subcategories the searches met: new ones join the list (named at the next refresh); known ones aren't missed."""
     known = categories.shared(client)
     changed = []

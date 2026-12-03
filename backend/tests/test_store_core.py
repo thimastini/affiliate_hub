@@ -1,9 +1,7 @@
-"""The Firestore store core: one person at a time, exact money and aware times, post numbers, indexes."""
+"""The store core: one person at a time, exact money and aware times, post numbers, indexes."""
 
-import json
 from datetime import UTC, datetime
 from decimal import Decimal
-from pathlib import Path
 
 from app.store import Db, base
 from app.store.records import Product, dump, load
@@ -33,10 +31,12 @@ def test_post_numbers_count_up_per_person(fs):
     assert b.next_post_number() == 1
 
 
-def test_every_declared_query_has_an_index():
+def test_every_declared_query_gets_an_index(fs, tmp_path):
+    import sqlite3
+
     import app.store  # noqa: F401  (each store module registers its queries on import)
 
-    declared = json.loads((Path(__file__).parents[2] / "firestore.indexes.json").read_text())["indexes"]
-    have = {(i["collectionGroup"], tuple((f["fieldPath"], f["order"]) for f in i["fields"])) for i in declared}
-    missing = [q for q in base.INDEXES if q not in have]
-    assert not missing, f"add these to firestore.indexes.json: {missing}"
+    fs.ensure_schema(base.INDEXES)
+    names = {r[0] for r in sqlite3.connect(tmp_path / "hub.db").execute("SELECT name FROM sqlite_master WHERE type='index'")}
+    missing = [q for q in base.INDEXES if "ix_" + "_".join([q[0], *(f for f, _ in q[1])]) not in names]
+    assert base.INDEXES and not missing

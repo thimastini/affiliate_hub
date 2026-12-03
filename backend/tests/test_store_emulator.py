@@ -1,4 +1,4 @@
-"""The Firestore emulator the tests run against: reachable, and wiped between tests."""
+"""The database the tests run against: a fresh file per test."""
 
 
 def test_emulator_round_trip(fs):

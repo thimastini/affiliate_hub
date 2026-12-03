@@ -41,13 +41,13 @@ def auth_emulator(fs):
 @pytest.fixture
 def raw_client(fs, monkeypatch):
     """The app as a browser sees it: no test override of who is signed in."""
-    from app.auth import get_firestore
+    from app.auth import get_db
     from app.main import create_app
 
     monkeypatch.setattr(get_settings(), "hub_url", HUB)
     monkeypatch.setattr(get_settings(), "allowed_emails", "ana@example.com, bia@example.com")
     app = create_app(start_scheduler=False)
-    app.dependency_overrides[get_firestore] = lambda: fs
+    app.dependency_overrides[get_db] = lambda: fs
     with TestClient(app, base_url=HUB) as c:
         yield c
 

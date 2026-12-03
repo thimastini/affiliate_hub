@@ -6,9 +6,9 @@ under "settings". Secrets and tokens live in users/{uid}/private/{name}, which t
 
 import time
 
-from google.api_core.exceptions import AlreadyExists
-from google.cloud import firestore
-from google.cloud.firestore_v1.base_query import FieldFilter
+from app.store.docs import AlreadyExists
+from app.store import docs
+from app.store.docs import FieldFilter
 
 from app.store.base import Db, decode, encode
 from app.store.categories import DEFAULTS, TOP
@@ -19,7 +19,7 @@ DEFAULT_DRAFTS_PER_DAY = 5
 STATE_TTL = 15 * 60  # seconds a connect attempt stays valid
 
 
-def ensure_user(client: firestore.Client, uid: str, email: str, name: str | None) -> None:
+def ensure_user(client: docs.Client, uid: str, email: str, name: str | None) -> None:
     """Create the person on first sign-in; later sign-ins only refresh the email and name."""
     ref = client.collection("users").document(uid)
     try:  # create() fails if the doc exists, so two tabs signing in at once make one person and one set of categories
@@ -34,7 +34,7 @@ def ensure_user(client: firestore.Client, uid: str, email: str, name: str | None
     batch.commit()
 
 
-def all_uids(client: firestore.Client) -> list[str]:
+def all_uids(client: docs.Client) -> list[str]:
     return sorted(doc.id for doc in client.collection("users").list_documents())
 
 
@@ -52,7 +52,7 @@ def get_setting(db: Db, key: str, default: dict | None = None) -> dict:
 
 
 def put_setting(db: Db, key: str, value: dict | None) -> None:
-    db.user_ref().set({"settings": {key: firestore.DELETE_FIELD if value is None else encode(value)}}, merge=True)
+    db.user_ref().set({"settings": {key: docs.DELETE_FIELD if value is None else encode(value)}}, merge=True)
 
 
 def get_secret(db: Db, name: str) -> dict:
@@ -67,17 +67,17 @@ def put_secret(db: Db, name: str, value: dict | None) -> None:
         ref.set(encode(value))
 
 
-def put_oauth_state(client: firestore.Client, state: str, uid: str, provider: str) -> None:
+def put_oauth_state(client: docs.Client, state: str, uid: str, provider: str) -> None:
     client.collection("oauthStates").document(state).set({"uid": uid, "provider": provider, "at": time.time()})
 
 
-def take_oauth_state(client: firestore.Client, state: str, provider: str) -> str | None:
+def take_oauth_state(client: docs.Client, state: str, provider: str) -> str | None:
     """The person a connect attempt belongs to. One use only: the state is gone after this call."""
     if not state:
         return None
     ref = client.collection("oauthStates").document(state)
 
-    @firestore.transactional
+    @docs.transactional
     def take(tx) -> dict | None:  # read and delete together: a double submit can't use it twice
         data = ref.get(transaction=tx).to_dict()
         tx.delete(ref)
@@ -89,7 +89,7 @@ def take_oauth_state(client: firestore.Client, state: str, provider: str) -> str
     return data.get("uid")
 
 
-def delete_old_oauth_states(client: firestore.Client, before: float) -> int:
+def delete_old_oauth_states(client: docs.Client, before: float) -> int:
     """Connect attempts nobody finished (they expire after 15 minutes anyway)."""
     old = list(client.collection("oauthStates").where(filter=FieldFilter("at", "<", before)).limit(400).stream())
     batch = client.batch()

@@ -2,7 +2,8 @@
 
 Each collection is a table of (uid, id, data JSON). Top-level collections use uid "", and
 users/{uid}/<name> is table <name> with that uid, so one person's rows never mix with another's.
-Datetimes are stored as fixed-format UTC strings, so comparing and sorting them as text is comparing times.
+Datetimes are stored as fixed-format UTC strings ending in Z, so comparing and sorting them as text is comparing
+times; Python's isoformat() never ends in Z, so strings the code stores stay strings.
 A field missing from a document never matches a filter, and order_by leaves such documents out, as in Firestore.
 """
 
@@ -17,16 +18,16 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from google.api_core.exceptions import NotFound  # what callers already catch
+from google.api_core.exceptions import AlreadyExists, NotFound  # what callers already catch
 
-__all__ = ["DELETE_FIELD", "ArrayRemove", "ArrayUnion", "Client", "FieldFilter", "Increment", "NotFound", "Query",
+__all__ = ["DELETE_FIELD", "AlreadyExists", "ArrayRemove", "ArrayUnion", "Client", "FieldFilter", "Increment", "NotFound", "Query",
            "transactional"]
 
 TABLES = ("products", "drafts", "posts", "conversions", "jobRuns", "jobs", "llmCalls", "categories", "niches",
           "private", "users", "shopee_categories", "oauthStates")
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 _FIELD = re.compile(r"[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*")
-_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}\+00:00")
+_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z")  # shortcut: a stored string in exactly this shape reads back as a time; tag times if one ever must stay text
 _ID_CHARS = string.ascii_letters + string.digits
 _OPS = {"==": "=", "<": "<", "<=": "<=", ">": ">", ">=": ">="}
 
@@ -77,7 +78,7 @@ def _store(value):
     """A value in its stored form: datetimes become fixed-format UTC strings."""
     if isinstance(value, datetime):
         aware = value if value.tzinfo else value.replace(tzinfo=UTC)
-        return aware.astimezone(UTC).isoformat(timespec="microseconds")
+        return aware.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
     if isinstance(value, dict):
         return {k: _store(v) for k, v in value.items()}
     if isinstance(value, list | tuple):
@@ -87,7 +88,7 @@ def _store(value):
 
 def _read(value):
     if isinstance(value, str) and _TIME.fullmatch(value):
-        return datetime.fromisoformat(value)
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=UTC)
     if isinstance(value, dict):
         return {k: _read(v) for k, v in value.items()}
     if isinstance(value, list):
@@ -150,6 +151,10 @@ class DocumentReference:
 
     def get(self, transaction=None) -> Snapshot:
         return Snapshot(self, self._client._load(self))
+
+    def create(self, data: dict) -> None:
+        """Write it only if it doesn't exist yet; AlreadyExists otherwise."""
+        self._client._write(self, data, merge=False, create=True)
 
     def set(self, data: dict, merge: bool = False) -> None:
         self._client._write(self, data, merge)
@@ -318,7 +323,8 @@ class Client:
         if table not in self._tables:
             conn.execute(f'CREATE TABLE IF NOT EXISTS "{_name(table)}" '
                          "(uid TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (uid, id)) WITHOUT ROWID")
-            self._tables.add(table)
+            if not conn.in_transaction:  # a rollback would undo the CREATE: only remember tables that stay
+                self._tables.add(table)
         return conn
 
     @contextmanager
@@ -349,12 +355,15 @@ class Client:
             f'SELECT data FROM "{ref._table}" WHERE uid = ? AND id = ?', [ref._uid, ref.id]).fetchone()
         return json.loads(row[0]) if row else None
 
-    def _write(self, ref: DocumentReference, changes: dict, merge: bool, update: bool = False) -> None:
+    def _write(self, ref: DocumentReference, changes: dict, merge: bool, update: bool = False,
+               create: bool = False) -> None:
         with self._atomic() as conn:
             self._conn(ref._table)
             old = self._load(ref)
             if update and old is None:
                 raise NotFound(f"{ref._table}/{ref.id} not found")
+            if create and old is not None:
+                raise AlreadyExists(f"{ref._table}/{ref.id} already exists")
             data = _apply((old or {}) if (merge or update) else {}, changes, merge)
             conn.execute(f'INSERT OR REPLACE INTO "{ref._table}" (uid, id, data) VALUES (?, ?, ?)',
                          [ref._uid, ref.id, json.dumps(data, ensure_ascii=False)])

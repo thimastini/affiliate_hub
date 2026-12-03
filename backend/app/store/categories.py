@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from google.cloud import firestore
+from app.store import docs
 
 from app.store.base import Db, valid_id
 from app.store.records import Category, ShopeeCategory, dump, load
@@ -18,7 +18,7 @@ DEFAULTS = ("100636", "100630", "100631", "100632", "100637")
 TOP: dict[str, list[str]] = json.loads((SEED.parent / "shopee_top_subcategories.json").read_text(encoding="utf-8"))
 
 
-def shared(client: firestore.Client) -> dict[str, ShopeeCategory]:
+def shared(client: docs.Client) -> dict[str, ShopeeCategory]:
     """Every category Shopee has or had (gone ones included), by id."""
     return {s.id: load(ShopeeCategory, s) for s in client.collection(SHARED).stream()}
 
@@ -26,7 +26,7 @@ def shared(client: firestore.Client) -> dict[str, ShopeeCategory]:
 _shared = shared  # for of(), whose parameter has the same name
 
 
-def save_shared(client: firestore.Client, cats: list[ShopeeCategory]) -> None:
+def save_shared(client: docs.Client, cats: list[ShopeeCategory]) -> None:
     col = client.collection(SHARED)
     for start in range(0, len(cats), 400):  # a batch holds at most 500 writes
         batch = client.batch()
@@ -35,14 +35,14 @@ def save_shared(client: firestore.Client, cats: list[ShopeeCategory]) -> None:
         batch.commit()
 
 
-def seed_shared_if_empty(client: firestore.Client) -> None:
+def seed_shared_if_empty(client: docs.Client) -> None:
     """Shopee's 30 top-level categories (and a few subcategories) with Portuguese names, until the first refresh."""
     if next(iter(client.collection(SHARED).limit(1).stream()), None) is not None:
         return
     save_shared(client, [ShopeeCategory(**row) for row in json.loads(SEED.read_text(encoding="utf-8"))])
 
 
-def name(client: firestore.Client, cat_id: str | None) -> str:
+def name(client: docs.Client, cat_id: str | None) -> str:
     if not cat_id or not valid_id(cat_id):
         return ""
     snap = client.collection(SHARED).document(cat_id).get()

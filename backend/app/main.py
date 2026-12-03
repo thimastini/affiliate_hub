@@ -32,15 +32,18 @@ def create_app(*, start_scheduler: bool = True, static_dir: str | None = None) -
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         settings = get_settings()
+        from app.auth import get_db
+        from app.store.base import INDEXES
+
+        (app.dependency_overrides.get(get_db) or get_db)().ensure_schema(INDEXES)  # tables, then their indexes
         if start_scheduler and settings.scheduler_enabled:
-            from app.auth import get_firestore
             from app.scheduler import build_scheduler, load_status, missed_jobs, run_missed
             from app.store import Db
             from app.timeutil import now_utc
 
             from app.store import categories
 
-            client = get_firestore()
+            client = get_db()
             categories.seed_shared_if_empty(client)  # Shopee's categories in Portuguese until the first refresh
             uids = load_status(client, settings)
             app.state.scheduler = build_scheduler(client, settings)

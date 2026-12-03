@@ -5,10 +5,10 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from firebase_admin import auth
-from google.cloud import firestore
+from app.store import docs
 from pydantic import BaseModel
 
-from app.auth import SESSION_COOKIE, allowed, check_origin, current_db, emulated, firebase_app, forget, get_firestore
+from app.auth import SESSION_COOKIE, allowed, check_origin, current_db, emulated, firebase_app, forget, get_db
 from app.config import Settings, get_settings
 from app.scheduler import sync_user_jobs
 from app.store import Db
@@ -29,7 +29,7 @@ def _who(claims: dict) -> dict:
 
 @router.post("/session")
 def sign_in(body: SignIn, request: Request, response: Response,
-            client: firestore.Client = Depends(get_firestore), settings: Settings = Depends(get_settings)):
+            client: docs.Client = Depends(get_db), settings: Settings = Depends(get_settings)):
     check_origin(request, settings)
     try:
         claims = auth.verify_id_token(body.id_token, app=firebase_app(), check_revoked=True)

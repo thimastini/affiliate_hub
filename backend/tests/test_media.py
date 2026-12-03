@@ -107,10 +107,9 @@ def test_serving_media_reads_no_documents(client, db, did, monkeypatch):  # noqa
     m = up(client, did, JPG).json()
 
     def no_reads(*a, **k):
-        raise AssertionError("serving a file must not read Firestore")
+        raise AssertionError("serving a file must not read the database")
 
     monkeypatch.setattr(db.client, "collection", no_reads)
-    monkeypatch.setattr(db.client, "document", no_reads)
     assert client.get(m["url"]).status_code == 200
 
 

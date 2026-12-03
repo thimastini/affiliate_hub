@@ -1,6 +1,3 @@
-import os
-
-import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -34,32 +31,25 @@ def _reset_process_state(tmp_path, monkeypatch):
 
 @pytest.fixture
 def client(db):
-    from app.auth import current_db, get_firestore
+    from app.auth import current_db, get_db
     from app.main import create_app
 
     signed_up(db)
     app = create_app(start_scheduler=False)
     app.dependency_overrides[current_db] = lambda: db
-    app.dependency_overrides[get_firestore] = lambda: db.client
+    app.dependency_overrides[get_db] = lambda: db.client
     # Run "run now" jobs inline so tests are deterministic.
     app.state.run_in_background = lambda fn, *args: fn(*args)
     with TestClient(app) as c:
         yield c
 
 
-EMULATOR_PROJECT = "demo-fid-affiliate-hub"
-
-
 @pytest.fixture
-def fs():
-    """Firestore on the local emulator, wiped before each test. Never the real project."""
-    host = os.environ.get("FIRESTORE_EMULATOR_HOST")
-    if not host:
-        pytest.exit("run the tests under the Firebase emulators: see docs/superpowers/plans/2026-12-02-phase1-firestore-login.md")
-    from google.cloud import firestore
+def fs(tmp_path):
+    """A fresh database file per test."""
+    from app.store import docs
 
-    httpx.delete(f"http://{host}/emulator/v1/projects/{EMULATOR_PROJECT}/databases/(default)/documents").raise_for_status()
-    return firestore.Client(project=EMULATOR_PROJECT)
+    return docs.Client(tmp_path / "hub.db")
 
 
 @pytest.fixture

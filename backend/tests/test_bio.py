@@ -198,11 +198,12 @@ def test_privacy_covers_the_hub_app_and_its_connected_accounts():
     html = bio.render_privacy(bio.DEFAULTS, datetime(2026, 12, 2, tzinfo=UTC))
     pt, en = html.split('<section id="en"')
     for section in (pt, en):  # reviewers read the English, so it covers everything the Portuguese does
-        for must in ("Achadinhos Hub", "FID Achadinhos Hub", "FID Game Studio", "Google", "Firestore",
+        for must in ("Achadinhos Hub", "FID Achadinhos Hub", "FID Game Studio", "Google", "Firebase",
                      "Shopee", "Telegram", "Pinterest", "Instagram", "Facebook", "Threads", "TikTok", "YouTube",
                      "Desconectar", "90", "mailto:support@fiders.com.br"):
             assert must in section, must
     assert "Privacy policy" in en and "We never sell" in en
+    assert "Firestore" not in html  # everything lives on our server now; Firebase only signs people in
 
 
 def test_privacy_describes_access_in_plain_words_not_scope_names():

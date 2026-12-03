@@ -2,8 +2,8 @@
 
 from datetime import datetime
 
-from google.cloud import firestore
-from google.cloud.firestore_v1.base_query import FieldFilter
+from app.store import docs
+from app.store.docs import FieldFilter
 
 from app.store.base import Db, encode, index
 from app.store.records import JobRun, dump, load
@@ -34,7 +34,7 @@ def get_run(db: Db, run_id: str) -> JobRun | None:
 
 def history(db: Db, name: str, limit: int) -> list[JobRun]:
     query = (db.col("jobRuns").where(filter=FieldFilter("job_name", "==", name))
-             .order_by("started_at", direction=firestore.Query.DESCENDING).limit(limit))
+             .order_by("started_at", direction=docs.Query.DESCENDING).limit(limit))
     return [load(JobRun, s) for s in query.stream()]
 
 

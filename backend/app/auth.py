@@ -1,4 +1,4 @@
-"""Who is calling: the Firestore client and the signed-in person's store.
+"""Who is calling: the database and the signed-in person's store.
 
 Sign-in gives the browser a Firebase session cookie (HttpOnly, SameSite=Lax). Every /api route except
 /api/session and /api/health needs it; only allow-listed emails get in, and data-changing requests must
@@ -9,14 +9,14 @@ import hashlib
 import os
 import time
 from functools import lru_cache
+from pathlib import Path
 
 import firebase_admin
 from fastapi import Depends, HTTPException, Request
 from firebase_admin import auth
-from google.cloud import firestore
 
 from app.config import Settings, get_settings
-from app.store import Db
+from app.store import Db, docs
 
 SESSION_COOKIE = "__session"
 CACHE_SECONDS = 5 * 60  # a checked cookie is trusted this long without asking Firebase again
@@ -25,15 +25,18 @@ _checked: dict[str, tuple[float, dict]] = {}  # sha256(cookie) -> (when it expir
 
 
 @lru_cache
-def get_firestore() -> firestore.Client:
-    """The project comes from GOOGLE_CLOUD_PROJECT; FIRESTORE_EMULATOR_HOST points it at the emulator."""
-    return firestore.Client()
+def get_db() -> docs.Client:
+    """The one SQLite file: DATABASE_PATH, or hub.db in the data folder."""
+    settings = get_settings()
+    path = Path(settings.database_path or Path(settings.data_dir) / "hub.db")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return docs.Client(path)
 
 
 @lru_cache
 def firebase_app() -> firebase_admin.App:
-    """The Admin SDK for the same project as Firestore. FIREBASE_AUTH_EMULATOR_HOST points it at the emulator."""
-    project = get_firestore().project
+    """The Admin SDK for GOOGLE_CLOUD_PROJECT. FIREBASE_AUTH_EMULATOR_HOST points it at the emulator."""
+    project = os.environ["GOOGLE_CLOUD_PROJECT"]
     guard_emulator(project)
     return firebase_admin.initialize_app(options={"projectId": project})
 
@@ -84,7 +87,7 @@ def forget(cookie: str) -> None:
     _checked.pop(_key(cookie), None)
 
 
-def current_db(request: Request, client: firestore.Client = Depends(get_firestore),
+def current_db(request: Request, client: docs.Client = Depends(get_db),
                settings: Settings = Depends(get_settings)) -> Db:
     check_origin(request, settings)
     cookie = request.cookies.get(SESSION_COOKIE)
@@ -97,7 +100,7 @@ def current_db(request: Request, client: firestore.Client = Depends(get_firestor
     return Db(client, claims["uid"])
 
 
-def signed_in_db(request: Request, client: firestore.Client = Depends(get_firestore),
+def signed_in_db(request: Request, client: docs.Client = Depends(get_db),
                  settings: Settings = Depends(get_settings)) -> Db | None:
     """For pages the browser lands on (OAuth returns): no session means None, not a JSON error."""
     try:

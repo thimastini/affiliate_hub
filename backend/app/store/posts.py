@@ -2,9 +2,9 @@
 
 from datetime import datetime
 
-from google.api_core.exceptions import NotFound
-from google.cloud import firestore
-from google.cloud.firestore_v1.base_query import FieldFilter
+from app.store.docs import NotFound
+from app.store import docs
+from app.store.docs import FieldFilter
 
 from app import joblog
 from app.store.base import Db, encode, index
@@ -70,7 +70,7 @@ def recent(db: Db, channels: list[str] | None, limit: int) -> list[Post]:
     query = db.col("posts")
     if channels:
         query = query.where(filter=FieldFilter("channel", "in", channels))
-    query = query.order_by("published_at", direction=firestore.Query.DESCENDING).limit(limit)
+    query = query.order_by("published_at", direction=docs.Query.DESCENDING).limit(limit)
     return [load(Post, s) for s in query.stream()]
 
 

@@ -2,8 +2,8 @@
 
 from datetime import datetime
 
-from google.cloud import firestore
-from google.cloud.firestore_v1.base_query import FieldFilter
+from app.store import docs
+from app.store.docs import FieldFilter
 
 from app import joblog
 from app.store.base import Db, encode, index, valid_id
@@ -58,7 +58,7 @@ def list_drafts(db: Db, status: str | None) -> list[Draft]:
     query = db.col("drafts")
     if status:
         query = query.where(filter=_status(status))
-    rows = [load(Draft, s) for s in query.order_by("created_at", direction=firestore.Query.DESCENDING)
+    rows = [load(Draft, s) for s in query.order_by("created_at", direction=docs.Query.DESCENDING)
             .limit(LIST_LIMIT).stream()]
     scheduled = sorted((d for d in rows if d.scheduled_for), key=lambda d: d.scheduled_for)
     return scheduled + [d for d in rows if not d.scheduled_for]
@@ -131,14 +131,14 @@ def log_llm_call(db: Db, call: LlmCall) -> None:
     call.id = ref.id
     ref.set(dump(call))
     if call.draft_id and call.cost and call.cost > 0:
-        db.col("drafts").document(call.draft_id).update({"ai_cost": firestore.Increment(call.cost)})
+        db.col("drafts").document(call.draft_id).update({"ai_cost": docs.Increment(call.cost)})
 
 
 def llm_calls(db: Db, limit: int = 20, since: datetime | None = None) -> list[LlmCall]:
     query = db.col("llmCalls")
     if since:
         query = query.where(filter=FieldFilter("created_at", ">", encode(since)))
-    query = query.order_by("created_at", direction=firestore.Query.DESCENDING).limit(limit)
+    query = query.order_by("created_at", direction=docs.Query.DESCENDING).limit(limit)
     return [load(LlmCall, s) for s in query.stream()]
 
 
@@ -155,7 +155,7 @@ def alert_counts(db: Db, since: datetime | None, count_paid: bool) -> dict:
 
     template = calls(FieldFilter("pool", "==", "template"))
     paid = calls(FieldFilter("pool", "==", "paid"), FieldFilter("ok", "==", True))
-    latest = list(template.order_by("created_at", direction=firestore.Query.DESCENDING).limit(1).stream())
+    latest = list(template.order_by("created_at", direction=docs.Query.DESCENDING).limit(1).stream())
     return {
         "template": int(template.count().get()[0][0].value),
         "paid": int(paid.count().get()[0][0].value) if count_paid else 0,

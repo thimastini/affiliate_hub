@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     media_dir: str = "./data/media"
     # Server-side files that aren't media, such as each person's link-page item list (data_dir/bio/<uid>.json).
     data_dir: str = "./data"
+    # The SQLite file holding everything; empty: data_dir/hub.db.
+    database_path: str | None = None
     # Who may sign in, comma-separated. The first one owns the public link page while there is only one.
     allowed_emails: str = ""
 

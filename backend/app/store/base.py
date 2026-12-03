@@ -1,7 +1,7 @@
-"""Firestore for one person at a time.
+"""The store for one person at a time.
 
 Every record lives under users/{uid}, so code that holds a Db can only reach that person's data.
-Firestore has no decimal type: money and rates are stored as tagged strings and read back as Decimal.
+JSON has no decimal type: money and rates are stored as tagged strings and read back as Decimal.
 Times are stored as UTC timestamps and read back timezone-aware.
 """
 
@@ -9,11 +9,11 @@ import re
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from google.cloud import firestore
+from app.store import docs
 
 DEC = "$dec"
 # Composite queries the store runs, as (collection, ((field, order), ...)). Each store module adds its
-# own; a test checks every one is in firestore.indexes.json (the emulator doesn't enforce indexes).
+# own; startup turns each into a SQLite index (docs.Client.ensure_schema).
 INDEXES: list[tuple[str, tuple[tuple[str, str], ...]]] = []
 
 
@@ -54,22 +54,22 @@ def decode(value):
 
 
 class Db:
-    """One person's slice of Firestore."""
+    """One person's slice of the database."""
 
-    def __init__(self, client: firestore.Client, uid: str):
+    def __init__(self, client: docs.Client, uid: str):
         self.client, self.uid = client, uid
 
-    def user_ref(self) -> firestore.DocumentReference:
+    def user_ref(self) -> docs.DocumentReference:
         return self.client.collection("users").document(self.uid)
 
-    def col(self, name: str) -> firestore.CollectionReference:
+    def col(self, name: str) -> docs.CollectionReference:
         return self.user_ref().collection(name)
 
     def next_post_number(self) -> int:
         """Post numbers count up per person (the link page's "#n" and the tracked sub-ID)."""
         ref = self.user_ref()
 
-        @firestore.transactional
+        @docs.transactional
         def bump(tx) -> int:
             snap = ref.get(transaction=tx)
             n = int((snap.to_dict() or {}).get("post_seq", 0)) + 1

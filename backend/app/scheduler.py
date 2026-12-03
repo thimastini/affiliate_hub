@@ -8,7 +8,7 @@ from functools import cached_property
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
-from google.cloud import firestore
+from app.store import docs
 
 from app.auth import allowed
 from app.config import Settings
@@ -194,7 +194,7 @@ def _finish(db: Db, run: JobRun) -> None:
         jobs.add_history(db, run)
 
 
-def run_job(name: str, client: firestore.Client, uid: str, settings: Settings) -> JobRun:
+def run_job(name: str, client: docs.Client, uid: str, settings: Settings) -> JobRun:
     """Run one person's job and record it. Never raises: failures are recorded instead."""
     lock = _job_locks[(uid, name)]
     if not lock.acquire(blocking=False):
@@ -280,12 +280,12 @@ def missed_jobs(db: Db, now: datetime) -> list[str]:
     return missed
 
 
-def people(client: firestore.Client, settings: Settings) -> list[str]:
+def people(client: docs.Client, settings: Settings) -> list[str]:
     """Everyone who signed in and is still on ALLOWED_EMAILS: taking an email off the list stops their jobs too."""
     return [uid for uid in all_uids(client) if allowed(user(Db(client, uid)).get("email"), settings)]
 
 
-def load_status(client: firestore.Client, settings: Settings) -> list[str]:
+def load_status(client: docs.Client, settings: Settings) -> list[str]:
     """Fill STATUS from each person's stored job status (one read per job per person). Returns the uids."""
     uids = people(client, settings)
     for uid in uids:
@@ -294,7 +294,7 @@ def load_status(client: firestore.Client, settings: Settings) -> list[str]:
     return uids
 
 
-def run_missed(names: list[str], client: firestore.Client, uid: str, settings: Settings) -> None:
+def run_missed(names: list[str], client: docs.Client, uid: str, settings: Settings) -> None:
     for name in names:  # JOBS order: ingest runs before drafting
         run_job(name, client, uid, settings)
 
@@ -307,7 +307,7 @@ def job_id(name: str, uid: str) -> str:
     return f"{name}:{uid}"
 
 
-def sync_user_jobs(scheduler: BackgroundScheduler | None, client: firestore.Client, uid: str,
+def sync_user_jobs(scheduler: BackgroundScheduler | None, client: docs.Client, uid: str,
                    settings: Settings) -> None:
     """Add or update one person's jobs with their saved schedules (first sign-in, or a schedule change)."""
     crons = saved_schedules(Db(client, uid))
@@ -326,7 +326,7 @@ REFRESH_CATEGORIES_CRON = "0 5 * * 1"  # Mondays 05:00, before the daily search
 NAMED_SUBCATEGORIES = 150  # fewer named subcategories than this: the list is still the seed (it names ~70; Shopee's ~250)
 
 
-def refresh_categories_job(client: firestore.Client, settings: Settings) -> str:
+def refresh_categories_job(client: docs.Client, settings: Settings) -> str:
     """The weekly refresh of Shopee's shared category list, with the keys of the first person who has them.
 
     The categories are the same for everyone and nothing of that person's is kept.
@@ -351,7 +351,7 @@ def refresh_categories_job(client: firestore.Client, settings: Settings) -> str:
     raise AssertionError("unreachable")
 
 
-def build_scheduler(client: firestore.Client, settings: Settings) -> BackgroundScheduler:
+def build_scheduler(client: docs.Client, settings: Settings) -> BackgroundScheduler:
     scheduler = BackgroundScheduler(
         timezone=TZ,
         # After downtime each job runs once at most, never a burst of catch-up runs.

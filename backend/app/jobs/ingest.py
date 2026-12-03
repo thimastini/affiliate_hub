@@ -11,7 +11,7 @@ import logging
 import time
 from decimal import Decimal
 
-from google.cloud.firestore_v1.base_query import FieldFilter
+from app.store.docs import FieldFilter
 
 from app.connectors.base import Connector, Offer
 from app.services import categories as category_list

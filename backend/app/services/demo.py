@@ -7,7 +7,7 @@ its posts is real: a link handed out by hand ("manual") or a real post keeps it,
 
 import shutil
 
-from google.cloud.firestore_v1.base_query import FieldFilter
+from app.store.docs import FieldFilter
 
 from app.services import bio
 from app.services.media import media_root

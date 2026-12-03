@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
-from google.cloud import firestore
+from app.store import docs
 
 from app.config import get_settings
 from app.services import music
@@ -127,7 +127,7 @@ async def save_upload(db: Db, draft: Draft, chunks, original_name: str) -> dict:
         for old in [m for m in draft.media if m["kind"] == "video"]:
             delete(db, draft, old["file"])
     # ArrayUnion: an upload finishing at the same time isn't lost
-    db.col("drafts").document(draft.id).update({"media": firestore.ArrayUnion([encode(entry)])})
+    db.col("drafts").document(draft.id).update({"media": docs.ArrayUnion([encode(entry)])})
     return entry
 
 
@@ -170,7 +170,7 @@ def delete(db: Db, draft: Draft, name: str) -> bool:
     path = file_path(db.uid, draft.id, name)
     if path:
         path.unlink(missing_ok=True)
-    db.col("drafts").document(draft.id).update({"media": firestore.ArrayRemove([encode(entry)])})
+    db.col("drafts").document(draft.id).update({"media": docs.ArrayRemove([encode(entry)])})
     draft.media = [m for m in draft.media if m is not entry]
     return True
 

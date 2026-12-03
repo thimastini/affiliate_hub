@@ -12,6 +12,7 @@ from app.api.tiktok import get_http as tiktok_http
 from app.api.youtube import get_http as youtube_http
 from app.config import Settings, get_settings
 from app.services import account, bio, media, meta, pinterest, tiktok, youtube
+from app.store import docs
 from app.store.users import get_secret, put_secret, put_setting
 
 YT = Settings(youtube_client_id="cid", youtube_client_secret="csec")
@@ -145,7 +146,8 @@ def test_deleting_the_account_removes_everything_the_hub_keeps(client, db):
     assert db.user_ref().get().exists
     resp = client.post("/api/account/delete", json={"email": " U1@example.com "})
     assert resp.status_code == 204 and "__session=" in resp.headers.get("set-cookie", "")
-    assert not db.user_ref().get().exists and not list(db.user_ref().collections())
+    assert not db.user_ref().get().exists
+    assert not any(db.col(table).get() for table in docs.TABLES)  # no row of theirs left anywhere
     assert not folder.exists() and not bio.items_path(db.uid).exists()
     assert "POST https://oauth2.googleapis.com/revoke" in calls.urls()
 

@@ -13,7 +13,7 @@ def test_first_sign_in_creates_the_person_with_defaults(fs):
     doc = fs.collection("users").document("a").get().to_dict()
     assert doc["email"] == "a@x.com" and doc["drafts_per_day"] == 5
     assert users.all_uids(fs) == ["a"]
-    found = [c.id for c in fs.collection("users/a/categories").list_documents()]
+    found = [c.id for c in fs.collection("users").document("a").collection("categories").list_documents()]
     assert sorted(found) == sorted(DEFAULTS)  # the starter categories, created once
 
 

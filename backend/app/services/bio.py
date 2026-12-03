@@ -25,8 +25,8 @@ from decimal import Decimal
 from html import escape
 from pathlib import Path
 
-from google.cloud import firestore
-from google.cloud.firestore_v1.base_query import FieldFilter
+from app.store import docs
+from app.store.docs import FieldFilter
 
 from app.config import get_settings
 from app.services.copywriter import _short_name
@@ -199,7 +199,7 @@ def items(data: dict, channel: str, now: datetime) -> list[Item]:
     return out
 
 
-def page_owner(client: firestore.Client) -> str | None:
+def page_owner(client: docs.Client) -> str | None:
     """The uid of the first allowed email: while there's one public page, it's theirs."""
     email = next((e.strip().lower() for e in get_settings().allowed_emails.split(",") if e.strip()), None)
     if email is None:
@@ -416,7 +416,7 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <h2>No app {APP_NAME}</h2>
 <p>O {APP_NAME} é a ferramenta em que criadores de conteúdo preparam e publicam os próprios posts de achadinhos. Ele sugere produtos, escreve rascunhos de texto com ajuda de IA e, depois que a pessoa revisa e aprova cada post, publica esse post nas contas dela que ela mesma conectou. Nada é publicado sem a aprovação da pessoa. No momento, o acesso é limitado a criadores aprovados.</p>
 <p><strong>Login.</strong> Você entra com a sua conta Google (pelo Firebase Authentication, do Google). Recebemos seu nome, seu e-mail e o identificador da conta, usados só para abrir a sua conta no app e manter seus dados separados dos de outras pessoas.</p>
-<p><strong>O que você cria no app.</strong> Seus rascunhos, textos, ajustes, fotos e vídeos enviados e o histórico de publicações ficam no Google Cloud Firestore (região de São Paulo) e no nosso servidor. Para escrever um rascunho, enviamos a modelos de IA (pelo OpenRouter) apenas os dados do produto, como nome, preço e avaliações, e nunca dados pessoais.</p>
+<p><strong>O que você cria no app.</strong> Seus rascunhos, textos, ajustes, fotos e vídeos enviados e o histórico de publicações ficam no nosso servidor. Para escrever um rascunho, enviamos a modelos de IA (pelo OpenRouter) apenas os dados do produto, como nome, preço e avaliações, e nunca dados pessoais.</p>
 
 <h2>Contas que você conecta</h2>
 <p>Cada pessoa conecta só as próprias contas. Nas redes sociais, isso é feito na tela oficial de autorização de cada plataforma, e o app nunca vê a sua senha. Guardamos as chaves de acesso que você nos dá ou que a plataforma entrega, sem nunca exibi-las, e usamos cada conta só para o que está abaixo:</p>
@@ -437,7 +437,7 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <p><strong>Por quanto tempo guardamos.</strong> Rascunhos recusados ou vencidos são apagados depois de 90 dias. Registros de rotinas e de uso de IA são apagados depois de 30 dias. Cópias públicas de fotos e vídeos, que as plataformas baixam para publicar, são apagadas depois de 2 dias. O restante fica enquanto você usa o app.</p>
 
 <h2>Compartilhamento</h2>
-<p>Não vendemos dados e não os usamos para publicidade. Eles passam só pelos provedores que mantêm o serviço no ar (Google Firebase e Cloud Firestore, hospedagem, Cloudflare e, no caso dos dados de produto, OpenRouter) e pelas plataformas que você mesmo conectou, que recebem apenas os posts que você aprovou.</p>
+<p>Não vendemos dados e não os usamos para publicidade. Eles passam só pelos provedores que mantêm o serviço no ar (Google Firebase, só para o login, hospedagem, Cloudflare e, no caso dos dados de produto, OpenRouter) e pelas plataformas que você mesmo conectou, que recebem apenas os posts que você aprovou.</p>
 <h2>Seus direitos</h2>
 <p>Pela LGPD (art. 18), você pode pedir confirmação de que tratamos dados seus, acesso, correção, anonimização ou exclusão, e informações sobre compartilhamento. Para isso, fale conosco {contact}.</p>
 <h2>Mudanças nesta política</h2>
@@ -468,7 +468,7 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <h2>The {APP_NAME} app</h2>
 <p>{APP_NAME} is where content creators prepare and publish their own product-deal posts. It suggests products, drafts post copy with AI, and publishes a post to the creator's own connected accounts only after the creator reviews and approves that post. Nothing is published without the creator's approval. Access is currently limited to approved creators.</p>
 <p><strong>Sign-in.</strong> You sign in with Google (Firebase Authentication). We receive your name, e-mail and account ID, used only to run your account and keep your data separate from other people's.</p>
-<p><strong>What you create.</strong> Your drafts, copy, settings, uploaded photos and videos and your publishing history are stored in Google Cloud Firestore (São Paulo region) and on our server. To draft copy we send AI models (via OpenRouter) only product data such as name, price and ratings, never personal data.</p>
+<p><strong>What you create.</strong> Your drafts, copy, settings, uploaded photos and videos and your publishing history are stored on our server. To draft copy we send AI models (via OpenRouter) only product data such as name, price and ratings, never personal data.</p>
 
 <h2>Accounts you connect</h2>
 <p>Each creator connects only their own accounts. Social accounts are connected through each platform's official authorization screen, so the app never sees your password. We store the access keys you give us or the platform issues, never display them, and use each account only for the following:</p>
@@ -489,7 +489,7 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <p><strong>How long we keep data.</strong> Rejected or expired drafts are deleted after 90 days, job and AI logs after 30 days, and public copies of photos and videos, which platforms download to publish, after 2 days. The rest is kept while you use the app.</p>
 
 <h2>Sharing</h2>
-<p>We never sell data or use it for advertising. Data passes only through the providers that run the service (Google Firebase and Cloud Firestore, hosting, Cloudflare, and OpenRouter for product data) and through the platforms you connected, which receive only the posts you approved.</p>
+<p>We never sell data or use it for advertising. Data passes only through the providers that run the service (Google Firebase, for sign-in only, hosting, Cloudflare, and OpenRouter for product data) and through the platforms you connected, which receive only the posts you approved.</p>
 <h2>Your rights</h2>
 <p>Under the LGPD (art. 18) you may ask us to confirm whether we process your data, and for access, correction, anonymization or deletion, and information about sharing. Contact us {contact_en}.</p>
 <h2>Changes</h2>
