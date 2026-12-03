@@ -57,6 +57,7 @@ def draft_dict(d: Draft, p: Product) -> dict:
         # The store's photos of this product, which can be copied into the draft or made into a video.
         "product_photos": media.product_photos(d, p),
         "media": [media.as_dict(d.id, m) for m in media.ordered(d)],
+        "media_removed_at": d.media_removed_at,  # its files went 90 days after its newest post
         "status": d.status,
         "scheduled_for": d.scheduled_for,
         "approved_at": d.approved_at,

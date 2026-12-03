@@ -5,7 +5,7 @@ import shutil
 from datetime import datetime, timedelta
 
 from app.services.media import media_root
-from app.store import Db, drafts, jobs
+from app.store import Db, drafts, jobs, posts
 from app.store.users import delete_old_oauth_states
 
 log = logging.getLogger(__name__)
@@ -27,6 +27,20 @@ def cleanup(db: Db, now: datetime) -> int:
     for d in gone:
         shutil.rmtree(media_root(db.uid) / d.id, ignore_errors=True)
     log.info("Deleted %d old drafts", len(gone))
+    remove_old_media(db, now)
     return (len(gone) + jobs.delete_older(db, "jobRuns", "started_at", now - LOGS_KEPT)
             + jobs.delete_older(db, "llmCalls", "created_at", now - LOGS_KEPT)
             + delete_old_oauth_states(db.client, (now - timedelta(days=1)).timestamp()))
+
+
+def remove_old_media(db: Db, now: datetime) -> int:
+    """Delete the photos and videos of drafts whose newest post (or creation) is over 90 days old; keep the rest."""
+    candidates = drafts.with_old_media(db)
+    newest = posts.newest_by_draft(db, [d.id for d in candidates])
+    old = [d for d in candidates if newest.get(d.id, d.created_at) < now - DRAFTS_KEPT]
+    for d in old:
+        shutil.rmtree(media_root(db.uid) / d.id, ignore_errors=True)
+        d.media, d.media_removed_at = [], now
+        drafts.update(db, d, "media", "media_removed_at")
+    log.info("Removed the photos and videos of %d drafts", len(old))
+    return len(old)

@@ -55,6 +55,17 @@ def for_draft(db: Db, draft_id: str, channel: str | None = None) -> list[Post]:
     return sorted((load(Post, s) for s in query.stream()), key=lambda p: p.number)
 
 
+def newest_by_draft(db: Db, draft_ids: list[str]) -> dict[str, datetime]:
+    """Each draft's newest post time, by the bot or copied by hand; drafts without posts are left out."""
+    newest: dict[str, datetime] = {}
+    for start in range(0, len(draft_ids), 30):  # Firestore's limit for "in"
+        query = db.col("posts").where(filter=FieldFilter("draft_id", "in", draft_ids[start:start + 30]))
+        for p in (load(Post, s) for s in query.stream()):
+            if p.draft_id not in newest or p.published_at > newest[p.draft_id]:
+                newest[p.draft_id] = p.published_at
+    return newest
+
+
 def recent(db: Db, channels: list[str] | None, limit: int) -> list[Post]:
     query = db.col("posts")
     if channels:

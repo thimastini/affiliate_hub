@@ -135,6 +135,8 @@ export interface Draft {
   /** The store's photos of the product, offered for the draft's photos and video. */
   product_photos: string[];
   media: DraftMediaItem[];
+  /** Set once its photos and videos were deleted, 90 days after its newest post. */
+  media_removed_at: string | null;
   status: DraftStatus;
   scheduled_for: string | null;
   published_at: string | null;

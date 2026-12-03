@@ -97,6 +97,12 @@ def older_than(db: Db, status: str, before: datetime, unshared_only: bool = Fals
     return [load(Draft, s) for s in query.stream()]
 
 
+def with_old_media(db: Db) -> list[Draft]:
+    """Drafts that may lose their files: no longer waiting to go out, files still there."""
+    query = db.col("drafts").where(filter=FieldFilter("status", "in", ["published", "rejected", "expired"]))
+    return [d for d in (load(Draft, s) for s in query.stream()) if d.media and not d.media_removed_at]
+
+
 def recent_product_ids(db: Db, since: datetime) -> set[str]:
     query = (db.col("drafts").where(filter=FieldFilter("status", "in", LIVE))
              .where(filter=FieldFilter("created_at", ">=", encode(since))))

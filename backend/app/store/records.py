@@ -83,6 +83,7 @@ class Draft:
     last_published_at: datetime | None = None  # the latest automatic post
     shared: bool = False  # a post (a handed-out link) exists: the 90-day cleanup keeps the draft
     retries: int = 0  # automatic retries after passing failures since it was last approved
+    media_removed_at: datetime | None = None  # its photos and videos went 90 days after its newest post
 
 
 @dataclass

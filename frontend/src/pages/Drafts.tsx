@@ -451,7 +451,11 @@ function MediaPanel({ draft, editable }: { draft: Draft; editable: boolean }) {
   const priceText = draft.price_override === null ? "" : formatBRL(draft.price_override).replace("R$ ", "");
   return (
     <div className="space-y-5">
-      <DraftMediaPanel draft={draft} editable={editable} />
+      {draft.media_removed_at ? (
+        <p className="text-sm text-muted">Fotos e vídeos apagados após 90 dias.</p>
+      ) : (
+        <DraftMediaPanel draft={draft} editable={editable} />
+      )}
       {editable && (
         <div className="grid gap-4">
           <AutoField
