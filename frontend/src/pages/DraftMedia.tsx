@@ -215,6 +215,34 @@ function Lightbox(props: { photos: DraftMediaItem[]; index: number | null; onInd
   );
 }
 
+/** The store's own photo, shown for reference like the draft's photos, without leaving the page. */
+function StorePhoto({ url }: { url: string }) {
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger className="flex items-center gap-2 rounded-md text-left text-xs text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-primary">
+        <img src={url} alt="" className="size-8 rounded object-cover ring-1 ring-line" /> Ver a foto da loja (referência)
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/90" />
+        <Dialog.Content
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 p-4 focus-visible:outline-none"
+          aria-describedby={undefined}
+        >
+          <Dialog.Close asChild>
+            {/* A click beside the photo closes it, as on the overlay. */}
+            <button type="button" tabIndex={-1} aria-hidden="true" className="absolute inset-0 cursor-default" />
+          </Dialog.Close>
+          <img src={url} alt="Foto do produto na loja" className="relative max-h-[82vh] max-w-full rounded-md object-contain" />
+          <Dialog.Title className="relative text-sm text-white/80">Foto da loja (referência)</Dialog.Title>
+          <Dialog.Close aria-label="Fechar" className="fixed right-3 top-3 grid size-10 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
+            <X />
+          </Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
 function Photos({ draft, editable }: { draft: Draft; editable: boolean }) {
   const photos = draft.media.filter((m) => m.kind === "image");
   const [selected, setSelected] = useState(0);
@@ -249,11 +277,7 @@ function Photos({ draft, editable }: { draft: Draft; editable: boolean }) {
           <div className="grid aspect-square place-items-center rounded-lg bg-bg text-sm text-muted ring-1 ring-line">Sem fotos</div>
         )}
         <UploadBars uploads={uploads} />
-        {draft.image_url && (
-          <a href={draft.image_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs text-muted hover:text-ink">
-            <img src={draft.image_url} alt="" className="size-8 rounded object-cover ring-1 ring-line" /> Ver a foto da loja (referência)
-          </a>
-        )}
+        {draft.image_url && <StorePhoto url={draft.image_url} />}
       </div>
     );
   }
