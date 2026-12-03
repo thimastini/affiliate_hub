@@ -167,7 +167,7 @@ sources:
 | Report history | **3 months**; more is an error |
 | Sub-IDs | **5** per link; they come back joined with `-` in `utmContent`, so a value can't contain `-` |
 | Batch links | 50 per `generateBatchShortLink` |
-| Errors | 10000 system error (passing: retry), 10010 bad query or field, 10020 auth or clock, 10030 rate limit, 10031-10035 access or account, 11000-11002 business or params |
+| Errors | 10000 system error (passing: retry; on 2026-12-03 Shopee refused about half of all searches this way, in 0.2 s, whatever the query, in streaks of up to ~13 s, so retries span ~31 s and failed searches run again at the end), 10010 bad query or field, 10020 auth or clock, 10030 rate limit, 10031-10035 access or account, 11000-11002 business or params |
 
 ## Each portal page, and whether it's worth it
 
@@ -287,7 +287,11 @@ Add these sources to the keyword search, scored the same way:
 - **Listing a category [live, 2026-12-03]:**
   - `productCatId:<L1>, sortType:2, isAMSOffer:true` works: best-selling products with seller commission
     (e.g. 70k-sold items in Casa e Decoração).
-  - The same **without `isAMSOffer`**, or with `productCatId` alone, fails with 10000 "System Error" even after retries.
+  - The same **without `isAMSOffer`** doesn't always fail, as first noted, but it fails with 10000 about 4 times as
+    often: page 1 answered 7 of 36 times against 19 of 36 with the filter, across 6 categories [live, 2026-12-03].
+  - Keep the filter on whole categories: it loses almost nothing. Unfiltered best sellers sell 20–40% more but pay
+    less (average commission 7–11% against 11–16%), so only 2 of the 60 best-scored products (10 per category)
+    came only from the unfiltered list, and the best score was the same or higher with the filter.
   - `productCatId:<L2>, sortType:2` works without `isAMSOffer`.
   - `listType:3, matchId:<L1>` lists the category in Shopee's own order; `listType:4` returns nothing.
 - **Feed categories [live]:** `global_catid1/2` are the same ids as `productCatIds[0]/[1]`; the names
