@@ -19,7 +19,8 @@ Each decision is marked **(yours)** when you made it in the conversation, or **(
 1. Replace niches with **categories** taken from Shopee's own list, everywhere (approach B, yours).
 2. A person picks categories from a list, optionally narrows each to some subcategories, and optionally adds keywords (yours).
 3. Discovery finds products by category first; the keyword search stays as a second source (yours).
-4. Better product quality: proven sellers, real ratings, seller-backed commission.
+4. Better product quality: proven sellers, real ratings, seller-backed commission, and a score that aims at
+   expected earnings per post ([doc 18](../../18-product-floors-and-scoring.md)).
 5. Posts use the discount and a trust line ("Loja Oficial" / "Indicado") (doc 17 item 4).
 6. One shared, weekly-refreshed category list for the whole service (yours).
 7. Your account moves to the new system once; old niche data is deleted (yours).
@@ -141,11 +142,27 @@ For each enabled category, the hub gathers candidates from these sources, then s
   other filter"): source 1 uses `listType` 3/4 in Shopee's own order, source 2 is dropped, and the floors and the score
   do the sorting, since every candidate is scored anyway (mine).
 
-- **Floors, for every source** (doc 17): a rating present (not "0"), rating ≥ 4.5, sales ≥ 50 (mine; one constant).
+- **Floors, for every source:** a rating present (not "0"), rating ≥ 4.5, sales ≥ 50 (backed by
+  [doc 18](../../18-product-floors-and-scoring.md); confirmed by you after that research).
   Never `sortType: 5` alone. Floors apply to new candidates only: pinned products are refreshed as today whatever
   their numbers, and stored products are left as they are (mine).
 - **When a product shows up in several sources,** the first category it was found under wins (as today).
-- **Score:** unchanged formula, plus a small bonus for Loja Oficial (`shopType` contains 1): +0.05 on the 0–1 scale (mine).
+- **Score:** replaced by the one proposed in [doc 18](../../18-product-floors-and-scoring.md) (yours: "Yes, add it").
+  It aims at expected earnings per post. All terms 0–1, total ≤ 1, so `PINNED_BOOST` still puts pinned first:
+
+  | Term | Weight | Formula |
+  |---|---|---|
+  | Trust | 0.25 | R_adj = (sales·R + 100·4.5) / (sales + 100), mapped from 4.0–4.8 to 0–1 (clamped) |
+  | Demand | 0.30 | min(log10(sales + 1) / 5, 1), as today |
+  | Earnings | 0.25 | min(ln(1 + commission R$) / ln(21), 1), commission R$ = price × `commissionRate` |
+  | Price band | 0.10 | as today (R$ 20–80 = 1, up to R$ 150 = 0.5, else 0) |
+  | Discount | 0.05 | min(`priceDiscountRate` / 60, 1) |
+  | Loja Oficial | 0.05 | 1 if `shopType` contains 1, else 0 |
+
+  - `MIN_SCORE` 0.3 is unchanged. Stored products are re-scored when the next search sees them, as today.
+  - Products saved before this change have no discount or shop type until then; those terms count as 0 (mine).
+  - A test pins doc 18's live check: a 5.0 with 3 sales ranks below a 4.6 with 5,000 sales, and R$ 2.46 a sale
+    ranks below R$ 10 a sale at the same rating and sales.
 - **Call budget:** about 5 categories × (3 + 3) pages + 3 Top Performing pages + keywords × 6 pages: under 100
   calls a day per person, far inside 8000/hour.
 - One failing source or keyword doesn't stop the rest (as today); the run reports which failed.
@@ -242,6 +259,8 @@ exists, yours).
   - do the feed's `global_catid1/2` equal `productCatIds[0]/[1]`? If not, the list's ids come from `productOfferV2`
     and the feed only gives names;
   - are the feed's category names English or Portuguese? Skip the translation if Portuguese;
+  - is `sales` lifetime or recent, and does it count cancelled orders? Compare a few with the product pages
+    (doc 18, "Unknown");
   - how many Top Performing products per page fit the 5 default categories (doc 17 "Still open").
   Write the answers into doc 17.
 - The exact connector method shape for the new sources (one `fetch_offers` with options, or one method per source).
