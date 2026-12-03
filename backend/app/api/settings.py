@@ -25,7 +25,7 @@ def category_dict(c: Category, shared: dict) -> dict:
 
 def categories_out(db: Db) -> list[dict]:
     shared = categories.shared(db.client)
-    return [category_dict(c, shared) for c in categories.of(db)]
+    return [category_dict(c, shared) for c in categories.of(db, shared=shared)]
 
 
 @router.get("/settings")

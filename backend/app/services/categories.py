@@ -1,5 +1,6 @@
 """Keeps the shared list of Shopee's categories current (weekly), with Portuguese names."""
 
+import logging
 from collections.abc import Callable
 from datetime import datetime
 
@@ -8,7 +9,9 @@ from google.cloud import firestore
 from app.store import categories
 from app.store.records import ShopeeCategory
 
+TRANSLATE_BATCH = 40  # names per AI call: a few hundred at once would overflow the reply and lose them all
 MISSES_TO_GONE = 3  # weekly refreshes in a row without a category before it shows as gone
+log = logging.getLogger(__name__)
 Translate = Callable[[list[str]], dict[str, str]]  # English names -> Portuguese
 
 
@@ -38,15 +41,27 @@ def refresh(client: firestore.Client, connector, translate: Translate | None, no
         changed[cid] = c
     unnamed = [c for c in [*changed.values(), *known.values()] if not c.name_pt and c.name_en]
     if unnamed:
-        names = translate(sorted({c.name_en for c in unnamed})) if translate else {}
+        names = _translated(translate, sorted({c.name_en for c in unnamed})) if translate else {}
         for c in unnamed:
-            c.name_pt = names.get(c.name_en) or c.name_en
-            changed[c.id] = c
+            # Without the AI, the English name; with it, a name it missed stays empty (hidden) and is retried next week.
+            c.name_pt = names.get(c.name_en, "") if translate else c.name_en
+            if c.name_pt:
+                changed[c.id] = c
     for c in changed.values():
         c.updated_at = now
     categories.save_shared(client, list(changed.values()))
     new = sum(1 for cid in found if cid not in known)
     return f"{len(found)} categories from Shopee: {new} new, {gone} gone"
+
+
+def _translated(translate: Translate, names: list[str]) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for start in range(0, len(names), TRANSLATE_BATCH):
+        try:
+            found |= translate(names[start:start + TRANSLATE_BATCH])
+        except Exception:
+            log.warning("could not translate %d category names; retrying next week", TRANSLATE_BATCH, exc_info=True)
+    return found
 
 
 def seen_subcategories(client: firestore.Client, pairs: set[tuple[str, str]], now: datetime) -> None:

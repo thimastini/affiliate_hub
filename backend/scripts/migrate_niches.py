@@ -48,7 +48,7 @@ def _by_keywords(connector, keywords: list[str], l1s: set[str]) -> str | None:
     """The top-level category most of the keywords' first-page results fall into; None on a tie or no results."""
     if connector is None:
         return None
-    votes = Counter(str(o.category_ids[0]) for kw in keywords for o in connector.fetch_offers(kw, 1)
+    votes = Counter(str(o.category_ids[0]) for kw in keywords for o in connector.fetch_offers(kw, 1)[0]
                     if o.category_ids and str(o.category_ids[0]) in l1s)
     top = votes.most_common(2)
     if not top or (len(top) == 2 and top[0][1] == top[1][1]):
@@ -173,7 +173,11 @@ def main() -> None:
         return None if isinstance(found, FixtureConnector) else found  # sample products say nothing about categories
 
     for uid in all_uids(client):
-        print(json.dumps(migrate(client, uid, connector_for, args.dry_run), ensure_ascii=False))
+        try:
+            summary = migrate(client, uid, connector_for, args.dry_run)
+        except Exception as exc:  # one account's failure (e.g. Shopee refusing its keys) doesn't stop the rest
+            summary = {"uid": uid, "error": str(exc)}
+        print(json.dumps(summary, ensure_ascii=False))
 
 
 if __name__ == "__main__":

@@ -22,7 +22,7 @@ class StubShopee:
         self.by_keyword = by_keyword
 
     def fetch_offers(self, keyword, page, **_):
-        return self.by_keyword.get(keyword, [])
+        return self.by_keyword.get(keyword, []), False  # (offers, has_next), as the real connectors return
 
 
 def niche(db, nid, name, keywords=(), enabled=True, mood=None):
@@ -135,3 +135,24 @@ def test_niches_are_backed_up_before_delete(db):
     backup = Path(get_settings().data_dir) / "migrations" / f"niches-{db.uid}.json"
     assert json.loads(backup.read_text(encoding="utf-8")) == [
         {"id": "a", "name": "Beleza", "keywords": ["batom"], "enabled": True, "mood": "pop"}]
+
+
+def test_one_failing_account_doesnt_stop_the_others(fs, monkeypatch, capsys):
+    from app.store import Db
+
+    categories.seed_shared_if_empty(fs)
+    for uid in ("a", "b"):
+        fs.collection("users").document(uid).set({"email": f"{uid}@example.com"})
+        niche(Db(fs, uid), "n", "Beleza", ["batom"])
+
+    def migrate(client, uid, connector_for, dry_run):
+        if uid == "a":
+            raise RuntimeError("Shopee 10030")
+        return {"uid": uid}
+
+    monkeypatch.setattr(migrate_niches, "migrate", migrate)
+    monkeypatch.setattr("app.auth.get_firestore", lambda: fs)
+    monkeypatch.setattr("sys.argv", ["migrate_niches", "--dry-run"])
+    migrate_niches.main()
+    out = capsys.readouterr().out
+    assert '"error": "Shopee 10030"' in out and '{"uid": "b"}' in out

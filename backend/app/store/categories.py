@@ -19,6 +19,9 @@ def shared(client: firestore.Client) -> dict[str, ShopeeCategory]:
     return {s.id: load(ShopeeCategory, s) for s in client.collection(SHARED).stream()}
 
 
+_shared = shared  # for of(), whose parameter has the same name
+
+
 def save_shared(client: firestore.Client, cats: list[ShopeeCategory]) -> None:
     col = client.collection(SHARED)
     for start in range(0, len(cats), 400):  # a batch holds at most 500 writes
@@ -42,10 +45,10 @@ def name(client: firestore.Client, cat_id: str | None) -> str:
     return load(ShopeeCategory, snap).name_pt if snap.exists else ""
 
 
-def of(db: Db, enabled_only: bool = False) -> list[Category]:
-    """The person's categories, by name."""
+def of(db: Db, enabled_only: bool = False, shared: dict[str, ShopeeCategory] | None = None) -> list[Category]:
+    """The person's categories, by name. Pass `shared` if you already read the list."""
     found = [load(Category, s) for s in db.col("categories").stream()]
-    names = shared(db.client) if found else {}
+    names = shared if shared is not None else _shared(db.client) if found else {}
     found.sort(key=lambda c: ((names[c.id].name_pt if c.id in names else c.id).lower(), c.id))
     return [c for c in found if c.enabled] if enabled_only else found
 

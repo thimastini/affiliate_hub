@@ -183,3 +183,13 @@ def test_products_filter_by_category(client, db):
                                          url="https://x", category_id=cat, score=0.5))
     items = client.get("/api/products?category_id=100631").json()["items"]
     assert [i["id"] for i in items] == ["fixture_b"]
+
+
+def test_settings_reads_the_shared_category_list_once(client, shopee_list, monkeypatch):
+    from app.store import categories
+
+    reads = []
+    real = categories.shared
+    monkeypatch.setattr(categories, "shared", lambda c: reads.append(1) or real(c))
+    assert client.get("/api/settings").status_code == 200
+    assert len(reads) == 1

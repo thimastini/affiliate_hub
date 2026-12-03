@@ -96,3 +96,24 @@ def test_a_subcategory_seen_in_searches_is_not_counted_as_missed(fs):
         refresh_service.seen_subcategories(fs, {("100631", "100800")}, NOW + timedelta(days=7 * week - 1))
         refresh_service.refresh(fs, StubShopee(TOP, FEED[:1]), translate, NOW + timedelta(days=7 * week))
     assert categories.shared(fs)["100800"].gone_since is None
+
+
+def test_names_are_translated_in_small_batches_and_a_failed_batch_retries_next_week(fs):
+    feed = [("100636", "Home & Living", str(200000 + i), f"Sub {i}") for i in range(90)]
+    calls = []
+
+    def translate(names):
+        calls.append(len(names))
+        if len(calls) == 2:
+            raise RuntimeError("truncated JSON")
+        return {n: f"pt:{n}" for n in names}
+
+    refresh_service.refresh(fs, StubShopee(TOP, feed), translate, NOW)
+    assert max(calls) <= refresh_service.TRANSLATE_BATCH
+    found = categories.shared(fs)
+    named = [c for c in found.values() if c.name_pt.startswith("pt:")]
+    unnamed = [c for c in found.values() if not c.name_pt]
+    assert named and unnamed  # the failed batch stays unnamed (hidden from pickers), not English for good
+    calls.clear()
+    refresh_service.refresh(fs, StubShopee(TOP, feed), lambda names: {n: f"pt:{n}" for n in names}, NOW + timedelta(days=7))
+    assert all(c.name_pt for c in categories.shared(fs).values())

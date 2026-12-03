@@ -251,6 +251,12 @@ def test_template_hook_uses_the_discount():
     assert template_content(_sample())["message"]["hook"] == "Nota 4,8 e mais de 1.200 vendidos."
 
 
+@pytest.mark.parametrize(("shop_type", "said"), [([1], "Loja Oficial"), ([4], "Indicado"), ([], None)])
+def test_template_hook_says_the_shops_seal(shop_type, said):
+    hook = template_content(_sample(shop_type=shop_type))["message"]["hook"]
+    assert (said in hook) if said else hook == "Nota 4,8 e mais de 1.200 vendidos."
+
+
 @pytest.mark.parametrize(("shop_type", "trust"), [([1], "Loja Oficial"), ([2], "Indicado"), ([4], "Indicado"), ([], "")])
 def test_facts_carry_the_shops_trust_line_and_discount(person, shop_type, trust):
     from app.services.copywriter import facts_for

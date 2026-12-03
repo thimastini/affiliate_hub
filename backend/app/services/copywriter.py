@@ -59,6 +59,10 @@ def template_content(product: Product) -> dict:
         hook = f"Nota {str(product.rating).replace('.', ',')} e mais de {sales} vendidos."
     if product.discount_rate:
         hook = f"{product.discount_rate}% OFF. {hook}"
+    seal = {"Loja Oficial": "Loja Oficial da Shopee.", "Indicado": "Loja com selo Indicado da Shopee."}.get(
+        trust_line(product.shop_type))
+    if seal:
+        hook = f"{hook} {seal}"
     tags = ["#achadinhos", "#achadinhosdashopee", "#shopee"]
     return {
         "message": {"kicker": "Achadinho do dia", "headline": name, "hook": hook},

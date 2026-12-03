@@ -319,6 +319,7 @@ def sync_user_jobs(scheduler: BackgroundScheduler | None, client: firestore.Clie
 
 
 REFRESH_CATEGORIES_CRON = "0 5 * * 1"  # Mondays 05:00, before the daily search
+NAMED_SUBCATEGORIES = 10  # fewer named subcategories than this: the list is still the seed
 
 
 def refresh_categories_job(client: firestore.Client, settings: Settings) -> str:
@@ -326,15 +327,24 @@ def refresh_categories_job(client: firestore.Client, settings: Settings) -> str:
 
     The categories are the same for everyone and nothing of that person's is kept.
     """
-    connector = next((c for c in (get_connector(settings, Db(client, uid)) for uid in people(client, settings))
-                      if isinstance(c, ShopeeConnector)), None)
-    if connector is None:
+    keyed = [c for c in (get_connector(settings, Db(client, uid)) for uid in people(client, settings))
+             if isinstance(c, ShopeeConnector)]
+    if not keyed:
         message = "no Shopee keys: the category list stays as it was"
-    else:
-        key = settings.openrouter_api_key
-        message = category_list.refresh(client, connector, category_list.translator(key) if key else None, now_utc())
-    log.info("refresh_categories: %s", message)
-    return message
+        log.info("refresh_categories: %s", message)
+        return message
+    key = settings.openrouter_api_key
+    for i, connector in enumerate(keyed):  # the first keys that work; a failed try writes nothing
+        try:
+            message = category_list.refresh(client, connector, category_list.translator(key) if key else None, now_utc())
+        except Exception:
+            if i == len(keyed) - 1:
+                raise
+            log.warning("refresh_categories: keys %d of %d failed, trying the next", i + 1, len(keyed), exc_info=True)
+            continue
+        log.info("refresh_categories: %s", message)
+        return message
+    raise AssertionError("unreachable")
 
 
 def build_scheduler(client: firestore.Client, settings: Settings) -> BackgroundScheduler:
@@ -347,4 +357,8 @@ def build_scheduler(client: firestore.Client, settings: Settings) -> BackgroundS
         sync_user_jobs(scheduler, client, uid, settings)
     scheduler.add_job(refresh_categories_job, _trigger(REFRESH_CATEGORIES_CRON), args=[client, settings],
                       id="refresh_categories", replace_existing=True)
+    named = sum(1 for c in category_list.categories.shared(client).values() if c.level == 2 and c.name_pt)
+    if named < NAMED_SUBCATEGORIES:  # only the seed so far (first deploy, or the first refresh failed): fill it now
+        scheduler.add_job(refresh_categories_job, args=[client, settings], id="refresh_categories_now",
+                          next_run_time=now_utc(), replace_existing=True)
     return scheduler
