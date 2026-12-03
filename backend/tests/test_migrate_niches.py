@@ -8,6 +8,7 @@ from app.config import get_settings
 from app.connectors.base import Offer
 from app.services import bio
 from app.store import categories
+from app.store.records import Category
 from scripts import migrate_niches
 
 
@@ -75,10 +76,64 @@ def test_an_unmappable_niche_is_skipped_and_niches_are_kept(db):
     summary = run(db, None)
     assert summary["skipped"] == ["Coisas", "Empate"]
     assert summary["niches_deleted"] is False
-    assert db.col("niches").document("b").get().exists and db.col("niches").document("a").get().exists
+    assert db.col("niches").document("b").get().exists
+    assert not db.col("niches").document("a").get().exists  # the mapped one is done; only the skipped ones wait
     assert db.col("products").document("p1").get().to_dict()["niche_id"] == "b"
     assert run(db, tie)["skipped"] == ["Coisas", "Empate"]
     assert [c.id for c in categories.of(db)] == ["100630"]
+
+
+def test_a_rerun_with_niches_left_keeps_changes_made_in_the_new_screen(db):
+    setup(db)
+    niche(db, "a", "Beleza", ["batom"])
+    niche(db, "b", "Coisas", ["x"])
+    run(db)
+    categories.save(db, [Category(id="100630", enabled=False, keywords=[])])  # switched off, keyword deleted
+    run(db)
+    (cat,) = categories.of(db)
+    assert (cat.enabled, cat.keywords) == (False, [])
+
+
+def test_labels_nothing_maps_wait_until_every_niche_is_mapped(db):
+    setup(db)
+    niche(db, "a", "Beleza", ["batom"])
+    niche(db, "b", "Coisas", ["x"])
+    db.col("posts").document("1").set({"niche": "Beleza"})
+    db.col("posts").document("2").set({"niche": "Nicho apagado"})
+    run(db)
+    assert db.col("posts").document("1").get().to_dict() == {"category": "Beleza"}
+    assert db.col("posts").document("2").get().to_dict() == {"niche": "Nicho apagado"}  # a later run may still map it
+
+
+def test_backup_keeps_niches_from_earlier_runs(db):
+    setup(db)
+    niche(db, "a", "Beleza", ["batom"])
+    niche(db, "b", "Coisas", ["x"])
+    run(db)
+    run(db, StubShopee({"x": [offer(1, 100636)]}))
+    backup = Path(get_settings().data_dir) / "migrations" / f"niches-{db.uid}.json"
+    assert sorted(n["id"] for n in json.loads(backup.read_text(encoding="utf-8"))) == ["a", "b"]
+
+
+def test_a_card_added_while_the_migration_runs_is_kept(db, monkeypatch):
+    setup(db)
+    niche(db, "a", "Beleza", ["batom"])
+    db.col("posts").document("1").set({"niche": "Beleza"})
+    path = bio.items_path(db.uid)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"config": {}, "items": [{"number": 1, "page": "instagram", "niche": "Beleza"}]}), encoding="utf-8")
+    real = migrate_niches._commit
+
+    def commit_while_a_post_goes_out(client, writes):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["items"].append({"number": 2, "page": "instagram", "category": "Pets"})
+        path.write_text(json.dumps(data), encoding="utf-8")
+        real(client, writes)
+
+    monkeypatch.setattr(migrate_niches, "_commit", commit_while_a_post_goes_out)
+    run(db)
+    items = json.loads(path.read_text(encoding="utf-8"))["items"]
+    assert sorted((i["number"], i["category"]) for i in items) == [(1, "Beleza"), (2, "Pets")]
 
 
 def test_products_posts_conversions_and_bio_cards_are_renamed(db):
@@ -90,7 +145,7 @@ def test_products_posts_conversions_and_bio_cards_are_renamed(db):
     db.col("conversions").document("o1").set({"niche": "Animais Domésticos", "commission": "1"})
     path = bio.items_path(db.uid)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"config": {}, "items": [{"number": 1, "niche": "Animais Domésticos"}]}), encoding="utf-8")
+    path.write_text(json.dumps({"config": {}, "items": [{"number": 1, "page": "instagram", "niche": "Animais Domésticos"}]}), encoding="utf-8")
     summary = run(db)
     pet = categories.name(db.client, "100631")
     product = db.col("products").document("p1").get().to_dict()
@@ -98,7 +153,7 @@ def test_products_posts_conversions_and_bio_cards_are_renamed(db):
     assert db.col("posts").document("1").get().to_dict() == {"category": pet, "title": "Cama"}
     assert db.col("posts").document("2").get().to_dict() == {"category": "Nicho apagado", "title": "Outro"}  # label kept
     assert db.col("conversions").document("o1").get().to_dict() == {"category": pet, "commission": "1"}
-    assert json.loads(path.read_text(encoding="utf-8"))["items"] == [{"number": 1, "category": pet}]
+    assert json.loads(path.read_text(encoding="utf-8"))["items"] == [{"number": 1, "page": "instagram", "category": pet}]
     assert (summary["products"], summary["posts"], summary["conversions"], summary["bio_cards"]) == (1, 2, 1, 1)
     assert summary["niches_deleted"] is True and not list(db.col("niches").stream())
 

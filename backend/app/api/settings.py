@@ -1,4 +1,5 @@
 import unicodedata
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, model_validator
@@ -72,7 +73,7 @@ class CategoryIn(BaseModel):
     id: str = Field(pattern=r"^[0-9]{1,20}$")
     enabled: bool = True
     subcategories: list[str] = Field(default_factory=list, max_length=100)
-    keywords: list[str] = Field(default_factory=list, max_length=50)
+    keywords: list[Annotated[str, Field(max_length=80)]] = Field(default_factory=list, max_length=50)
     mood: str | None = None  # a key of music.STYLES; None: the default for the name
 
 

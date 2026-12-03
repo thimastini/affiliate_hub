@@ -193,3 +193,9 @@ def test_settings_reads_the_shared_category_list_once(client, shopee_list, monke
     monkeypatch.setattr(categories, "shared", lambda c: reads.append(1) or real(c))
     assert client.get("/api/settings").status_code == 200
     assert len(reads) == 1
+
+
+def test_put_categories_rejects_a_very_long_keyword(client, shopee_list):
+    before = client.get("/api/settings").json()["categories"]
+    assert client.put("/api/settings/categories", json=[{"id": "100636", "keywords": ["x" * 81]}]).status_code == 422
+    assert client.get("/api/settings").json()["categories"] == before

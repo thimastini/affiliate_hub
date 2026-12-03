@@ -256,3 +256,10 @@ def test_each_source_asks_shopee_its_own_way(args, expect):
 
     make(handler).fetch_offers(args.pop("keyword", None), 1, **args)
     assert f"productOfferV2({expect})" in asked[0]
+
+
+@pytest.mark.parametrize("value", ["0", 0, "", None])
+def test_an_unset_period_end_means_no_end(value):
+    from app.connectors.shopee import _end
+
+    assert _end(value) is None

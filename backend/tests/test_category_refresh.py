@@ -117,3 +117,11 @@ def test_names_are_translated_in_small_batches_and_a_failed_batch_retries_next_w
     calls.clear()
     refresh_service.refresh(fs, StubShopee(TOP, feed), lambda names: {n: f"pt:{n}" for n in names}, NOW + timedelta(days=7))
     assert all(c.name_pt for c in categories.shared(fs).values())
+
+
+def test_an_empty_feed_list_doesnt_count_subcategories_as_missed(fs):
+    refresh_service.refresh(fs, StubShopee(TOP, FEED), StubTranslator(), NOW)
+    for week in (1, 2, 3):
+        refresh_service.refresh(fs, StubShopee(TOP, []), StubTranslator(), NOW + timedelta(days=7 * week))
+    found = categories.shared(fs)
+    assert (found["100709"].misses, found["100709"].gone_since) == (0, None)

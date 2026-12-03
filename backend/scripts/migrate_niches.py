@@ -104,12 +104,13 @@ def migrate(client: firestore.Client, uid: str, connector_for: Callable, dry_run
 
     names = {n.get("name", ""): shared[mapping[n["id"]]].name_pt for n in niches if n["id"] in mapping}
 
-    def new_label(old: str) -> str:
-        """A post's niche name becomes its category's name; a name nothing maps (a niche deleted long ago) stays."""
-        if old in names:
-            return names[old]
+    def new_label(old: str) -> str | None:
+        """A niche name becomes its category's name. A name nothing maps (a niche deleted long ago) stays as the
+        label once every niche is mapped; until then None: leave it, a later run may still map it."""
+        if not old or old in names:
+            return names.get(old, old)
         cid = l1_for_name(old)
-        return shared[cid].name_pt if cid else old
+        return shared[cid].name_pt if cid else None if skipped else old
 
     writes = []
     for snap in db.col("products").stream():
@@ -122,14 +123,13 @@ def migrate(client: firestore.Client, uid: str, connector_for: Callable, dry_run
         before = len(writes)
         for snap in db.col(col).stream():
             data = snap.to_dict() or {}
-            if "niche" in data:
-                old = data["niche"]
-                writes.append((snap.reference, {"category": new_label(old) if old else old, "niche": firestore.DELETE_FIELD}))
+            if "niche" in data and (label := new_label(data["niche"])) is not None:
+                writes.append((snap.reference, {"category": label, "niche": firestore.DELETE_FIELD}))
         counts[col] = len(writes) - before
 
     path = bio.items_path(uid)
     cards = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"items": []}
-    renamed = [i for i in cards["items"] if "niche" in i]
+    renamed = [i for i in cards["items"] if "niche" in i and new_label(i["niche"]) is not None]
 
     summary = {"uid": uid, "dry_run": dry_run, "categories": names, "skipped": skipped, "products": products,
                "posts": counts["posts"], "conversions": counts["conversions"], "bio_cards": len(renamed),
@@ -141,17 +141,23 @@ def migrate(client: firestore.Client, uid: str, connector_for: Callable, dry_run
         categories.save(db, sorted(merged.values(), key=lambda c: c.id))
     _commit(client, writes)
     if renamed:
-        for i in renamed:
-            old = i.pop("niche")
-            i["category"] = new_label(old) if old else ""
-        path.write_text(json.dumps(cards, ensure_ascii=False), encoding="utf-8")
+        def rename(data: dict) -> None:  # read again here: a post may have added a card meanwhile
+            for i in data["items"]:
+                if "niche" in i and (label := new_label(i["niche"])) is not None:
+                    del i["niche"]
+                    i["category"] = label or ""
+
+        bio._edit(db, rename)  # the list's own read-change-write, written atomically
         bio.refresh(db)
-    if summary["niches_deleted"]:
+    done = [n for n in niches if n["id"] in mapping]  # the skipped ones stay for a later run
+    if done:
         backup = Path(get_settings().data_dir) / "migrations" / f"niches-{uid}.json"
         backup.parent.mkdir(parents=True, exist_ok=True)
-        backup.write_text(json.dumps(niches, ensure_ascii=False, indent=2), encoding="utf-8")
+        earlier = json.loads(backup.read_text(encoding="utf-8")) if backup.is_file() else []
+        kept = {n["id"]: n for n in [*earlier, *done]}
+        backup.write_text(json.dumps(list(kept.values()), ensure_ascii=False, indent=2), encoding="utf-8")
         batch = client.batch()
-        for n in niches:
+        for n in done:
             batch.delete(db.col("niches").document(n["id"]))
         batch.commit()
     return summary

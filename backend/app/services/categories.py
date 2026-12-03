@@ -33,8 +33,8 @@ def refresh(client: firestore.Client, connector, translate: Translate | None, no
             changed[cid] = c
     gone = 0
     for cid, c in known.items():
-        if cid in found:
-            continue
+        if cid in found or (c.level == 2 and not feed):
+            continue  # no feeds listed this week says nothing about subcategories
         c.misses += 1
         if c.misses >= MISSES_TO_GONE and c.gone_since is None:
             c.gone_since, gone = now, gone + 1

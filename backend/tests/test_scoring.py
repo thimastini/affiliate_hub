@@ -32,7 +32,7 @@ def test_a_thin_five_star_ranks_below_a_proven_four_six():
 
 
 def test_more_reais_per_sale_ranks_higher():
-    assert score(D("18.89"), 4.9, 1495, D("0.13")) < score(D("39.90"), 4.9, 1495, D("0.26"))
+    assert score(D("39.90"), 4.9, 1495, D("0.13")) < score(D("39.90"), 4.9, 1495, D("0.26"))  # same price band
 
 
 def test_rates_above_fifteen_percent_still_count():

@@ -48,7 +48,7 @@ NO_END = 32503651199  # periodEndTime for an offer with no end date (year 3000)
 
 
 def _end(value) -> datetime | None:
-    return None if not value or int(value) >= NO_END else datetime.fromtimestamp(int(value), UTC)
+    return None if not value or not 0 < int(value) < NO_END else datetime.fromtimestamp(int(value), UTC)  # 0: unset
 
 
 class ShopeeConnector:
