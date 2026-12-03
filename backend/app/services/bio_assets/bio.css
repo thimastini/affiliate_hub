@@ -517,6 +517,9 @@ main.legal {
     grid-template-columns: 13rem minmax(0, 40rem);
     gap: 3.5rem;
   }
+  .sheet > .doc {
+    grid-column: 2; /* the text keeps its column when a section has no headings to index */
+  }
   .index {
     display: block;
     position: sticky;
