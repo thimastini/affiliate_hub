@@ -74,6 +74,37 @@ def test_channel_names_are_normalized():
         telegram.normalize("not a channel!")
 
 
+def test_private_chats_are_found_by_the_address_telegram_web_shows():
+    assert telegram.normalize("https://web.telegram.org/a/#-1001234567890") == "-1001234567890"
+    assert telegram.normalize("web.telegram.org/k/#-1234567890") == "-1234567890"
+    assert telegram.normalize("-123456789") == "-123456789"  # a small private group
+    for invite in ("https://t.me/+UhyFTi01yrl4ZDgx", "t.me/joinchat/AAAAAE"):
+        with pytest.raises(telegram.TelegramError, match="web.telegram.org"):  # bots can't open invite links
+            telegram.normalize(invite)
+
+
+def test_a_private_channel_id_without_its_100_prefix_still_connects(other):
+    """Telegram Web's older version shows a channel as -1234567890; the API knows it as -1001234567890."""
+    tried = []
+
+    def handler(request):
+        method = request.url.path.rsplit("/", 1)[-1]
+        body = json.loads(request.content or b"{}")
+        if method == "getChat":
+            tried.append(body["chat_id"])
+            if body["chat_id"] != "-1001234567890":
+                return httpx.Response(400, json={"ok": False, "description": "Bad Request: chat not found"})
+            return httpx.Response(200, json={"ok": True, "result": {"id": -1001234567890, "title": "Testes", "type": "channel"}})
+        result = {"getMe": {"id": 99, "username": "achadinhos_hub_bot"},
+                  "getChatMember": {"status": "administrator", "can_post_messages": True}}[method]
+        return httpx.Response(200, json={"ok": True, "result": result})
+
+    telegram.connect(other, Settings(**SERVER_KEYS), "web.telegram.org/k/#-1234567890",
+                     httpx.Client(transport=httpx.MockTransport(handler)))
+    assert tried == ["-1234567890", "-1001234567890"]
+    assert telegram.channel(other, Settings(**SERVER_KEYS))["chat_id"] == "-1001234567890"
+
+
 def tg_http(status="administrator", can_post=True, calls=None):
     def handler(request):
         method = request.url.path.rsplit("/", 1)[-1]

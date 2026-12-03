@@ -57,7 +57,13 @@ export function TelegramSettings({ status }: { status: TelegramStatus }) {
                   });
                 }}
               >
-                <p>Digite o @nome do canal ou cole o link t.me/…</p>
+                <p>
+                  Digite o @nome do canal ou cole o link t.me/…. Canal privado: abra-o em{" "}
+                  <a href="https://web.telegram.org/a/" target="_blank" rel="noreferrer" className="font-semibold underline">
+                    web.telegram.org
+                  </a>{" "}
+                  e cole o endereço da página.
+                </p>
                 <div className="flex max-w-md flex-wrap gap-2">
                   <Input
                     value={typed}

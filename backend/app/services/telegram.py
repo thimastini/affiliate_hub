@@ -26,16 +26,24 @@ class TelegramError(Exception):
 
 
 def normalize(typed: str) -> str:
-    """@name, name, t.me/name or a numeric -100… id, as Telegram's API wants it."""
+    """@name, name, t.me/name, a numeric id or Telegram Web's address of a private chat, as Telegram's API wants it."""
     value = typed.strip()
+    if re.match(r"(?:https?://)?(?:t\.me|telegram\.me)/(?:\+|joinchat/)", value):
+        raise TelegramError(
+            "Links de convite não servem: o bot não consegue abrir. Num canal ou grupo privado, abra-o em "
+            "web.telegram.org e cole aqui o endereço da página (termina em #-seguido de números).")
+    web = re.fullmatch(r"(?:https?://)?web\.telegram\.org/[ak]/?#(-\d{5,})", value)
+    if web:
+        value = web.group(1)
     link = re.fullmatch(r"(?:https?://)?(?:t\.me|telegram\.me)/([A-Za-z][A-Za-z0-9_]{4,31})/?", value)
     if link:
         return f"@{link.group(1)}"
     if re.fullmatch(r"@?[A-Za-z][A-Za-z0-9_]{4,31}", value):
         return f"@{value.lstrip('@')}"
-    if re.fullmatch(r"-100\d{5,}", value):
+    if re.fullmatch(r"-\d{5,}", value):
         return value
-    raise TelegramError("Use o @nome do canal (por exemplo @achados_da_ana) ou o link t.me/…")
+    raise TelegramError("Use o @nome do canal (por exemplo @achados_da_ana), o link t.me/… ou, num canal privado, "
+                        "o endereço dele em web.telegram.org.")
 
 
 def _call(settings: Settings, client: httpx.Client, method: str, http_timeout: float | None = None, **params) -> dict:
@@ -64,7 +72,13 @@ def bot_username(settings: Settings, client: httpx.Client) -> str | None:
 def connect(db: Db, settings: Settings, typed: str, client: httpx.Client) -> None:
     chat_id = normalize(typed)
     try:
-        chat = _call(settings, client, "getChat", chat_id=chat_id)
+        try:
+            chat = _call(settings, client, "getChat", chat_id=chat_id)
+        except TelegramError:
+            # Telegram Web's older version shows a channel as -123…; the API knows it as -100123…
+            if not chat_id.startswith("-") or chat_id.startswith("-100"):
+                raise
+            chat = _call(settings, client, "getChat", chat_id=f"-100{chat_id[1:]}")
     except TelegramError as exc:
         raise TelegramError("Não achei esse canal. Confira o @nome e se o bot do hub já é administrador dele.") from exc
     me = _call(settings, client, "getMe")
