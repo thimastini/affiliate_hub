@@ -1,5 +1,7 @@
 """The public link-in-bio page (services/bio.py): static, escaped, only https links."""
 
+import re
+import shutil
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -41,6 +43,23 @@ def test_card_shows_number_price_and_new_badge():
     assert 'id="n42"' in html and "#42</span><em>novo</em>" in html
     assert 'id="n7"' in html and "#7</span><em>" not in html
     assert 'rel="sponsored noopener"' in html and "29<sup>,90</sup>" in html
+
+
+def test_pages_link_their_assets_by_content_so_a_change_skips_the_caches(tmp_path, monkeypatch):
+    """Cloudflare and browsers keep assets for hours: a changed file must get a new URL, an unchanged one keeps it."""
+    assets = tmp_path / "src"
+    shutil.copytree(bio.ASSETS, assets)
+    monkeypatch.setattr(bio, "ASSETS", assets)
+
+    def links():
+        pages = bio.render(bio.DEFAULTS, "instagram", [], NOW) + bio.render_terms(bio.DEFAULTS, NOW)
+        return set(re.findall(r'assets/bio\.(?:css|js)\?v=\w+', pages))
+
+    before = links()
+    assert len(before) == 2 and links() == before
+    (assets / "bio.css").write_text((assets / "bio.css").read_text() + "\n/* changed */\n")
+    after = links()
+    assert len(after) == 2 and after != before and {u for u in after if ".js" in u} <= before
 
 
 def test_copying_for_instagram_puts_the_item_on_the_page(client, did, tmp_path, monkeypatch):  # noqa: F811

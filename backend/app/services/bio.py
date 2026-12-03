@@ -9,6 +9,7 @@ kept up to date when posts go out or drafts change, so rendering the page reads 
 """
 
 import gzip
+import hashlib
 import json
 import logging
 import os
@@ -37,6 +38,12 @@ from app.timeutil import as_utc, now_utc, to_sp
 
 log = logging.getLogger(__name__)
 ASSETS = Path(__file__).with_name("bio_assets")
+
+
+def _asset(name: str) -> str:
+    """An asset's URL path with its content's hash: Cloudflare and browsers keep assets for hours, so a changed
+    file gets a new URL and shows at once."""
+    return f"assets/{name}?v={hashlib.sha256((ASSETS / name).read_bytes()).hexdigest()[:10]}"
 # Each platform's own page, so each keeps its own tracked links: Instagram at "/", video apps at "/video/".
 PAGES = {"instagram": "index.html", "video": "video/index.html"}
 BIO_CHANNELS = tuple(PAGES)
@@ -272,8 +279,8 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 <meta property="og:description" content="{_e(subtitle)}">
 <link rel="icon" href="{base}assets/icon.svg" type="image/svg+xml">
 <link rel="preload" href="{base}assets/display.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{base}assets/bio.css">
-<script src="{base}assets/bio.js" defer></script>
+<link rel="stylesheet" href="{base}{_asset("bio.css")}">
+<script src="{base}{_asset("bio.js")}" defer></script>
 </head>
 <body>
 <main class="page">
@@ -361,7 +368,7 @@ def _legal_page(kind: str, title: str, body: str) -> str:
 <title>{kind}: {title}</title>
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../assets/bio.css">
+<link rel="stylesheet" href="../{_asset("bio.css")}">
 </head>
 <body>
 <main class="legal">
