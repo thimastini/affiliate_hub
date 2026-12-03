@@ -77,6 +77,8 @@ export interface Product {
   score: number | null;
   commission_rate: number | null;
   extra_commission_rate: number | null;
+  /** A draft for it is waiting (pending or approved). Only the list sends this. */
+  has_draft?: boolean;
 }
 
 export type DraftStatus = "pending" | "approved" | "published" | "rejected" | "expired" | "failed";

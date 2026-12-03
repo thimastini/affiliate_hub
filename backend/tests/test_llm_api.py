@@ -141,4 +141,6 @@ def test_draft_a_product_now(client, db, did):
     client.post(f"/api/drafts/{did}/reject")
     body = client.post(f"/api/products/{pid}/draft").json()
     assert body["product_id"] == pid and body["status"] == "pending" and body["has_content"]
+    listed = {p["id"]: p["has_draft"] for p in client.get("/api/products?limit=200").json()["items"]}
+    assert listed[pid] and not all(listed.values())
     assert client.post("/api/products/nope/draft").status_code == 404

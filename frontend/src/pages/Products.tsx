@@ -198,7 +198,7 @@ export default function Products() {
                       </td>
                       <td className={`${td} text-right`}>
                         <div className="flex items-center justify-end gap-1">
-                          {drafted.has(p.id) ? (
+                          {p.has_draft || drafted.has(p.id) ? (
                             <Button asChild size="sm" variant="ghost" className="text-earned">
                               <Link to="/rascunhos">
                                 <Check />

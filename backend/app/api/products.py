@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from app.auth import current_db
 from app.services import bio
 from app.jobs.ingest import product_score
-from app.store import Db, catalog
+from app.store import Db, catalog, drafts
 from app.store.records import Product
 
 router = APIRouter()
@@ -36,7 +36,8 @@ def product_dict(p: Product) -> dict:
 def list_products(niche_id: str | None = None, q: str | None = None, sort: str = "score", limit: int = 50,
                   db: Db = Depends(current_db)):
     total, items = catalog.list_products(db, niche_id=niche_id, q=q, sort=sort, limit=min(limit, 200))
-    return {"total": total, "items": [product_dict(p) for p in items]}
+    waiting = drafts.waiting_product_ids(db)
+    return {"total": total, "items": [{**product_dict(p), "has_draft": p.id in waiting} for p in items]}
 
 
 class ProductPatch(BaseModel):

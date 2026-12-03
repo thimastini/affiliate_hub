@@ -131,7 +131,7 @@ export const usePatchProduct = () =>
 
 /** Drafts one product now, writing its copy before answering (up to ~90 s with slow models). */
 export const useDraftProduct = () =>
-  useInvalidating((id: string) => api.post<Draft>(`/products/${id}/draft`), [["drafts"], ["llmStatus"]]);
+  useInvalidating((id: string) => api.post<Draft>(`/products/${id}/draft`), [["drafts"], ["products"], ["llmStatus"]]);
 
 export type DraftPatch = Partial<{
   headline: string;
