@@ -84,6 +84,20 @@ def test_graphql_error_raises():
     assert sleeps == [1, 2, 4]
 
 
+def test_shopee_system_errors_are_retried():
+    """Shopee answers about 4 in 10 requests with a passing "System Error" (10000); the next try usually works."""
+    sleeps, answers = [], iter([10000, 10000, None])
+
+    def handler(req):
+        code = next(answers)
+        if code:
+            return httpx.Response(200, json={"errors": [{"message": "System Error", "extensions": {"code": code}}]})
+        return gql({"productOfferV2": {"nodes": [], "pageInfo": {"hasNextPage": False}}})
+
+    assert make(handler, sleeps).fetch_offers("x", 1) == ([], False)
+    assert sleeps == [1, 2]
+
+
 def test_non_retryable_error_raises_immediately():
     sleeps = []
 

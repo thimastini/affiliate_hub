@@ -17,6 +17,8 @@ from app.connectors.base import Conversion, Offer
 
 ENDPOINT = "https://open-api.affiliate.shopee.com.br/graphql"
 RATE_LIMIT_CODE = 10030
+SYSTEM_ERROR_CODE = 10000  # Shopee fails a good share of requests with it now and then; the next try usually works
+RETRYABLE = {RATE_LIMIT_CODE, SYSTEM_ERROR_CODE}
 BACKOFF = (1, 2, 4)
 
 
@@ -74,7 +76,7 @@ class ShopeeConnector:
                     error = ShopeeError(err.get("message", "error"), (err.get("extensions") or {}).get("code"))
                 else:
                     return body["data"]
-            if error.code != RATE_LIMIT_CODE or attempt == len(BACKOFF):
+            if error.code not in RETRYABLE or attempt == len(BACKOFF):
                 raise error
             self.sleep(BACKOFF[attempt])
         raise AssertionError("unreachable")
