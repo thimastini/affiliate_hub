@@ -14,13 +14,14 @@ from pathlib import Path
 import httpx
 
 from app import net
-from app.publishers.base import SkipChannel
+from app.publishers.base import SkipChannel, Transient
 
 UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos"
 PARTS = "snippet,status,paidProductPlacementDetails"
 TITLE_MAX = 100  # characters
 DESCRIPTION_MAX = 5000  # bytes
 UPLOAD_TRIES = 3
+PASSING = {"rateLimitExceeded", "userRateLimitExceeded"}
 READABLE = {
     "quotaExceeded": "youtube: the daily upload quota is used up; it resets at midnight Pacific time",
     "uploadLimitExceeded": "youtube: the channel hit YouTube's daily upload limit; try again tomorrow",
@@ -103,5 +104,6 @@ class YouTubePublisher:
         reasons = [e.get("reason") for e in error.get("errors") or []]
         for reason in reasons:
             if reason in READABLE:
-                raise RuntimeError(READABLE[reason])
-        raise RuntimeError(f"youtube upload failed: {error.get('message') or resp.status_code}")
+                raise (Transient if reason in PASSING else RuntimeError)(READABLE[reason])
+        error_type = Transient if resp.status_code in net.TRANSIENT else RuntimeError  # the upload never finished
+        raise error_type(f"youtube upload failed: {error.get('message') or resp.status_code}")

@@ -8,6 +8,7 @@ from pathlib import Path
 import httpx
 
 from app import net
+from app.publishers.base import Transient
 
 log = logging.getLogger(__name__)
 
@@ -90,4 +91,5 @@ class TelegramPublisher:
             self.sleep(wait)
         if (body.get("parameters") or {}).get("migrate_to_chat_id"):
             raise RuntimeError("telegram: the group became a supergroup and got a new address; connect it again in Ajustes")
-        raise RuntimeError(f"telegram {method} failed: {body.get('description') or f'HTTP {resp.status_code}'}")
+        error = Transient if resp.status_code == 429 else RuntimeError  # a 429 was refused, not sent
+        raise error(f"telegram {method} failed: {body.get('description') or f'HTTP {resp.status_code}'}")

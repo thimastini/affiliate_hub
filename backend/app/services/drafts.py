@@ -51,7 +51,8 @@ def approve_draft(db: Db, draft_id: str, when: datetime | None = None, now: date
     draft.status = "approved"
     draft.approved_at = now
     draft.scheduled_for = when or next_free_slot(db, draft.channel, now)
-    return drafts.update(db, draft, "status", "approved_at", "scheduled_for")
+    draft.retries = 0
+    return drafts.update(db, draft, "status", "approved_at", "scheduled_for", "retries")
 
 
 def expire_stale_drafts(db: Db, now: datetime) -> int:

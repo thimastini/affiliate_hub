@@ -14,7 +14,7 @@ from pathlib import Path
 import httpx
 
 from app import net
-from app.publishers.base import SkipChannel
+from app.publishers.base import SkipChannel, Transient
 
 log = logging.getLogger(__name__)
 
@@ -126,7 +126,7 @@ class TikTokInboxPublisher:
             if resp.status_code < 400:
                 return
             if last or not (resp.status_code == 429 or resp.status_code in net.TRANSIENT):
-                raise RuntimeError(f"tiktok upload chunk {which} failed ({resp.status_code})")
+                raise Transient(f"tiktok upload chunk {which} failed ({resp.status_code})")  # nothing published yet
             self.sleep(min(net.retry_after(resp) or net.backoff(attempt), net.BACKOFF_CAP))
 
     def _call(self, path: str, body: dict, headers: dict) -> dict:
@@ -137,7 +137,7 @@ class TikTokInboxPublisher:
             if error.get("code") == "unaudited_client_can_only_post_to_private_accounts":
                 raise RuntimeError("tiktok: set your TikTok account to private; unaudited apps can only post to private accounts")
             if error.get("code") in LIMITS:
-                raise RuntimeError(LIMITS[error["code"]])
+                raise (Transient if error["code"] == "rate_limit_exceeded" else RuntimeError)(LIMITS[error["code"]])
             detail = " ".join(str(x) for x in (error.get("code"), error.get("message")) if x) or resp.status_code
             raise RuntimeError(f"tiktok {path} failed: {detail}")
         return payload["data"]

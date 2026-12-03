@@ -1,7 +1,9 @@
 from datetime import datetime, timedelta
 
+import httpx
+
 from app.connectors.base import Connector
-from app.publishers.base import Publisher, SkipChannel
+from app.publishers.base import Publisher, SkipChannel, Transient
 from app.services import bio, compose, formats, media, soundtrack
 from app.services.drafts import PRICE_MAX_AGE, posting_window
 from app.services.links import MANUAL, new_post
@@ -11,6 +13,10 @@ from app.timeutil import as_utc, to_sp
 
 # How late a run may still publish the closing-hour slot (cron runs every 5 min; covers a restart too).
 LAST_SLOT_GRACE = timedelta(minutes=15)
+# A draft whose every failure posted nothing (a rate limit, a connection that never opened) goes out again after these.
+RETRY_AFTER = (timedelta(minutes=15), timedelta(hours=1), timedelta(hours=4))
+# The request never reached the platform. A read timeout may have posted, so it isn't here.
+NEVER_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
 
 
 def slot_open(db: Db, now: datetime) -> bool:
@@ -31,8 +37,9 @@ def slot_open(db: Db, now: datetime) -> bool:
 def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], now: datetime) -> int:
     """Publish the next due, approved draft to every automatic channel (Telegram, Pinterest...).
 
-    Each channel gets its own post and tracked link. If a channel fails, the draft becomes "failed" so it
-    can't block the queue; approving it again retries only the channels it hasn't reached yet.
+    Each channel gets its own post and tracked link. If a channel fails for a passing reason that posted nothing,
+    the draft is tried again later (RETRY_AFTER); otherwise it becomes "failed" so it can't block the queue.
+    Either way a retry, automatic or by approving again, goes only to the channels it hasn't reached yet.
     Returns how many posts went out (one draft per run), so the caller knows to rebuild the link page.
     """
     if not slot_open(db, now):
@@ -52,7 +59,7 @@ def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], 
     if draft is None:
         return 0
     files = media.publishable(db.uid, draft)
-    errors, sent = [], 0
+    errors, sent, passing = [], 0, True
     for channel, publisher in publishers.items():
         if any(p.external_post_id != MANUAL for p in posts.for_draft(db, draft.id, channel)):
             continue  # already out on this channel (a retry after another channel failed)
@@ -61,10 +68,15 @@ def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], 
             continue  # nothing in a format this person allows on this channel; not a failure
         _, channel_files, image_url = chosen
         post = new_post(db, draft, product, channel, now)  # numbered before any network call
+        sub_ids = [publisher.channel_code, str(post.number)]
         try:
-            sub_ids = [publisher.channel_code, str(post.number)]
             # A link the owner typed wins; it isn't tracked by our sub-ID.
             link = draft.link_override or connector.make_link(product.url, sub_ids)
+        except Exception as exc:  # nothing was posted yet
+            posts.delete(db, post.number)
+            errors.append(f"{channel}: {exc}")
+            continue
+        try:
             text, extra = compose.for_channel(channel, draft, product, link)
             kwargs = {**extra, **({"files": channel_files} if channel_files else {})}
             external_id = publisher.publish(text, image_url, **kwargs)
@@ -74,6 +86,7 @@ def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], 
         except Exception as exc:
             posts.delete(db, post.number)
             errors.append(f"{channel}: {exc}")
+            passing = passing and isinstance(exc, (Transient, *NEVER_SENT))
             continue
         post.sub_id, post.link, post.external_post_id = "-".join(sub_ids), link, external_id
         posts.update(db, post)
@@ -82,10 +95,15 @@ def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], 
     if sent:
         update_user(db, {"last_auto_post_at": now})
         draft.last_published_at = now
-    draft.status = "failed" if errors else "published"
-    drafts.update(db, draft, "status", "last_published_at")
+    retry = bool(errors) and passing and draft.retries < len(RETRY_AFTER)
+    if retry:
+        draft.scheduled_for = now + RETRY_AFTER[draft.retries]
+        draft.retries += 1
+    draft.status = "approved" if retry else "failed" if errors else "published"
+    drafts.update(db, draft, "status", "last_published_at", "scheduled_for", "retries")
     if draft.status == "published":  # its music can't change any more: only the published video stays
         soundtrack.discard(media.media_root(db.uid) / draft.id)
     if errors:
-        raise RuntimeError("; ".join(errors))
+        note = f" (trying again at {to_sp(draft.scheduled_for):%H:%M})" if retry else ""
+        raise RuntimeError("; ".join(errors) + note)
     return sent

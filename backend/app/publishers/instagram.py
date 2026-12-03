@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 
 from app import net
-from app.publishers.base import SkipChannel
+from app.publishers.base import SkipChannel, Transient
 from app.services import meta
 from app.services.meta import GRAPH, STATUS_WAITS
 
@@ -83,7 +83,7 @@ class InstagramPublisher:
             if wait is None:
                 break
             self.sleep(wait)
-        raise RuntimeError("instagram: media still processing after waiting; try publishing again")
+        raise Transient("instagram: media still processing after waiting; the hub tries again later")
 
     def _post(self, path: str, **fields) -> dict:
         return self._check(self.client.post(f"{GRAPH}/{path}", data={**fields, "access_token": self.token}))

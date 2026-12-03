@@ -9,6 +9,7 @@ from app.jobs.conversions import import_conversions
 from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers
 from app.jobs.publishing import publish_due
+from app.publishers.base import Transient
 from app.publishers.telegram import TelegramPublisher
 from app.services.drafts import approve_draft, next_free_slot
 from app.services.earnings import earnings
@@ -32,6 +33,8 @@ class RecordingPublisher:
         self.sent, self.fail = [], fail
 
     def publish(self, text, image_url, **kwargs):
+        if isinstance(self.fail, Exception):
+            raise self.fail
         if self.fail:
             raise RuntimeError("telegram down")
         self.sent.append(text)
@@ -141,6 +144,61 @@ def test_publish_failure_marks_only_that_draft_failed(person, drafts):
     assert sorted(d.status for d in all_drafts(person)) == ["approved", "approved", "failed"]
 
 
+def due_draft(person, drafts):
+    """One draft due now; the rest wait a month, so each run picks this one."""
+    for d in drafts[1:]:
+        approve_draft(person, d.id, when=NOW + timedelta(days=30))
+    return approve_draft(person, drafts[0].id, when=NOW - timedelta(minutes=10))
+
+
+def test_a_passing_failure_is_tried_again_later_then_gives_up(person, drafts):
+    """Nothing was posted (a rate limit, a dropped connection): the draft keeps its turn a few more times."""
+    first = due_draft(person, drafts)
+    pub = RecordingPublisher(fail=Transient("telegram: rate limit"))
+    run_at = NOW
+    for waited in (15, 60, 240):
+        with pytest.raises(RuntimeError, match="trying again"):
+            publish_due(person, FixtureConnector(), {"telegram": pub}, run_at)
+        d = store.get(person, first.id)
+        assert d.status == "approved" and d.scheduled_for.replace(tzinfo=UTC) == run_at + timedelta(minutes=waited)
+        run_at = d.scheduled_for.replace(tzinfo=UTC)
+    with pytest.raises(RuntimeError) as raised:
+        publish_due(person, FixtureConnector(), {"telegram": pub}, run_at)
+    assert "trying again" not in str(raised.value)
+    assert store.get(person, first.id).status == "failed" and all_posts(person) == []
+
+
+def test_a_failure_that_may_have_posted_is_not_tried_again(person, drafts):
+    first = due_draft(person, drafts)
+    with pytest.raises(RuntimeError):
+        publish_due(person, FixtureConnector(), {"telegram": RecordingPublisher(fail=httpx.ReadTimeout("slow"))}, NOW)
+    assert store.get(person, first.id).status == "failed"
+
+
+def test_a_connection_that_never_opened_or_a_link_that_failed_is_tried_again(person, drafts):
+    first = due_draft(person, drafts)
+    with pytest.raises(RuntimeError, match="trying again"):
+        publish_due(person, FixtureConnector(), {"telegram": RecordingPublisher(fail=httpx.ConnectError("refused"))}, NOW)
+    assert store.get(person, first.id).status == "approved"
+
+    class NoLink(FixtureConnector):
+        def make_link(self, product_url, sub_ids):
+            raise RuntimeError("shopee: System Error (code 10000)")
+
+    later = store.get(person, first.id).scheduled_for.replace(tzinfo=UTC)
+    with pytest.raises(RuntimeError, match="trying again"):
+        publish_due(person, NoLink(), {"telegram": RecordingPublisher()}, later)
+    assert store.get(person, first.id).retries == 2
+
+
+def test_approving_again_starts_the_retries_over(person, drafts):
+    first = due_draft(person, drafts)
+    with pytest.raises(RuntimeError):
+        publish_due(person, FixtureConnector(), {"telegram": RecordingPublisher(fail=Transient("x"))}, NOW)
+    assert approve_draft(person, first.id, when=NOW).retries == 0
+    assert store.get(person, first.id).retries == 0
+
+
 def test_publish_never_sends_a_price_older_than_48h(person, drafts):
     approve_all_due(person, drafts)
     for p in catalog.list_products(person, limit=100)[1]:
@@ -219,7 +277,7 @@ def test_telegram_long_waits_gateway_pages_and_upgraded_groups_fail_clearly():
 
     slow = httpx.Response(429, json={"ok": False, "description": "Too Many Requests: retry after 900",
                                      "parameters": {"retry_after": 900}})
-    with pytest.raises(RuntimeError, match="retry after 900"):
+    with pytest.raises(Transient, match="retry after 900"):  # Telegram didn't send it: the hub tries later
         pub(slow).publish("x", None)
     with pytest.raises(RuntimeError, match="HTTP 502"):
         pub(httpx.Response(502, text="<html>Bad Gateway</html>")).publish("x", None)

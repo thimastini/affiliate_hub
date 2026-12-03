@@ -20,6 +20,7 @@ import httpx
 
 from app import net
 from app.config import NAME_TIMEOUT, Settings
+from app.publishers.base import Transient
 from app.store import Db
 from app.store.users import get_secret, put_oauth_state, put_secret, take_oauth_state
 
@@ -83,7 +84,7 @@ def check(resp: httpx.Response, channel: str, relogin: str) -> dict:
     if err.get("code") in THROTTLED:  # calling again now only extends the block
         minutes = _regain_minutes(resp)
         when = f"it works again in about {minutes} min" if minutes else "the next post will try again"
-        raise RuntimeError(f"{channel}: Meta's rate limit was reached; {when}")
+        raise Transient(f"{channel}: Meta's rate limit was reached; {when}")
     raise RuntimeError(f"{channel}: {err.get('error_user_msg') or err.get('message') or f'HTTP {resp.status_code}'}")
 
 

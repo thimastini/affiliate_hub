@@ -60,6 +60,7 @@ class Draft:
     ai_cost: float = 0.0  # sum of this draft's AI call costs (kept here so lists don't look it up)
     last_published_at: datetime | None = None  # the latest automatic post
     shared: bool = False  # a post (a handed-out link) exists: the 90-day cleanup keeps the draft
+    retries: int = 0  # automatic retries after passing failures since it was last approved
 
 
 @dataclass

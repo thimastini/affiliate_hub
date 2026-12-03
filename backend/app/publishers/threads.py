@@ -14,7 +14,7 @@ from pathlib import Path
 import httpx
 
 from app import net
-from app.publishers.base import SkipChannel
+from app.publishers.base import SkipChannel, Transient
 from app.services import meta
 from app.services.meta import STATUS_WAITS
 from app.services.threads import GRAPH
@@ -86,7 +86,7 @@ class ThreadsPublisher:
             if wait is None:
                 break
             self.sleep(wait)
-        raise RuntimeError("threads: media still processing after waiting; try publishing again")
+        raise Transient("threads: media still processing after waiting; the hub tries again later")
 
     def _post(self, path: str, **fields) -> dict:
         return self._check(self.client.post(f"{GRAPH}/{path}", data={**fields, "access_token": self.token}))
