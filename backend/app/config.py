@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     media_dir: str = "./data/media"
     # Server-side files that aren't media, such as each person's link-page item list (data_dir/bio/<uid>.json).
     data_dir: str = "./data"
-    # The SQLite file holding everything; empty: data_dir/hub.db.
+    # The SQLite file holding everything; empty: data_dir/store.db.
     database_path: str | None = None
     # The switch from Firestore: copy its data at the first start (an empty database). Removed after the switch.
     import_from_firestore: bool = False

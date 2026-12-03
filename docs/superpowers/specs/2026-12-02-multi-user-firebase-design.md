@@ -1,5 +1,7 @@
 # Multi-user hub on Firebase: design
 
+> **Update 2026-12-03:** the data moved from Firestore to a local SQLite file; Firebase stays for sign-in only. See `2026-12-03-local-sqlite-design.md`.
+
 Status: draft for approval, 2026-12-02. Firebase project: `fid-affiliate-hub` (created).
 
 ## Intent

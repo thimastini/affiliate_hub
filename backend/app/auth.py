@@ -26,9 +26,9 @@ _checked: dict[str, tuple[float, dict]] = {}  # sha256(cookie) -> (when it expir
 
 @lru_cache
 def get_db() -> docs.Client:
-    """The one SQLite file: DATABASE_PATH, or hub.db in the data folder."""
+    """The one SQLite file: DATABASE_PATH, or store.db in the data folder (hub.db there is the old pre-Firestore file)."""
     settings = get_settings()
-    path = Path(settings.database_path or Path(settings.data_dir) / "hub.db")
+    path = Path(settings.database_path or Path(settings.data_dir) / "store.db")
     path.parent.mkdir(parents=True, exist_ok=True)
     return docs.Client(path)
 

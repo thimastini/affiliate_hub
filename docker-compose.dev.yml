@@ -6,7 +6,6 @@ services:
     working_dir: /app
     volumes:
       - ./backend:/app
-      - ./firestore.indexes.json:/firestore.indexes.json  # test_store_core and scripts.write_indexes read it at the repo root
       - backend_venv:/venv
       - uv_cache:/root/.cache/uv
     env_file:
@@ -17,8 +16,8 @@ services:
       UV_LINK_MODE: copy
       WATCHFILES_FORCE_POLLING: "true"
       TZ: America/Sao_Paulo
-      # Local runs use the Firebase emulators (test accounts only), never the real project.
-      FIRESTORE_EMULATOR_HOST: emulators:8080
+      # Local sign-in uses the Firebase Auth emulator (test accounts only), never the real project.
+      # The data is a SQLite file at backend/data/store.db.
       FIREBASE_AUTH_EMULATOR_HOST: emulators:9099
       GOOGLE_CLOUD_PROJECT: demo-fid-affiliate-hub
       # The browser talks to the Vite dev server, which proxies /api here: writes come from that origin.
@@ -28,25 +27,20 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     command: uv run uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload
-    # The emulators take a minute to start (Java install); until then startup fails and is retried.
+    # The Auth emulator takes a little while to start; until then sign-in fails and is retried.
     restart: on-failure
     depends_on:
       - emulators
 
   emulators:
-    image: node:24-trixie-slim  # trixie ships Java 21, which the Firestore emulator needs
+    image: node:24-trixie-slim
     working_dir: /work
     volumes:
       - ./firebase.json:/work/firebase.json:ro
-      - ./firestore.rules:/work/firestore.rules:ro
-      - ./firestore.indexes.json:/work/firestore.indexes.json:ro
       - firebase_cache:/root/.cache/firebase
-    command: >
-      sh -c "apt-get update -qq && apt-get install -y -qq openjdk-21-jre-headless >/dev/null &&
-             npx -y firebase-tools@15 emulators:start --only auth,firestore --project demo-fid-affiliate-hub"
+    command: npx -y firebase-tools@15 emulators:start --only auth --project demo-fid-affiliate-hub
     ports:
       - "127.0.0.1:9099:9099"
-      - "127.0.0.1:8080:8080"
 
   frontend:
     image: node:24-slim

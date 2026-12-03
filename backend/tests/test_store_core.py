@@ -40,3 +40,13 @@ def test_every_declared_query_gets_an_index(fs, tmp_path):
     names = {r[0] for r in sqlite3.connect(tmp_path / "hub.db").execute("SELECT name FROM sqlite_master WHERE type='index'")}
     missing = [q for q in base.INDEXES if "ix_" + "_".join([q[0], *(f for f, _ in q[1])]) not in names]
     assert base.INDEXES and not missing
+
+
+def test_the_database_file_never_reuses_the_old_hub_db(tmp_path, monkeypatch):
+    """data/hub.db is the pre-Firestore SQLAlchemy file, with its own niches and conversions tables: leave it be."""
+    from app.auth import get_db
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "data_dir", str(tmp_path / "d"))
+    monkeypatch.setattr(get_settings(), "database_path", None)
+    assert get_db.__wrapped__().path == str(tmp_path / "d" / "store.db")
