@@ -65,6 +65,8 @@ class PinterestPublisher:
         resp = self.client.post(f"{self.base}/pins", json=body, headers={"Authorization": f"Bearer {self.get_token()}"})
         if resp.status_code == 401:
             raise RuntimeError(unauthorized_reason(resp))
+        if resp.status_code == 429:  # turned away for rate, so not made: the next post tries again
+            raise RuntimeError("pinterest: Pinterest's rate limit was reached; the next post will try again")
         if resp.status_code == 403 and "PINNER_DATA_ACCESS_DENIED" in resp.text:
             raise RuntimeError("pinterest: this account can't be used by the app yet; switch it to a Pinterest business account")
         if resp.status_code >= 400:

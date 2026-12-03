@@ -27,10 +27,14 @@ SETTINGS = Settings(tiktok_client_key="ck", tiktok_client_secret="cs", hub_url="
 
 
 def test_chunk_plan_follows_tiktok_rules():
+    mb = 1024 * 1024
     assert chunk_plan(3_000_000) == (3_000_000, 1)  # under 5 MB: whole
-    size, count = chunk_plan(50_000_123)
-    assert size == CHUNK and count == 50_000_123 // CHUNK  # rounded down; the last chunk takes the rest
-    assert 50_000_123 - size * (count - 1) <= 128 * 1024 * 1024
+    # TikTok counts chunks as floor(size / chunk_size), at least 1: a 7 MB video can't be "one 10 MB chunk".
+    assert chunk_plan(7 * mb) == (7 * mb, 1)
+    assert chunk_plan(64 * mb) == (64 * mb, 1)  # whole up to 64 MB
+    size, count = chunk_plan(150_000_123)
+    assert size == CHUNK and count == 150_000_123 // CHUNK  # rounded down; the last chunk takes the rest
+    assert 150_000_123 - size * (count - 1) <= 128 * mb
 
 
 def test_inbox_video_is_initialised_then_uploaded_in_ranges(tmp_path):
@@ -51,6 +55,38 @@ def test_inbox_video_is_initialised_then_uploaded_in_ranges(tmp_path):
     assert init[1] == "/v2/post/publish/inbox/video/init/" and init[2]["authorization"] == "Bearer tok"
     assert json.loads(init[3])["source_info"] == {"source": "FILE_UPLOAD", "video_size": len(MP4), "chunk_size": len(MP4), "total_chunk_count": 1}
     assert put[0] == "PUT" and put[2]["content-range"] == f"bytes 0-{len(MP4) - 1}/{len(MP4)}"
+
+
+def test_a_failed_chunk_is_sent_again(tmp_path):
+    """An upload chunk is the same bytes at the same range: safe to send twice."""
+    ranges, sleeps = [], []
+
+    def handler(req):
+        if req.method == "POST":
+            return httpx.Response(200, json={"data": {"publish_id": "v1", "upload_url": "https://up.example/u"},
+                                             "error": {"code": "ok"}})
+        ranges.append(req.headers["content-range"])
+        return httpx.Response(503 if len(ranges) == 1 else 201)
+
+    v = tmp_path / "v.mp4"
+    v.write_bytes(MP4)
+    pub = TikTokInboxPublisher(lambda: "tok", True, lambda p: None, sleep=sleeps.append,
+                               client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert pub.publish("x", None, files=[("video", v, "video/mp4")]) == "v1"
+    assert len(ranges) == 2 and ranges[0] == ranges[1] and len(sleeps) == 1
+
+
+@pytest.mark.parametrize("status,code,says", [
+    (429, "rate_limit_exceeded", "rate limit"),
+    (403, "spam_risk_too_many_posts", "daily post limit"),
+])
+def test_tiktok_limits_read_plainly(tmp_path, status, code, says):
+    v = tmp_path / "v.mp4"
+    v.write_bytes(MP4)
+    pub = TikTokInboxPublisher(lambda: "tok", True, lambda p: None, client=httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(status, json={"error": {"code": code, "message": "x"}}))))
+    with pytest.raises(RuntimeError, match=says):
+        pub.publish("x", None, files=[("video", v, "video/mp4")])
 
 
 def test_inbox_photos_go_by_public_url_as_a_draft(tmp_path):

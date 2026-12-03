@@ -13,6 +13,7 @@ from pathlib import Path
 import httpx
 
 from app.publishers.base import SkipChannel
+from app.services import meta
 from app.services.meta import GRAPH, VERSION
 
 VIDEO_TYPES = ("video/mp4", "video/quicktime")
@@ -64,10 +65,4 @@ class FacebookPublisher:
 
     @staticmethod
     def _check(resp: httpx.Response) -> dict:
-        data = resp.json() if resp.content else {}
-        if resp.status_code >= 400 or "error" in data:
-            err = data.get("error") or {}
-            if err.get("code") == 190:  # the token was revoked or the person removed the app
-                raise RuntimeError("facebook: the Meta login was revoked; connect Instagram and Facebook again in Ajustes")
-            raise RuntimeError(f"facebook: {err.get('error_user_msg') or err.get('message') or resp.status_code}")
-        return data
+        return meta.check(resp, "facebook", "the Meta login was revoked; connect Instagram and Facebook again in Ajustes")

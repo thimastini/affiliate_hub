@@ -146,6 +146,38 @@ def test_quota_errors_read_plainly(tmp_path):
         _publisher(up).publish("x", None, files=[("video", v, "video/mp4")])
 
 
+def test_an_interrupted_upload_resumes_where_it_stopped(tmp_path):
+    """Google's resumable-upload protocol: ask how much arrived (308 + Range), then send the rest."""
+    v = tmp_path / "v.mp4"
+    v.write_bytes(bytes(range(256)) * 4)
+    puts, sleeps = [], []
+
+    def handler(req):
+        if req.method == "POST":
+            return httpx.Response(200, headers={"Location": "https://upload.example/session1"})
+        puts.append(req)
+        sent = req.headers.get("content-range")
+        if sent == "bytes */1024":
+            return httpx.Response(308, headers={"Range": "bytes=0-399"})
+        if sent is None:
+            return httpx.Response(503)
+        return httpx.Response(201, json={"id": "yt_2"})
+
+    pub = YouTubePublisher(lambda: "tok", True, sleep=sleeps.append, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert pub.publish("x", None, files=[("video", v, "video/mp4")]) == "yt_2"
+    resumed = puts[-1]
+    assert resumed.headers["content-range"] == "bytes 400-1023/1024" and resumed.content == v.read_bytes()[400:]
+    assert len(sleeps) == 1
+
+
+def test_rate_limits_read_plainly(tmp_path):
+    v = tmp_path / "v.mp4"
+    v.write_bytes(b"x")
+    up = Upload(403, {"error": {"code": 403, "message": "rate", "errors": [{"reason": "rateLimitExceeded"}]}})
+    with pytest.raises(RuntimeError, match="too many requests"):
+        _publisher(up).publish("x", None, files=[("video", v, "video/mp4")])
+
+
 def test_context_adds_youtube_only_when_connected_and_switched_on(db):
     s = Settings(youtube_client_id="cid", youtube_client_secret="csec")
     assert "youtube" not in make_context(s, db).publishers

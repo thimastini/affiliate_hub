@@ -9,6 +9,7 @@ After the login the hub checks what it actually got, per channel: the account or
 post on it (debug_token's granular_scopes). Tokens are kept in private settings and never returned by the API.
 """
 
+import json
 import logging
 import secrets
 import time
@@ -17,6 +18,7 @@ from urllib.parse import urlencode
 
 import httpx
 
+from app import net
 from app.config import NAME_TIMEOUT, Settings
 from app.store import Db
 from app.store.users import get_secret, put_oauth_state, put_secret, take_oauth_state
@@ -30,6 +32,11 @@ log = logging.getLogger(__name__)
 NAME_TTL = 600
 _names: dict[tuple[str, str], tuple[float, dict]] = {}
 PUBLISH_SCOPE = {"instagram": "instagram_content_publish", "facebook": "pages_manage_posts"}
+# Rate limits (Graph API rate limiting doc): app, user, Page, custom, and each product's business use case.
+THROTTLED = {4, 17, 32, 613, *range(80001, 80015)}
+# Seconds between checks of an upload Meta is processing: about once a minute for up to 5 minutes, as Meta asks,
+# after a few quick ones since photos are usually ready at once. Threads works the same way.
+STATUS_WAITS = (5, 10, 15, 30, 60, 60, 60, 60)
 
 
 class MetaError(Exception):
@@ -53,6 +60,31 @@ def start_login(db: Db, settings: Settings) -> str:
              "redirect_uri": redirect_uri(settings), "response_type": "code",
              "override_default_response_type": "true", "prompt": "login", "state": state}
     return f"{DIALOG_URL}?{urlencode(query)}"
+
+
+def _regain_minutes(resp: httpx.Response) -> int | None:
+    """How long until Meta lets calls through again, from the X-Business-Use-Case-Usage header."""
+    try:
+        usage = json.loads(resp.headers.get("X-Business-Use-Case-Usage") or "{}")
+        waits = [int(e.get("estimated_time_to_regain_access") or 0) for entries in usage.values() for e in entries]
+    except (ValueError, TypeError, AttributeError):
+        return None
+    return max(waits, default=0) or None
+
+
+def check(resp: httpx.Response, channel: str, relogin: str) -> dict:
+    """A Graph API answer (Instagram, Facebook or Threads), or an error the person can act on."""
+    data = net.json_body(resp)  # a gateway error page has no JSON
+    if resp.status_code < 400 and "error" not in data:
+        return data
+    err = data["error"] if isinstance(data.get("error"), dict) else {}
+    if err.get("code") == 190:  # the token was revoked or the person removed the app
+        raise RuntimeError(f"{channel}: {relogin}")
+    if err.get("code") in THROTTLED:  # calling again now only extends the block
+        minutes = _regain_minutes(resp)
+        when = f"it works again in about {minutes} min" if minutes else "the next post will try again"
+        raise RuntimeError(f"{channel}: Meta's rate limit was reached; {when}")
+    raise RuntimeError(f"{channel}: {err.get('error_user_msg') or err.get('message') or f'HTTP {resp.status_code}'}")
 
 
 def _json(resp: httpx.Response) -> dict:

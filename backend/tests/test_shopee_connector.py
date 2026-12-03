@@ -98,6 +98,36 @@ def test_shopee_system_errors_are_retried():
     assert sleeps == [1, 2]
 
 
+def test_gateway_errors_and_dropped_connections_are_retried():
+    """Every Shopee call is a read (or a short link, harmless to make twice), so it is safe to repeat."""
+    sleeps, answers = [], iter(["dropped", 503, None])
+
+    def handler(req):
+        answer = next(answers)
+        if answer == "dropped":
+            raise httpx.RemoteProtocolError("Server disconnected without sending a response", request=req)
+        if answer:
+            return httpx.Response(answer, text="<html>busy</html>")
+        return gql({"productOfferV2": {"nodes": [], "pageInfo": {"hasNextPage": False}}})
+
+    assert make(handler, sleeps).fetch_offers("x", 1) == ([], False)
+    assert sleeps == [1, 2]
+
+
+def test_a_refused_or_timed_out_request_is_not_repeated():
+    """A timeout already took 20 s; repeating it on the ~100 calls of a daily search could take hours."""
+    sleeps = []
+    with pytest.raises(httpx.HTTPStatusError):
+        make(lambda r: httpx.Response(400, text="bad"), sleeps).fetch_offers("x", 1)
+
+    def slow(req):
+        raise httpx.ReadTimeout("slow", request=req)
+
+    with pytest.raises(httpx.ReadTimeout):
+        make(slow, sleeps).fetch_offers("x", 1)
+    assert sleeps == []
+
+
 def test_non_retryable_error_raises_immediately():
     sleeps = []
 

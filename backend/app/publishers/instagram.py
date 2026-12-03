@@ -14,8 +14,10 @@ from pathlib import Path
 
 import httpx
 
+from app import net
 from app.publishers.base import SkipChannel
-from app.services.meta import GRAPH
+from app.services import meta
+from app.services.meta import GRAPH, STATUS_WAITS
 
 CAPTION_MAX = 2200
 MAX_ITEMS = 20
@@ -27,10 +29,10 @@ class InstagramPublisher:
 
     def __init__(self, get_token: Callable[[], str], user_id: str, enabled: bool,
                  public_url: Callable[[Path], str | None], client: httpx.Client | None = None,
-                 poll_seconds: float = 10, poll_tries: int = 30, sleep: Callable[[float], None] = time.sleep):
+                 sleep: Callable[[float], None] = time.sleep):
         self.get_token, self.user_id, self.enabled, self.public_url = get_token, user_id, enabled, public_url
         self.client = client or httpx.Client(timeout=60)
-        self.poll_seconds, self.poll_tries, self.sleep = poll_seconds, poll_tries, sleep
+        self.sleep = sleep
 
     def publish(self, text: str, image_url: str | None, files=None, **_) -> str:
         files = files or []
@@ -65,16 +67,22 @@ class InstagramPublisher:
         return self._post(f"{self.user_id}/media", **fields)["id"]
 
     def _wait(self, container: str) -> None:
-        """Meta processes uploads in the background; publishing works once the container is FINISHED."""
-        for _ in range(self.poll_tries):
-            status = self._check(self.client.get(f"{GRAPH}/{container}",
-                                                 params={"fields": "status_code", "access_token": self.token}))
-            code = status.get("status_code")
-            if code in ("FINISHED", "PUBLISHED"):
-                return
-            if code in ("ERROR", "EXPIRED"):
-                raise RuntimeError(f"instagram: media processing {code.lower()} (check the file's format and size)")
-            self.sleep(self.poll_seconds)
+        """Meta processes uploads in the background; publishing works once the container is FINISHED. A check
+        that fails on Meta's side or on the way is a read: it's just made again at the next step."""
+        for wait in (*STATUS_WAITS, None):
+            try:
+                resp = self.client.get(f"{GRAPH}/{container}", params={"fields": "status_code", "access_token": self.token})
+            except httpx.TransportError:
+                resp = None
+            if resp is not None and resp.status_code not in net.TRANSIENT:
+                code = self._check(resp).get("status_code")
+                if code in ("FINISHED", "PUBLISHED"):
+                    return
+                if code in ("ERROR", "EXPIRED"):
+                    raise RuntimeError(f"instagram: media processing {code.lower()} (check the file's format and size)")
+            if wait is None:
+                break
+            self.sleep(wait)
         raise RuntimeError("instagram: media still processing after waiting; try publishing again")
 
     def _post(self, path: str, **fields) -> dict:
@@ -82,8 +90,4 @@ class InstagramPublisher:
 
     @staticmethod
     def _check(resp: httpx.Response) -> dict:
-        data = resp.json() if resp.content else {}
-        if resp.status_code >= 400 or "error" in data:
-            err = data.get("error") or {}
-            raise RuntimeError(f"instagram: {err.get('error_user_msg') or err.get('message') or resp.status_code}")
-        return data
+        return meta.check(resp, "instagram", "the Meta login was revoked; connect Instagram and Facebook again in Ajustes")

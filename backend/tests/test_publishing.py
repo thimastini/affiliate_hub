@@ -193,6 +193,42 @@ def test_telegram_error_raises():
         pub.publish("x", None)
 
 
+def test_telegram_waits_as_long_as_it_is_told_then_sends(tmp_path):
+    """A 429 means Telegram didn't send it; parameters.retry_after says when to try again."""
+    photo = tmp_path / "a.jpg"
+    photo.write_bytes(b"PHOTO-BYTES")
+    bodies, sleeps = [], []
+
+    def handler(req):
+        bodies.append(req.content)
+        if len(bodies) == 1:
+            return httpx.Response(429, json={"ok": False, "error_code": 429, "description": "Too Many Requests: retry after 3",
+                                             "parameters": {"retry_after": 3}})
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 7}})
+
+    pub = TelegramPublisher("tok", "@ch", enabled=True, sleep=sleeps.append,
+                            client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert pub.publish("x", None, files=[("image", photo, "image/jpeg")]) == "7"
+    assert sleeps == [3] and all(b"PHOTO-BYTES" in b for b in bodies)  # the file is sent again in full
+
+
+def test_telegram_long_waits_gateway_pages_and_upgraded_groups_fail_clearly():
+    def pub(response):
+        return TelegramPublisher("tok", "@ch", enabled=True, sleep=lambda s: 1 / 0,
+                                 client=httpx.Client(transport=httpx.MockTransport(lambda r: response)))
+
+    slow = httpx.Response(429, json={"ok": False, "description": "Too Many Requests: retry after 900",
+                                     "parameters": {"retry_after": 900}})
+    with pytest.raises(RuntimeError, match="retry after 900"):
+        pub(slow).publish("x", None)
+    with pytest.raises(RuntimeError, match="HTTP 502"):
+        pub(httpx.Response(502, text="<html>Bad Gateway</html>")).publish("x", None)
+    upgraded = httpx.Response(400, json={"ok": False, "description": "Bad Request: group chat was upgraded to a supergroup chat",
+                                         "parameters": {"migrate_to_chat_id": -1001234}})
+    with pytest.raises(RuntimeError, match="connect it again"):
+        pub(upgraded).publish("x", None)
+
+
 def add_conv(person, program, order, sub_id, commission, status="completed", when=NOW, post=None):
     posts.save_conversion(person, ConvRow(
         id="", program=program, external_order_id=order, sub_id=sub_id, order_value=Decimal("50"),

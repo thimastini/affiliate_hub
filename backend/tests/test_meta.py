@@ -1,5 +1,6 @@
 """Instagram and Facebook: one Meta login, what it got per channel, the publishers, wiring."""
 
+import json
 import time
 from urllib.parse import parse_qs, urlparse
 
@@ -179,6 +180,47 @@ def test_processing_errors_and_graph_errors_surface(tmp_path):
     with pytest.raises(RuntimeError, match="Imagem inválida"):
         _publisher(bad).publish("x", "https://img")
 
+
+
+def test_meta_rate_limits_say_when_posting_works_again():
+    usage = json.dumps({"1784": [{"type": "instagram", "call_count": 100, "estimated_time_to_regain_access": 12}]})
+    throttled = lambda r: httpx.Response(400, headers={"X-Business-Use-Case-Usage": usage},
+                                         json={"error": {"code": 80002, "message": "There have been too many calls"}})
+    with pytest.raises(RuntimeError, match="rate limit.*12 min"):
+        _publisher(throttled).publish("x", "https://img")
+    app_limit = lambda r: httpx.Response(403, json={"error": {"code": 4, "message": "Application request limit reached"}})
+    with pytest.raises(RuntimeError, match="rate limit"):
+        _fb(app_limit).publish("x", "https://img")
+
+
+def test_gateway_pages_and_a_revoked_instagram_login_read_plainly():
+    with pytest.raises(RuntimeError, match="HTTP 502"):
+        _publisher(lambda r: httpx.Response(502, text="<html>Bad Gateway</html>")).publish("x", "https://img")
+    revoked = lambda r: httpx.Response(400, json={"error": {"code": 190, "message": "Invalid OAuth access token"}})
+    with pytest.raises(RuntimeError, match="connect Instagram and Facebook again"):
+        _publisher(revoked).publish("x", "https://img")
+
+
+def test_processing_is_checked_about_once_a_minute_for_five_minutes():
+    """Meta asks for status checks about once a minute, for no more than 5 minutes; quick ones go first."""
+    sleeps = []
+    pub = InstagramPublisher(lambda: "tok", "17841", True, lambda p: None, sleep=sleeps.append,
+                             client=httpx.Client(transport=httpx.MockTransport(Graph(polls=1000))))
+    with pytest.raises(RuntimeError, match="still processing"):
+        pub.publish("x", "https://img")
+    assert sum(sleeps) <= 300 and len(sleeps) <= 10 and max(sleeps) == 60
+
+
+def test_a_status_check_that_fails_is_just_checked_again():
+    g, failed = Graph(polls=2), []
+
+    def handler(req):
+        if req.method == "GET" and not failed:
+            failed.append(req)
+            return httpx.Response(503, text="busy")
+        return g(req)
+
+    assert _publisher(handler).publish("x", "https://img") == "ig_media_1"
 
 
 # --- Facebook publisher -----------------------------------------------------------------------------

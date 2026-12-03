@@ -169,6 +169,12 @@ def test_processing_errors_and_a_revoked_login_surface():
         _pub(revoked).publish("x", "https://img")
 
 
+def test_threads_rate_limits_read_plainly():
+    with pytest.raises(RuntimeError, match="rate limit"):
+        _pub(lambda r: httpx.Response(400, json={"error": {"code": 17, "message": "User request limit reached"}})).publish(
+            "x", "https://img")
+
+
 # --- Wiring -----------------------------------------------------------------------------------------
 
 def test_context_adds_threads_only_when_connected_and_switched_on(db):

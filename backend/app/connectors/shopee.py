@@ -13,6 +13,7 @@ from decimal import Decimal
 
 import httpx
 
+from app import net
 from app.connectors.base import Conversion, Offer
 
 ENDPOINT = "https://open-api.affiliate.shopee.com.br/graphql"
@@ -58,27 +59,35 @@ class ShopeeConnector:
         self.sleep = sleep
 
     def _query(self, query: str) -> dict:
+        """Every call is a read or a short link (harmless to make twice), so passing failures are tried again."""
         payload = json.dumps({"query": query}, ensure_ascii=False, separators=(",", ":"))
         for attempt in range(len(BACKOFF) + 1):
-            headers = {
+            headers = {  # signed on each try: the signature carries the time
                 "Authorization": sign(self.app_id, self.secret, payload, int(time.time())),
                 "Content-Type": "application/json",
             }
-            resp = self.client.post(ENDPOINT, content=payload.encode(), headers=headers)
-            error = None
-            if resp.status_code == 429:
-                error = ShopeeError("rate limited", RATE_LIMIT_CODE)
+            wait = BACKOFF[min(attempt, len(BACKOFF) - 1)]
+            try:
+                resp = self.client.post(ENDPOINT, content=payload.encode(), headers=headers)
+            except httpx.TimeoutException:
+                raise  # already waited 20 s: repeating it across a daily search's ~100 calls could take hours
+            except httpx.TransportError as exc:  # a dropped or refused connection
+                error, retry = exc, True
             else:
-                resp.raise_for_status()
-                body = resp.json()
-                if body.get("errors"):
+                if resp.status_code == 429 or resp.status_code in net.TRANSIENT:
+                    error = ShopeeError(f"HTTP {resp.status_code}", RATE_LIMIT_CODE if resp.status_code == 429 else None)
+                    retry, wait = True, max(wait, min(net.retry_after(resp) or 0, net.BACKOFF_CAP))
+                else:
+                    resp.raise_for_status()
+                    body = resp.json()
+                    if not body.get("errors"):
+                        return body["data"]
                     err = body["errors"][0]
                     error = ShopeeError(err.get("message", "error"), (err.get("extensions") or {}).get("code"))
-                else:
-                    return body["data"]
-            if error.code not in RETRYABLE or attempt == len(BACKOFF):
+                    retry = error.code in RETRYABLE
+            if not retry or attempt == len(BACKOFF):
                 raise error
-            self.sleep(BACKOFF[attempt])
+            self.sleep(wait)
         raise AssertionError("unreachable")
 
     def fetch_offers(self, keyword: str, page: int) -> tuple[list[Offer], bool]:

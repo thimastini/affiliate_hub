@@ -131,6 +131,11 @@ def test_connecting_a_channel_needs_the_bot_as_a_posting_admin(other):
     assert telegram.names(telegram.channel(other, s), s, tg_http()) == {"title": "Achados da Ana", "username": "achados_da_ana"}
 
 
+def test_telegram_answers_that_arent_json_dont_break_the_page():
+    gateway = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(502, text="<html>Bad Gateway</html>")))
+    assert telegram.bot_username(Settings(telegram_bot_token="ANOTHER"), gateway) is None
+
+
 def test_each_person_posts_to_their_own_channel_through_the_shared_bot(person, other):
     s = Settings(**SERVER_KEYS)
     assert "telegram" not in make_context(s, other).publishers  # no channel yet: nothing to post to

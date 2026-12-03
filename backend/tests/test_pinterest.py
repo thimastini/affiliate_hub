@@ -66,6 +66,12 @@ def test_pin_errors_are_clear():
         pinterest(lambda r: httpx.Response(401, json={"code": 2})).publish("d", "https://i", title="t", link="l")
 
 
+def test_pinterest_rate_limit_reads_plainly():
+    with pytest.raises(RuntimeError, match="rate limit"):
+        pinterest(lambda r: httpx.Response(429, json={"code": 8, "message": "Too many requests"})).publish(
+            "d", "https://i", title="t", link="l")
+
+
 def test_dry_run_without_publishing_enabled():
     pub = PinterestPublisher(lambda: 1 / 0, "board1", False, client=httpx.Client(transport=httpx.MockTransport(lambda r: 1 / 0)))
     assert pub.publish("d", "https://i", title="t", link="l").startswith("dry-run-")

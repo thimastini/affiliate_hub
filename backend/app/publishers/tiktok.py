@@ -6,18 +6,27 @@ skip TikTok. TikTok's API drops line breaks, so captions are sent on one line.
 
 import logging
 import math
+import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
 
 import httpx
 
+from app import net
 from app.publishers.base import SkipChannel
 
 log = logging.getLogger(__name__)
 
 API = "https://open.tiktokapis.com/v2"
 CHUNK = 10 * 1024 * 1024  # TikTok chunks: 5-64 MB each, the last one may hold the remainder (up to 128 MB)
+WHOLE_MAX = 64 * 1024 * 1024  # up to this, a video goes as one piece
+CHUNK_TRIES = 3
+# TikTok's limits, in words the person can act on (Content Posting API reference).
+LIMITS = {
+    "rate_limit_exceeded": "tiktok: TikTok's rate limit was reached; the next post will try again",
+    "spam_risk_too_many_posts": "tiktok: the account hit TikTok's daily post limit; try again tomorrow",
+}
 MAX_PHOTOS = 35
 PHOTO_TITLE_MAX = 90
 
@@ -27,11 +36,11 @@ def one_line(text: str) -> str:
 
 
 def chunk_plan(size: int) -> tuple[int, int]:
-    """(chunk_size, total_chunk_count) per TikTok's media transfer rules."""
-    if size < 5 * 1024 * 1024:
-        return size, 1  # small files go whole
-    count = max(1, size // CHUNK)
-    return CHUNK, count
+    """(chunk_size, total_chunk_count) per TikTok's media transfer rules: the count is size // chunk_size, at
+    least 1, so a video smaller than one chunk goes whole (anything up to 64 MB may)."""
+    if size <= WHOLE_MAX:
+        return size, 1
+    return CHUNK, size // CHUNK  # the last chunk takes the rest
 
 
 def _split(files: list[tuple[str, Path, str]]):
@@ -52,9 +61,10 @@ class TikTokInboxPublisher:
     channel, channel_code = "tiktok", "tt"
 
     def __init__(self, get_token: Callable[[], str], enabled: bool, photo_url: Callable[[Path], str | None],
-                 client: httpx.Client | None = None, direct: bool = False):
+                 client: httpx.Client | None = None, direct: bool = False, sleep: Callable[[float], None] = time.sleep):
         self.get_token, self.enabled, self.photo_url, self.direct = get_token, enabled, photo_url, direct
         self.client = client or httpx.Client(timeout=120)
+        self.sleep = sleep
 
     def publish(self, text: str, image_url: str | None, files: list[tuple[str, Path, str]] | None = None,
                 title: str = "", **_: str) -> str:
@@ -98,21 +108,36 @@ class TikTokInboxPublisher:
                 end = size - 1 if i == count - 1 else start + chunk_size - 1  # the last chunk takes the rest
                 f.seek(start)
                 part = f.read(end - start + 1)
-                resp = self.client.put(data["upload_url"], content=part, headers={
-                    "Content-Type": ctype, "Content-Length": str(len(part)),
-                    "Content-Range": f"bytes {start}-{end}/{size}",
-                })
-                if resp.status_code >= 400:
-                    raise RuntimeError(f"tiktok upload chunk {i + 1}/{count} failed ({resp.status_code})")
+                headers = {"Content-Type": ctype, "Content-Length": str(len(part)), "Content-Range": f"bytes {start}-{end}/{size}"}
+                self._put_chunk(data["upload_url"], part, headers, f"{i + 1}/{count}")
         return data["publish_id"]
+
+    def _put_chunk(self, url: str, part: bytes, headers: dict, which: str) -> None:
+        """The same bytes at the same range: safe to send again when TikTok's side fails or the line drops."""
+        for attempt in range(CHUNK_TRIES):
+            last = attempt == CHUNK_TRIES - 1
+            try:
+                resp = self.client.put(url, content=part, headers=headers)
+            except httpx.TransportError:
+                if last:
+                    raise
+                self.sleep(net.backoff(attempt))
+                continue
+            if resp.status_code < 400:
+                return
+            if last or not (resp.status_code == 429 or resp.status_code in net.TRANSIENT):
+                raise RuntimeError(f"tiktok upload chunk {which} failed ({resp.status_code})")
+            self.sleep(min(net.retry_after(resp) or net.backoff(attempt), net.BACKOFF_CAP))
 
     def _call(self, path: str, body: dict, headers: dict) -> dict:
         resp = self.client.post(f"{API}/{path}", json=body, headers=headers)
-        payload = resp.json() if resp.content else {}
+        payload = net.json_body(resp)
         error = payload.get("error") or {}
         if resp.status_code >= 400 or error.get("code") not in (None, "ok"):
             if error.get("code") == "unaudited_client_can_only_post_to_private_accounts":
                 raise RuntimeError("tiktok: set your TikTok account to private; unaudited apps can only post to private accounts")
+            if error.get("code") in LIMITS:
+                raise RuntimeError(LIMITS[error["code"]])
             detail = " ".join(str(x) for x in (error.get("code"), error.get("message")) if x) or resp.status_code
             raise RuntimeError(f"tiktok {path} failed: {detail}")
         return payload["data"]

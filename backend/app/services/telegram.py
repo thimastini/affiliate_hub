@@ -9,6 +9,7 @@ import time
 
 import httpx
 
+from app import net
 from app.config import NAME_TIMEOUT, Settings
 from app.connectors.registry import shares_keys
 from app.store import Db
@@ -51,9 +52,9 @@ def _call(settings: Settings, client: httpx.Client, method: str, http_timeout: f
         raise TelegramError("O bot do hub não está configurado no servidor (TELEGRAM_BOT_TOKEN).")
     resp = client.post(f"https://api.telegram.org/bot{settings.telegram_bot_token}/{method}", json=params,
                        **({"timeout": http_timeout} if http_timeout else {}))  # None would mean "wait forever"
-    body = resp.json()
+    body = net.json_body(resp)  # a gateway error page has no JSON
     if not body.get("ok"):
-        raise TelegramError(body.get("description") or f"Telegram {method} failed")
+        raise TelegramError(body.get("description") or f"Telegram {method} failed (HTTP {resp.status_code})")
     return body["result"]
 
 

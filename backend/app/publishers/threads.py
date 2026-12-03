@@ -13,7 +13,10 @@ from pathlib import Path
 
 import httpx
 
+from app import net
 from app.publishers.base import SkipChannel
+from app.services import meta
+from app.services.meta import STATUS_WAITS
 from app.services.threads import GRAPH
 
 MAX_ITEMS = 20
@@ -26,10 +29,10 @@ class ThreadsPublisher:
 
     def __init__(self, get_account: Callable[[], tuple[str, str]], enabled: bool,
                  public_url: Callable[[Path], str | None], client: httpx.Client | None = None,
-                 poll_seconds: float = 10, poll_tries: int = 30, sleep: Callable[[float], None] = time.sleep):
+                 sleep: Callable[[float], None] = time.sleep):
         self.get_account, self.enabled, self.public_url = get_account, enabled, public_url
         self.client = client or httpx.Client(timeout=60)
-        self.poll_seconds, self.poll_tries, self.sleep = poll_seconds, poll_tries, sleep
+        self.sleep = sleep
 
     def publish(self, text: str, image_url: str | None, files=None, link: str | None = None, **_) -> str:
         files = files or []
@@ -66,15 +69,23 @@ class ThreadsPublisher:
         return self._post(f"{self.user_id}/threads", **fields)["id"]
 
     def _wait(self, container: str) -> None:
-        for _ in range(self.poll_tries):
-            status = self._check(self.client.get(f"{GRAPH}/{container}", params={
-                "fields": "status,error_message", "access_token": self.token}))
-            code = status.get("status")
-            if code in ("FINISHED", "PUBLISHED"):
-                return
-            if code in ("ERROR", "EXPIRED"):
-                raise RuntimeError(f"threads: media processing {code.lower()}: {status.get('error_message') or 'check the file'}")
-            self.sleep(self.poll_seconds)
+        """Checked like Instagram's uploads (services/meta.STATUS_WAITS); a failed check is made again."""
+        for wait in (*STATUS_WAITS, None):
+            try:
+                resp = self.client.get(f"{GRAPH}/{container}", params={"fields": "status,error_message",
+                                                                       "access_token": self.token})
+            except httpx.TransportError:
+                resp = None
+            if resp is not None and resp.status_code not in net.TRANSIENT:
+                status = self._check(resp)
+                code = status.get("status")
+                if code in ("FINISHED", "PUBLISHED"):
+                    return
+                if code in ("ERROR", "EXPIRED"):
+                    raise RuntimeError(f"threads: media processing {code.lower()}: {status.get('error_message') or 'check the file'}")
+            if wait is None:
+                break
+            self.sleep(wait)
         raise RuntimeError("threads: media still processing after waiting; try publishing again")
 
     def _post(self, path: str, **fields) -> dict:
@@ -82,10 +93,4 @@ class ThreadsPublisher:
 
     @staticmethod
     def _check(resp: httpx.Response) -> dict:
-        data = resp.json() if resp.content else {}
-        if resp.status_code >= 400 or "error" in data:
-            err = data.get("error") or {}
-            if err.get("code") == 190:  # the token was revoked or the person removed the app
-                raise RuntimeError("threads: the Threads login was revoked; connect Threads again in Ajustes")
-            raise RuntimeError(f"threads: {err.get('error_user_msg') or err.get('message') or resp.status_code}")
-        return data
+        return meta.check(resp, "threads", "the Threads login was revoked; connect Threads again in Ajustes")
