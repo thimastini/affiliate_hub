@@ -174,7 +174,9 @@ def test_a_failed_transaction_writes_nothing(client):
     assert ref.get().exists
 
 
-def test_two_threads_write_at_once(client):
+@pytest.mark.parametrize("run", range(5))  # fresh files: the first connections race too
+def test_two_threads_write_at_once(tmp_path, run):
+    client = docs.Client(tmp_path / f"{run}.db")
     errors = []
 
     def writer(name):

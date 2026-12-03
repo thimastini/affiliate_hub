@@ -301,12 +301,14 @@ class Client:
         self.path = str(path)
         self._local = threading.local()
         self._tables: set[str] = set()
+        # Once, here: switching the journal mode from two threads' first connections at once fails with "locked".
+        self._raw().execute("PRAGMA journal_mode=WAL")
 
     def _raw(self) -> sqlite3.Connection:
         conn = getattr(self._local, "conn", None)
         if conn is None:
             conn = sqlite3.connect(self.path, timeout=5, isolation_level=None)  # autocommit; _atomic opens transactions
-            for pragma in ("journal_mode=WAL", "synchronous=NORMAL", "busy_timeout=5000", "foreign_keys=OFF"):
+            for pragma in ("busy_timeout=5000", "synchronous=NORMAL", "foreign_keys=OFF"):
                 conn.execute(f"PRAGMA {pragma}")
             self._local.conn = conn
         return conn
