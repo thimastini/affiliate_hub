@@ -48,6 +48,10 @@ def save_product(db: Db, p: Product) -> None:
         _searched.pop(key, None)
 
 
+def delete_product(db: Db, pid: str) -> None:
+    db.col("products").document(pid).delete()
+
+
 def list_products(db: Db, category_id: str | None = None, q: str | None = None, sort: str = "score",
                   limit: int = 100) -> tuple[int, list[Product]]:
     """(total, page) for the hub's product list."""

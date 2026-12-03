@@ -86,6 +86,7 @@ def ingest_offers(db: Db, connector: Connector, max_pages: int = 3) -> int:
     failed: list[tuple[str, Exception]] = []
     met: set[tuple[str, str]] = set()  # (L1, L2) pairs seen, so new subcategories join the shared list
     sources = _sources(chosen, {cid: c.name_pt for cid, c in shared.items() if c.name_pt})
+    best = _Best(db, connector.program, keep)
     log.info("Searching %d sources for %d categories; keeping the best %d products", len(sources), len(chosen), keep)
     for label, options, category_id in sources:
         keyword = options.pop("keyword", None)
@@ -104,10 +105,12 @@ def ingest_offers(db: Db, connector: Connector, max_pages: int = 3) -> int:
         except Exception as exc:  # one bad source (e.g. rate limit) must not stop the rest
             log.warning("%s failed: %s", label, exc)
             failed.append((label, exc))
+        best.save(candidates)
     if met:
         category_list.seen_subcategories(db.client, met, now_utc())
     log.info("%d offers found, %d pass the floors", len(candidates), sum(1 for _, _, ok in candidates.values() if ok))
-    saved = _save_best(db, connector.program, candidates, keep)
+    saved = best.save(candidates)
+    best.refresh_pinned(candidates)
     log.info("Saved the best %d products", saved)
     if failed:
         names = ", ".join(k for k, _ in failed)
@@ -115,27 +118,54 @@ def ingest_offers(db: Db, connector: Connector, max_pages: int = 3) -> int:
     return saved
 
 
-def _save_best(db: Db, program: str, candidates: dict[str, tuple[Offer, str, bool]], keep: int) -> int:
-    ranked = sorted(((offer_score(o), o, n, ok) for o, n, ok in candidates.values()), key=lambda t: -(t[0] or -1))
-    ranked = [(score, o, n) for score, o, n, ok in ranked if score is not None]  # every offer, for pinned ones
-    passing = {o.external_id for o, _, ok in candidates.values() if ok}
-    top = [t for t in ranked if t[1].external_id in passing][:READ_TOP]
-    stored = catalog.get_products(db, [catalog.product_id(program, o.external_id) for _, o, _ in top])
-    pinned = {s.id for s in db.col("products").where(filter=FieldFilter("pinned", "==", True)).select([]).stream()}
-    chosen = []
-    for _, o, category_id in top:  # the best, skipping products the person excluded
-        existing = stored.get(catalog.product_id(program, o.external_id))
-        if len(chosen) < keep and not (existing and existing.excluded):
-            chosen.append((o, category_id, existing))
-    count = len(chosen)
-    taken = {o.external_id for o, _, _ in chosen}
-    for _, o, category_id in ranked:  # pinned products are refreshed wherever they rank
-        pid = catalog.product_id(program, o.external_id)
-        if pid in pinned and o.external_id not in taken:
-            chosen.append((o, category_id, stored.get(pid) or catalog.get_product(db, pid)))
-    for o, category_id, existing in chosen:
-        catalog.save_product(db, _merge(program, o, category_id, existing))
-    return count
+class _Best:
+    """The best offers so far, saved after each search so the products page fills up while the job runs.
+
+    Only newcomers to the top are written. A product this run created and later offers pushed out of the top is
+    deleted again; one that was there before stays. The end result is the same as saving once at the end.
+    """
+
+    def __init__(self, db: Db, program: str, keep: int):
+        self.db, self.program, self.keep = db, program, keep
+        self.stored: dict[str, Product | None] = {}  # what the catalog held before this run (None: nothing), read once
+        self.saved: set[str] = set()
+
+    def _top(self, candidates: dict[str, tuple[Offer, str, bool]]) -> list[tuple[str, Offer, str]]:
+        """The best `keep` passing offers, skipping excluded products; reads stored ones only as far as needed."""
+        ranked = sorted(((offer_score(o), o, n) for o, n, ok in candidates.values() if ok), key=lambda t: -(t[0] or -1))
+        ranked = [(catalog.product_id(self.program, o.external_id), o, n) for s, o, n in ranked if s is not None]
+        ranked = ranked[:READ_TOP]
+        top, i = [], 0
+        while len(top) < self.keep and i < len(ranked):
+            batch = ranked[i:i + self.keep - len(top)]
+            i += len(batch)
+            unknown = [pid for pid, _, _ in batch if pid not in self.stored]
+            if unknown:
+                found = catalog.get_products(self.db, unknown)
+                self.stored |= {pid: found.get(pid) for pid in unknown}
+            top += [t for t in batch if not (self.stored[t[0]] and self.stored[t[0]].excluded)]
+        return top
+
+    def save(self, candidates: dict[str, tuple[Offer, str, bool]]) -> int:
+        top = self._top(candidates)
+        for pid, o, category_id in top:
+            if pid not in self.saved:
+                catalog.save_product(self.db, _merge(self.program, o, category_id, self.stored[pid]))
+                self.saved.add(pid)
+        kept = {pid for pid, _, _ in top}
+        for pid in [pid for pid in self.saved if pid not in kept and self.stored[pid] is None]:
+            catalog.delete_product(self.db, pid)
+            self.saved.discard(pid)
+        return len(top)
+
+    def refresh_pinned(self, candidates: dict[str, tuple[Offer, str, bool]]) -> None:
+        """Pinned products found anywhere (even below the floors) get the offer's fresh details."""
+        pinned = {s.id for s in self.db.col("products").where(filter=FieldFilter("pinned", "==", True)).select([]).stream()}
+        for o, category_id, _ in candidates.values():
+            pid = catalog.product_id(self.program, o.external_id)
+            if pid in pinned and pid not in self.saved and offer_score(o) is not None:
+                existing = self.stored.get(pid) or catalog.get_product(self.db, pid)
+                catalog.save_product(self.db, _merge(self.program, o, category_id, existing))
 
 
 def _merge(program: str, o: Offer, category_id: str, existing: Product | None) -> Product:

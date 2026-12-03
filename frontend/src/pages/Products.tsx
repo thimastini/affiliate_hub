@@ -3,13 +3,13 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import type { Product } from "../api/client";
-import { useDraftProduct, usePatchProduct, useProducts, useSettings } from "../api/hooks";
+import { useDraftProduct, useLiveWhileRunning, usePatchProduct, useProducts, useSettings } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { Tooltip } from "../components/ui/controls";
 import { Input, Select } from "../components/ui/field";
 import { formatBRL, formatPercent } from "../lib/format";
 import { cn } from "../lib/utils";
-import { Empty, ErrorNote, Loading, Page, PageHeader, Panel, PriceTag, tableHead, td, th } from "../ui";
+import { Empty, ErrorNote, Loading, Page, PageHeader, Panel, PriceTag, RunningNote, tableHead, td, th } from "../ui";
 
 const sorts = [
   { value: "score", label: "Melhor pontuação" },
@@ -39,6 +39,7 @@ export default function Products() {
     return () => clearTimeout(t);
   }, [q]);
   const { data, isLoading, error } = useProducts({ q: searched, sort, categoryId });
+  const searching = useLiveWhileRunning("ingest_offers", ["products"]);
   const settings = useSettings();
   const patch = usePatchProduct();
   const draft = useDraftProduct();
@@ -95,6 +96,7 @@ export default function Products() {
         title="Produtos"
         intro="Ofertas das suas categorias. Crie um rascunho na hora, fixe para priorizar ou exclua para nunca usar."
       />
+      {searching && <RunningNote>Buscando ofertas: a lista muda até a busca terminar.</RunningNote>}
       <div className="mb-5 flex flex-wrap gap-3">
         <label className="relative min-w-60 flex-1">
           <span className="sr-only">Buscar produto</span>

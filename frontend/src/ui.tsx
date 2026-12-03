@@ -55,6 +55,16 @@ export function PageHeader({ title, intro, children }: { title: string; intro?: 
   );
 }
 
+/** A job is filling this page right now. */
+export function RunningNote({ children }: { children: ReactNode }) {
+  return (
+    <p role="status" className="mb-5 flex items-center gap-2.5 rounded-lg border border-line bg-raised px-4 py-2.5 text-sm text-muted">
+      <span className="size-2 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none" aria-hidden />
+      {children}
+    </p>
+  );
+}
+
 const statusStyles: Record<string, string> = {
   success: "bg-earned/15 text-earned",
   published: "bg-earned/15 text-earned",

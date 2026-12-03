@@ -1,4 +1,5 @@
 import { type QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import {
   api,
   type Draft,
@@ -97,6 +98,35 @@ const draftCountsQuery = queryOptions({
 export const useDraftCounts = () => useQuery(draftCountsQuery);
 
 export const usePosts = (includeFixture: boolean) => useQuery(postsQuery(includeFixture));
+
+/**
+ * Whether `job` runs now; while it does, what's under `queryKey` refreshes every few seconds, and once more whenever
+ * its last run changes (one too short to catch running still shows its work). Asks every 5 s to notice runs the
+ * schedule starts: the jobs list comes from the server's memory, so that's cheap. The refreshes do read documents.
+ */
+export function useLiveWhileRunning(job: string, queryKey: readonly unknown[]): boolean {
+  const { data: last } = useQuery({
+    ...jobsQuery,
+    refetchInterval: 5000,
+    select: (jobs) => {
+      const run = jobs.find((j) => j.name === job)?.last_run;
+      return run ? `${run.id}:${run.status}` : "";
+    },
+  });
+  const running = last?.endsWith(":running") ?? false;
+  const qc = useQueryClient();
+  const key = JSON.stringify(queryKey);
+  const seen = useRef(last);
+  useEffect(() => {
+    const refresh = () => void qc.invalidateQueries({ queryKey: JSON.parse(key) as unknown[] });
+    if (seen.current !== undefined && last !== seen.current) refresh();
+    seen.current = last;
+    if (!running) return;
+    const timer = setInterval(refresh, 3000);
+    return () => clearInterval(timer);
+  }, [last, running, key, qc]);
+  return running;
+}
 
 export const useJobs = () =>
   useQuery({ ...jobsQuery, refetchInterval: (q) => jobsPoll(q.state.data), refetchOnWindowFocus: true });

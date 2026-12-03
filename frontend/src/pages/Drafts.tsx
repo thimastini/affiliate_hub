@@ -32,6 +32,7 @@ import {
   useDraftTexts,
   useDraftCounts,
   useDrafts,
+  useLiveWhileRunning,
   useLlmStatus,
   usePatchDraft,
   useRegenerate,
@@ -55,7 +56,7 @@ import { type Pool, regenPool, writingCopy } from "../lib/pool";
 import { queueIndex } from "../lib/queue";
 import { cn } from "../lib/utils";
 import { DraftMediaPanel } from "./DraftMedia";
-import { CopyButton, Empty, ErrorNote, Loading, Page, PageHeader, PriceTag } from "../ui";
+import { CopyButton, Empty, ErrorNote, Loading, Page, PageHeader, PriceTag, RunningNote } from "../ui";
 
 const statuses: { status: DraftStatus; label: string }[] = [
   { status: "pending", label: "Para revisar" },
@@ -792,6 +793,7 @@ function DraftQueue({ drafts }: { drafts: Draft[] }) {
 export default function Drafts() {
   const [status, setStatus] = useState<DraftStatus>("pending");
   const { data, isLoading, error } = useDrafts(status);
+  const drafting = useLiveWhileRunning("build_drafts", ["drafts"]);
   const { data: counts } = useDraftCounts();
   const qc = useQueryClient();
   const empty = emptyText[status];
@@ -799,6 +801,7 @@ export default function Drafts() {
   return (
     <Page>
       <PageHeader title="Rascunhos" intro="Nada é publicado sem a sua aprovação." />
+      {drafting && <RunningNote>Criando rascunhos: eles aparecem aqui e o texto chega em seguida.</RunningNote>}
       <Tabs value={status} onValueChange={(v) => setStatus(v as DraftStatus)}>
         <LineTabsList aria-label="Situação" className="mb-6">
           {statuses.map((t) => (

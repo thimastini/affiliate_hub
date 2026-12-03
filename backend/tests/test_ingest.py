@@ -218,3 +218,33 @@ def test_a_new_person_in_test_mode_finds_sample_products_in_their_default_subcat
     _, items = catalog.list_products(db, limit=200)
     assert {p.category_id for p in items} <= set(categories.DEFAULTS)
     assert {p.subcategory_id for p in items} & {s for c in categories.DEFAULTS for s in categories.TOP[c]}
+
+
+class Watching(StubConnector):
+    """Notes which products were already saved each time a search starts."""
+
+    def __init__(self, db, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.db, self.seen = db, {}
+
+    def fetch_offers(self, keyword, page, **kwargs):
+        self.seen.setdefault(keyword, set(saved(self.db)))
+        return super().fetch_offers(keyword, page, **kwargs)
+
+
+def test_products_appear_while_the_searches_go_on(person):
+    set_category(person, ["a", "b"])
+    shopee = Watching(person, {"a": [offer("1")], "b": [offer("2")]})
+    assert ingest_offers(person, shopee) == 2
+    assert shopee.seen["b"] == {"1"}  # saved before the next search started, not at the end
+
+
+def test_a_product_this_run_added_then_pushed_out_goes_and_older_ones_stay(person):
+    ingest_offers(person, StubConnector({"a": [offer("old", sales=60)]}))
+    update_user(person, {"drafts_per_day": 1})  # keeps 2
+    set_category(person, ["a", "b"])
+    shopee = Watching(person, {"a": [offer("old", sales=60), offer("1", sales=60)],
+                               "b": [offer("2", sales=99999), offer("3", sales=99999)]})
+    assert ingest_offers(person, shopee) == 2
+    assert shopee.seen["b"] == {"old", "1"}
+    assert set(saved(person)) == {"old", "2", "3"}  # "1" was this run's and lost its place; "old" was there before

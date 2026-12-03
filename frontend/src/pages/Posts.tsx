@@ -1,17 +1,19 @@
 import { Copy, FlaskConical, Send } from "lucide-react";
-import { usePosts } from "../api/hooks";
+import { useLiveWhileRunning, usePosts } from "../api/hooks";
 import { channelNames } from "../lib/channels";
 import { formatBRL, formatDateSP } from "../lib/format";
 import { useSampleData } from "../lib/sample";
 import { cn } from "../lib/utils";
-import { Empty, ErrorNote, Loading, Page, PageHeader, Panel, tableHead, td, th } from "../ui";
+import { Empty, ErrorNote, Loading, Page, PageHeader, Panel, RunningNote, tableHead, td, th } from "../ui";
 
 export default function Posts() {
   const [sample] = useSampleData();
   const { data, isLoading, error } = usePosts(sample);
+  const publishing = useLiveWhileRunning("publish_due", ["posts"]);
   return (
     <Page>
       <PageHeader title="Publicados" intro="Cada post tem rastreio próprio: a comissão volta para ele." />
+      {publishing && <RunningNote>Publicando: cada rede aparece aqui assim que o post sai.</RunningNote>}
       <ErrorNote error={error} />
       {isLoading || !data ? (
         <Loading rows={5} />
