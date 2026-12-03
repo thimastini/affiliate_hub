@@ -58,14 +58,14 @@ def callback(code: str | None = None, state: str | None = None, error: str | Non
              db: Db | None = Depends(signed_in_db), settings: Settings = Depends(get_settings),
              http: httpx.Client = Depends(get_http)):
     if db is None:  # the session ended during the connect: back to the hub, which asks to sign in
-        return RedirectResponse("/ajustes?tiktok=failed#tiktok", status_code=303)
+        return RedirectResponse("/ajustes/integracoes?tiktok=failed#tiktok", status_code=303)
     if error or not code:
-        return RedirectResponse("/ajustes?tiktok=cancelled#tiktok", status_code=303)
+        return RedirectResponse("/ajustes/integracoes?tiktok=cancelled#tiktok", status_code=303)
     try:
         tiktok.finish_login(db, settings, code, state or "", http)
     except tiktok.TikTokError:
-        return RedirectResponse("/ajustes?tiktok=failed#tiktok", status_code=303)
-    return RedirectResponse("/ajustes?tiktok=connected#tiktok", status_code=303)
+        return RedirectResponse("/ajustes/integracoes?tiktok=failed#tiktok", status_code=303)
+    return RedirectResponse("/ajustes/integracoes?tiktok=connected#tiktok", status_code=303)
 
 
 @router.post("/tiktok/disconnect")

@@ -208,3 +208,13 @@ def test_saved_products_stay_at_twice_drafts_per_day_across_sources(person):
     categories.save(person, [Category(id="100636", keywords=["a"])])
     many = lambda tag: [offer(f"{tag}{i}", cats=(100636, 100709, 0)) for i in range(10)]
     assert ingest_offers(person, StubConnector({"a": many("k")}, by_category={"100636": many("c")}, top=many("t"))) == 4
+
+
+def test_a_new_person_in_test_mode_finds_sample_products_in_their_default_subcategories(db):
+    from app.connectors.fixture import FixtureConnector
+
+    ensure_user(db.client, db.uid, "u1@example.com", "Test")  # defaults: top subcategories, no keywords
+    assert ingest_offers(db, FixtureConnector()) > 0
+    _, items = catalog.list_products(db, limit=200)
+    assert {p.category_id for p in items} <= set(categories.DEFAULTS)
+    assert {p.subcategory_id for p in items} & {s for c in categories.DEFAULTS for s in categories.TOP[c]}

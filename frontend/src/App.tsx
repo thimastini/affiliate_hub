@@ -37,7 +37,7 @@ function ModeChip() {
   return (
     <Tooltip content={live ? "Produção: produtos reais e posts saindo de verdade." : `Modo de teste: ${why}.`}>
       <NavLink
-        to="/ajustes#publicacao"
+        to="/ajustes/publicacao"
         className={cn(
           "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-primary",
           live ? "bg-earned/15 text-earned" : "bg-warn/15 text-warn",
@@ -67,7 +67,7 @@ function AiAlertBanner() {
         {alert.since ? ` desde ${formatDateSP(alert.since)}` : ""}.
         {alert.last_error && <span className="text-muted"> Último erro: {alert.last_error.slice(0, 120)}</span>}
       </p>
-      <NavLink to="/ajustes" className="font-semibold text-primary-text underline-offset-4 hover:underline">
+      <NavLink to="/ajustes/ia" className="font-semibold text-primary-text underline-offset-4 hover:underline">
         Ver em Ajustes
       </NavLink>
       <Button size="sm" variant="primary" onClick={() => ack.mutate(undefined)} disabled={ack.isPending}>
@@ -168,7 +168,7 @@ export default function App() {
               <Route path="/produtos" element={<Products />} />
               <Route path="/publicados" element={<Posts />} />
               <Route path="/rotinas" element={<Jobs />} />
-              <Route path="/ajustes" element={<Settings />} />
+              <Route path="/ajustes/*" element={<Settings />} />
             </Routes>
           </main>
         </div>

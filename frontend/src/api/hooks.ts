@@ -76,12 +76,7 @@ export function prefetchRoute(qc: QueryClient, path: string) {
     "/produtos": () => [qc.prefetchQuery({ ...productsQuery(DEFAULT_PRODUCT_PARAMS), ...opts }), qc.prefetchQuery({ ...settingsQuery, ...opts })],
     "/publicados": () => [qc.prefetchQuery({ ...postsQuery(false), ...opts })],
     "/rotinas": () => [qc.prefetchQuery({ ...jobsQuery, ...opts })],
-    "/ajustes": () => [
-      qc.prefetchQuery({ ...settingsQuery, ...opts }),
-      qc.prefetchQuery({ ...llmSettingsQuery, ...opts }),
-      qc.prefetchQuery({ ...bioSettingsQuery, ...opts }),
-      qc.prefetchQuery({ ...llmStatusQuery, ...opts }),
-    ],
+    "/ajustes": () => [qc.prefetchQuery({ ...settingsQuery, ...opts })], // opens on Publicação; the other pages load their own
   };
   routes[path]?.();
 }

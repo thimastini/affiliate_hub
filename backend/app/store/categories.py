@@ -12,6 +12,10 @@ SHARED = "shopee_categories"  # top level, outside every account; only the serve
 SEED = Path(__file__).resolve().parents[1] / "data" / "shopee_categories_seed.json"
 # New accounts start with these on: Casa e Decoração, Beleza, Pets, Mãe e Bebê, Esportes.
 DEFAULTS = ("100636", "100630", "100631", "100632", "100637")
+# Each category's best-selling subcategories, ticked when it's added: the score-weighted share of Shopee's best
+# sellers that pass the floors, 60% covered with 2 to 4; when one holds 90%, it and the runner-up (probe of
+# 2026-12-03). Missing: the whole category (Delivery de Comida and Ingressos e Vouchers sell nothing worth posting).
+TOP: dict[str, list[str]] = json.loads((SEED.parent / "shopee_top_subcategories.json").read_text(encoding="utf-8"))
 
 
 def shared(client: firestore.Client) -> dict[str, ShopeeCategory]:

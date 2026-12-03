@@ -1,7 +1,8 @@
 import { Save } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
-import type { PostingWindow } from "../api/client";
+import { NavLink, Navigate, Route, Routes } from "react-router";
+import type { PostingWindow, SettingsData } from "../api/client";
 import { useSaveDraftsPerDay, useCategories, useSaveSchedules, useSaveWindow, useSettings } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { Field, Input, Select } from "../components/ui/field";
@@ -16,17 +17,30 @@ import { Integrations } from "./Integrations";
 import { PublishingSettings } from "./PublishingSettings";
 import { jobNames } from "./Jobs";
 
-const sections = [
-  { id: "publicacao", label: "Publicação" },
-  { id: "integracoes", label: "Integrações" },
-  { id: "ia", label: "Modelos de IA" },
-  { id: "bio", label: "Página de links" },
-  { id: "rascunhos", label: "Rascunhos por dia" },
-  { id: "categorias", label: "Categorias" },
-  { id: "horarios", label: "Horários de publicação" },
-  { id: "agenda", label: "Agenda das rotinas" },
-  { id: "conta", label: "Sua conta" },
+/** Ajustes' pages, each at /ajustes/<path>. */
+const pages = [
+  { path: "publicacao", label: "Publicação" },
+  { path: "categorias", label: "Categorias" },
+  { path: "integracoes", label: "Integrações" },
+  { path: "ia", label: "Modelos de IA" },
+  { path: "pagina-de-links", label: "Página de links" },
+  { path: "rotinas", label: "Rotinas" },
+  { path: "conta", label: "Sua conta" },
 ];
+
+/** A page's state at a glance, shown under its name in the menu: only where there's something to know. */
+function pageStatus(path: string, d: SettingsData | undefined): { text: string; tone: string } | null {
+  if (!d) return null;
+  if (path === "publicacao") {
+    const live = d.connectors.shopee !== "fixture" && d.connectors.publish_live;
+    return live ? { text: "Produção", tone: "text-earned" } : { text: "Modo de teste", tone: "text-warn" };
+  }
+  if (path === "categorias") {
+    const on = d.categories.filter((c) => c.enabled).length;
+    return { text: on === 0 ? "Nenhuma ativa" : on === 1 ? "1 ativa" : `${on} ativas`, tone: on === 0 ? "text-warn" : "text-muted" };
+  }
+  return null;
+}
 
 function Section({ id, title, intro, children }: { id: string; title: string; intro?: string; children: ReactNode }) {
   return (
@@ -223,65 +237,127 @@ function WindowEditor({ initial }: { initial: PostingWindow }) {
 }
 
 
-export default function Settings() {
-  const { data, isLoading, error } = useSettings();
+/** Waits for the settings the page needs. */
+function WithSettings({ children }: { children: (data: SettingsData) => ReactNode }) {
+  const { data, error } = useSettings();
+  if (error) return <ErrorNote error={error} />;
+  return data ? children(data) : <Loading rows={4} />;
+}
+
+function CategoriesPage() {
   const shopee = useCategories();
-  if (error || isLoading || !data)
-    return (
-      <Page width="medium">
-        <PageHeader title="Ajustes" />
-        {error ? <ErrorNote error={error} /> : <Loading rows={5} />}
-      </Page>
-    );
+  return (
+    <Section id="categorias" title="Categorias" intro="Sobre o que você posta. Abra uma categoria para escolher subcategorias, palavras-chave e a música dos vídeos.">
+      <WithSettings>
+        {(data) =>
+          shopee.data ? (
+            <CategoriesEditor initial={data.categories} all={shopee.data} moods={data.moods} />
+          ) : shopee.error ? (
+            <ErrorNote error={shopee.error} />
+          ) : (
+            <Loading rows={4} />
+          )
+        }
+      </WithSettings>
+    </Section>
+  );
+}
+
+export default function Settings() {
+  const { data } = useSettings();
   return (
     <Page width="medium">
       <PageHeader title="Ajustes" />
-      <div className="grid gap-10 lg:grid-cols-[11rem_1fr]">
-        <nav aria-label="Seções" className="hidden lg:block">
-          <ul className="sticky top-10 space-y-1 text-sm">
-            {sections.map((s) => (
-              <li key={s.id}>
-                <a href={`#${s.id}`} className="block rounded-md px-2 py-1.5 text-muted hover:bg-raised hover:text-ink">
-                  {s.label}
-                </a>
-              </li>
-            ))}
+      <div className="grid gap-8 lg:grid-cols-[12rem_1fr] lg:gap-10">
+        {/* Phones: a row to swipe. Desktop: a list that stays in view. */}
+        <nav aria-label="Seções de Ajustes" className="-mx-5 overflow-x-auto px-5 md:-mx-10 md:px-10 lg:mx-0 lg:overflow-visible lg:px-0">
+          <ul className="flex gap-1 lg:sticky lg:top-10 lg:flex-col lg:gap-0.5">
+            {pages.map((p) => {
+              const status = pageStatus(p.path, data);
+              return (
+                <li key={p.path} className="shrink-0">
+                  <NavLink
+                    to={`/ajustes/${p.path}`}
+                    className={({ isActive }) =>
+                      cn(
+                        "block whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary",
+                        isActive ? "bg-selected font-semibold text-ink" : "text-muted hover:bg-raised hover:text-ink",
+                      )
+                    }
+                  >
+                    {p.label}
+                    {status && <span className={cn("hidden text-xs font-normal lg:block", status.tone)}>{status.text}</span>}
+                  </NavLink>
+                </li>
+              );
+            })}
           </ul>
         </nav>
         <div className="min-w-0 space-y-12">
-          <Section id="publicacao" title="Publicação" intro="Teste à vontade; quando estiver pronto, ligue a publicação real.">
-            <PublishingSettings />
-          </Section>
-          <Section id="integracoes" title="Integrações" intro="Conecte suas contas e escolha o que cada uma publica.">
-            <Integrations />
-          </Section>
-          <Section id="ia" title="Modelos de IA" intro="Quem escreve os textos dos rascunhos.">
-            <AiModels />
-          </Section>
-          <Section id="bio" title="Página de links" intro="Sua página pública de achados, para o link na bio.">
-            <BioSettings />
-          </Section>
-          <Section id="rascunhos" title="Rascunhos por dia" intro="Total por dia; as categorias ativas se revezam.">
-            <DraftsPerDayEditor initial={data.drafts_per_day} />
-          </Section>
-          <Section id="categorias" title="Categorias" intro="Sobre o que você posta. Palavras-chave separadas por vírgula, se quiser buscar algo a mais.">
-            {shopee.data ? (
-              <CategoriesEditor initial={data.categories} all={shopee.data} moods={data.moods} />
-            ) : shopee.error ? (
-              <ErrorNote error={shopee.error} />
-            ) : (
-              <Loading rows={3} />
-            )}
-          </Section>
-          <Section id="horarios" title="Horários de publicação" intro="Aprovados ocupam o próximo horário livre desta janela.">
-            <WindowEditor initial={data.posting_window} />
-          </Section>
-          <Section id="agenda" title="Agenda das rotinas" intro="Horário de Brasília.">
-            <SchedulesEditor initial={data.schedules} />
-          </Section>
-          <Section id="conta" title="Sua conta">
-            <AccountSettings />
-          </Section>
+          <Routes>
+            <Route
+              path="publicacao"
+              element={
+                <WithSettings>
+                  {(d) => (
+                    <>
+                      <Section id="publicacao" title="Publicação" intro="Teste à vontade; quando estiver pronto, ligue a publicação real.">
+                        <PublishingSettings />
+                      </Section>
+                      <Section id="rascunhos" title="Rascunhos por dia" intro="Total por dia; as categorias ativas se revezam.">
+                        <DraftsPerDayEditor initial={d.drafts_per_day} />
+                      </Section>
+                      <Section id="horarios" title="Horários de publicação" intro="Aprovados ocupam o próximo horário livre desta janela.">
+                        <WindowEditor initial={d.posting_window} />
+                      </Section>
+                    </>
+                  )}
+                </WithSettings>
+              }
+            />
+            <Route path="categorias" element={<CategoriesPage />} />
+            <Route
+              path="integracoes"
+              element={
+                <Section id="integracoes" title="Integrações" intro="Conecte suas contas e escolha o que cada uma publica.">
+                  <Integrations />
+                </Section>
+              }
+            />
+            <Route
+              path="ia"
+              element={
+                <Section id="ia" title="Modelos de IA" intro="Quem escreve os textos dos rascunhos.">
+                  <AiModels />
+                </Section>
+              }
+            />
+            <Route
+              path="pagina-de-links"
+              element={
+                <Section id="bio" title="Página de links" intro="Sua página pública de achados, para o link na bio.">
+                  <BioSettings />
+                </Section>
+              }
+            />
+            <Route
+              path="rotinas"
+              element={
+                <Section id="agenda" title="Agenda das rotinas" intro="Quando cada rotina roda, no horário de Brasília.">
+                  <WithSettings>{(d) => <SchedulesEditor initial={d.schedules} />}</WithSettings>
+                </Section>
+              }
+            />
+            <Route
+              path="conta"
+              element={
+                <Section id="conta" title="Sua conta">
+                  <AccountSettings />
+                </Section>
+              }
+            />
+            <Route path="*" element={<Navigate to="/ajustes/publicacao" replace />} />
+          </Routes>
         </div>
       </div>
     </Page>

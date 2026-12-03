@@ -11,7 +11,7 @@ from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app.store.base import Db, decode, encode
-from app.store.categories import DEFAULTS
+from app.store.categories import DEFAULTS, TOP
 
 DEFAULT_DRAFTS_PER_DAY = 5
 # A new person starts with the Shopee affiliate program's categories, two concrete searches each: specific
@@ -30,7 +30,7 @@ def ensure_user(client: firestore.Client, uid: str, email: str, name: str | None
         return
     batch = client.batch()
     for cat_id in DEFAULTS:
-        batch.set(ref.collection("categories").document(cat_id), {"enabled": True, "subcategories": [], "keywords": []})
+        batch.set(ref.collection("categories").document(cat_id), {"enabled": True, "subcategories": TOP.get(cat_id, []), "keywords": []})
     batch.commit()
 
 

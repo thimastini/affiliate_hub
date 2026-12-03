@@ -38,14 +38,14 @@ def callback(code: str | None = None, state: str | None = None, error: str | Non
              db: Db | None = Depends(signed_in_db), settings: Settings = Depends(get_settings),
              http: httpx.Client = Depends(get_http)):
     if db is None:  # the session ended during the connect: back to the hub, which asks to sign in
-        return RedirectResponse("/ajustes?threads=failed#threads", status_code=303)
+        return RedirectResponse("/ajustes/integracoes?threads=failed#threads", status_code=303)
     if error or not code:
-        return RedirectResponse("/ajustes?threads=cancelled#threads", status_code=303)
+        return RedirectResponse("/ajustes/integracoes?threads=cancelled#threads", status_code=303)
     try:
         threads.finish_login(db, settings, code, state or "", http)
     except (threads.ThreadsError, httpx.HTTPError, KeyError):
-        return RedirectResponse("/ajustes?threads=failed#threads", status_code=303)
-    return RedirectResponse("/ajustes?threads=connected#threads", status_code=303)
+        return RedirectResponse("/ajustes/integracoes?threads=failed#threads", status_code=303)
+    return RedirectResponse("/ajustes/integracoes?threads=connected#threads", status_code=303)
 
 
 @router.post("/threads/disconnect")

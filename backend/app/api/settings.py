@@ -65,7 +65,8 @@ def list_categories(db: Db = Depends(current_db)):
     children: dict[str, list] = {}
     for c in sorted((c for c in named if c.level == 2 and not c.gone_since), key=lambda c: _fold(c.name_pt)):
         children.setdefault(c.parent or "", []).append({"id": c.id, "name": c.name_pt})
-    return [{"id": c.id, "name": c.name_pt, "gone": bool(c.gone_since), "children": children.get(c.id, [])}
+    return [{"id": c.id, "name": c.name_pt, "gone": bool(c.gone_since), "children": children.get(c.id, []),
+             "top": [s for s in categories.TOP.get(c.id, []) if any(k["id"] == s for k in children.get(c.id, []))]}
             for c in sorted((c for c in named if c.level == 1), key=lambda c: _fold(c.name_pt))]
 
 

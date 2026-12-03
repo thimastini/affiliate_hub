@@ -199,6 +199,8 @@ export interface ShopeeCategory {
   name: string;
   gone: boolean;
   children: { id: string; name: string }[];
+  /** Its best-selling subcategories, ticked when the category is added. Empty: the whole category. */
+  top: string[];
 }
 
 export interface PostingWindow {

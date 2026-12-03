@@ -21,6 +21,13 @@ def _cats(category_id: str | None, parents: dict[str, str], rng: random.Random) 
     return int(rng.choice(CATEGORIES)), rng.randrange(100700, 100800), 0
 
 
+def _top_parents() -> dict[str, str]:
+    """The top subcategories' parents, so new accounts' default subcategories find sample products too."""
+    from app.store.categories import TOP
+
+    return {sub: cat for cat, subs in TOP.items() for sub in subs}
+
+
 def _seed() -> list[dict]:
     from app.store.categories import SEED
 
@@ -45,7 +52,7 @@ class FixtureConnector:
         key = keyword if keyword and not ams_only else f"{keyword}|{category_id}|{ams_only}|{top}"
         rng = random.Random(f"{key}:{page}")
         more = random.Random(f"{key}:{page}:more")
-        parents = {c["id"]: c["parent"] for c in _seed() if c["level"] == 2}
+        parents = {c["id"]: c["parent"] for c in _seed() if c["level"] == 2} | _top_parents()
         offers = []
         for i in range(PER_PAGE):
             ext = hashlib.sha1(f"{key}:{page}:{i}".encode()).hexdigest()[:10]

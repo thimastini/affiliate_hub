@@ -319,7 +319,7 @@ def sync_user_jobs(scheduler: BackgroundScheduler | None, client: firestore.Clie
 
 
 REFRESH_CATEGORIES_CRON = "0 5 * * 1"  # Mondays 05:00, before the daily search
-NAMED_SUBCATEGORIES = 10  # fewer named subcategories than this: the list is still the seed
+NAMED_SUBCATEGORIES = 150  # fewer named subcategories than this: the list is still the seed (it names ~70; Shopee's ~250)
 
 
 def refresh_categories_job(client: firestore.Client, settings: Settings) -> str:

@@ -142,7 +142,7 @@ def test_the_category_refresh_runs_at_startup_until_subcategories_have_names(peo
     from app.store import categories
     from app.store.records import ShopeeCategory
 
-    categories.seed_shared_if_empty(people)  # the seed's two subcategories don't count: the real list has hundreds
+    categories.seed_shared_if_empty(people)  # the seed's subcategories don't count: the real list has hundreds
     assert build_scheduler(people, SETTINGS).get_job("refresh_categories_now") is not None
     categories.save_shared(people, [ShopeeCategory(id=str(300000 + i), level=2, parent="100636", name_pt=f"S{i}")
                                     for i in range(sched.NAMED_SUBCATEGORIES)])

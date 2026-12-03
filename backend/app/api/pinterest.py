@@ -40,15 +40,15 @@ def callback(code: str | None = None, state: str | None = None, error: str | Non
              db: Db | None = Depends(signed_in_db), settings: Settings = Depends(get_settings),
              http: httpx.Client = Depends(get_http)):
     if db is None:  # the session ended during the connect: back to the hub, which asks to sign in
-        return RedirectResponse("/ajustes?pinterest=failed#pinterest", status_code=303)
+        return RedirectResponse("/ajustes/integracoes?pinterest=failed#pinterest", status_code=303)
     if error or not code:
-        return RedirectResponse("/ajustes?pinterest=cancelled#pinterest", status_code=303)
+        return RedirectResponse("/ajustes/integracoes?pinterest=cancelled#pinterest", status_code=303)
     try:
         with http:
             pinterest.finish_login(db, settings, code, state or "", http)
     except pinterest.PinterestError:
-        return RedirectResponse("/ajustes?pinterest=failed#pinterest", status_code=303)
-    return RedirectResponse("/ajustes?pinterest=connected#pinterest", status_code=303)
+        return RedirectResponse("/ajustes/integracoes?pinterest=failed#pinterest", status_code=303)
+    return RedirectResponse("/ajustes/integracoes?pinterest=connected#pinterest", status_code=303)
 
 
 @router.get("/pinterest/boards")

@@ -38,14 +38,14 @@ def callback(code: str | None = None, state: str | None = None, error: str | Non
              db: Db | None = Depends(signed_in_db), settings: Settings = Depends(get_settings),
              http: httpx.Client = Depends(get_http)):
     if db is None:  # the session ended during the connect: back to the hub, which asks to sign in
-        return RedirectResponse("/ajustes?meta=failed#instagram", status_code=303)
+        return RedirectResponse("/ajustes/integracoes?meta=failed#instagram", status_code=303)
     if error or not code:
-        return RedirectResponse("/ajustes?meta=cancelled#instagram", status_code=303)
+        return RedirectResponse("/ajustes/integracoes?meta=cancelled#instagram", status_code=303)
     try:
         meta.finish_login(db, settings, code, state or "", http)
     except meta.MetaError:
-        return RedirectResponse("/ajustes?meta=failed#instagram", status_code=303)
-    return RedirectResponse("/ajustes?meta=connected#instagram", status_code=303)
+        return RedirectResponse("/ajustes/integracoes?meta=failed#instagram", status_code=303)
+    return RedirectResponse("/ajustes/integracoes?meta=connected#instagram", status_code=303)
 
 
 @router.post("/meta/disconnect")

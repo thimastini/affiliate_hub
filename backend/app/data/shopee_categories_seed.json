@@ -222,5 +222,481 @@
   "parent": "100636",
   "name_en": "Decoration",
   "name_pt": "Decoração"
+ },
+ {
+  "id": "100002",
+  "level": 2,
+  "parent": "100001",
+  "name_en": "Food Supplement",
+  "name_pt": "Suplementos Alimentares"
+ },
+ {
+  "id": "100019",
+  "level": 2,
+  "parent": "100001",
+  "name_en": "Personal Care",
+  "name_pt": "Cuidados Pessoais"
+ },
+ {
+  "id": "100025",
+  "level": 2,
+  "parent": "100009",
+  "name_en": "Hair Accessories",
+  "name_pt": "Acessórios para Cabelo"
+ },
+ {
+  "id": "100034",
+  "level": 2,
+  "parent": "100009",
+  "name_en": "Additional Accessories",
+  "name_pt": "Acessórios Adicionais"
+ },
+ {
+  "id": "100030",
+  "level": 2,
+  "parent": "100009",
+  "name_en": "Eyewear",
+  "name_pt": "Óculos"
+ },
+ {
+  "id": "100041",
+  "level": 2,
+  "parent": "100010",
+  "name_en": "Kitchen Appliances",
+  "name_pt": "Eletrodomésticos de Cozinha"
+ },
+ {
+  "id": "100039",
+  "level": 2,
+  "parent": "100010",
+  "name_en": "Large Household Appliances",
+  "name_pt": "Eletrodomésticos Grandes"
+ },
+ {
+  "id": "100042",
+  "level": 2,
+  "parent": "100010",
+  "name_en": "Electrical Circuitry & Parts",
+  "name_pt": "Circuitos Elétricos e Peças"
+ },
+ {
+  "id": "100054",
+  "level": 2,
+  "parent": "100011",
+  "name_en": "Tops",
+  "name_pt": "Blusas"
+ },
+ {
+  "id": "100055",
+  "level": 2,
+  "parent": "100011",
+  "name_en": "Innerwear & Underwear",
+  "name_pt": "Roupa Íntima e lingerie"
+ },
+ {
+  "id": "100062",
+  "level": 2,
+  "parent": "100011",
+  "name_en": "Socks",
+  "name_pt": "Meias"
+ },
+ {
+  "id": "100068",
+  "level": 2,
+  "parent": "100012",
+  "name_en": "Sandals & Flip Flops",
+  "name_pt": "Sandálias e Chinelos"
+ },
+ {
+  "id": "100069",
+  "level": 2,
+  "parent": "100012",
+  "name_en": "Shoe Care & Accessories",
+  "name_pt": "Cuidados e Acessórios para Calçados"
+ },
+ {
+  "id": "100087",
+  "level": 2,
+  "parent": "100015",
+  "name_en": "Travel Accessories",
+  "name_pt": "Acessórios de Viagem"
+ },
+ {
+  "id": "100086",
+  "level": 2,
+  "parent": "100015",
+  "name_en": "Travel Bags",
+  "name_pt": "Bolsas de Viagem"
+ },
+ {
+  "id": "100095",
+  "level": 2,
+  "parent": "100016",
+  "name_en": "Crossbody & Shoulder Bags",
+  "name_pt": "Bolsas Transversais e Ombro"
+ },
+ {
+  "id": "100093",
+  "level": 2,
+  "parent": "100016",
+  "name_en": "Tote Bags",
+  "name_pt": "Bolsas Tote"
+ },
+ {
+  "id": "100089",
+  "level": 2,
+  "parent": "100016",
+  "name_en": "Backpacks",
+  "name_pt": "Mochilas"
+ },
+ {
+  "id": "100111",
+  "level": 2,
+  "parent": "100017",
+  "name_en": "Lingerie & Underwear",
+  "name_pt": "Lingerie e Roupa Íntima"
+ },
+ {
+  "id": "100099",
+  "level": 2,
+  "parent": "100017",
+  "name_en": "Tops",
+  "name_pt": "Blusas"
+ },
+ {
+  "id": "100100",
+  "level": 2,
+  "parent": "100017",
+  "name_en": "Pants & Leggings",
+  "name_pt": "Calças e Leggings"
+ },
+ {
+  "id": "100561",
+  "level": 2,
+  "parent": "100532",
+  "name_en": "Flat Sandals & Flip Flops",
+  "name_pt": "Sandálias Rasteiras e Chinelos"
+ },
+ {
+  "id": "100559",
+  "level": 2,
+  "parent": "100532",
+  "name_en": "Heels",
+  "name_pt": "Saltos Altos"
+ },
+ {
+  "id": "100565",
+  "level": 2,
+  "parent": "100533",
+  "name_en": "Laptop Bags",
+  "name_pt": "Bolsas para Notebook"
+ },
+ {
+  "id": "100564",
+  "level": 2,
+  "parent": "100533",
+  "name_en": "Backpacks",
+  "name_pt": "Mochilas"
+ },
+ {
+  "id": "100574",
+  "level": 2,
+  "parent": "100534",
+  "name_en": "Men Watches",
+  "name_pt": "Relógios Masculinos"
+ },
+ {
+  "id": "100573",
+  "level": 2,
+  "parent": "100534",
+  "name_en": "Women Watches",
+  "name_pt": "Relógios Femininos"
+ },
+ {
+  "id": "100578",
+  "level": 2,
+  "parent": "100535",
+  "name_en": "Earphones, Headphones & Headsets",
+  "name_pt": "Fones de Ouvido, Headphones e Headsets"
+ },
+ {
+  "id": "100582",
+  "level": 2,
+  "parent": "100535",
+  "name_en": "Home Audio & Speakers",
+  "name_pt": "Áudio Doméstico e Caixas de Som"
+ },
+ {
+  "id": "100646",
+  "level": 2,
+  "parent": "100629",
+  "name_en": "Snacks",
+  "name_pt": "Snacks"
+ },
+ {
+  "id": "100648",
+  "level": 2,
+  "parent": "100629",
+  "name_en": "Cooking Essentials",
+  "name_pt": "Utensílios de Cozinha Essenciais"
+ },
+ {
+  "id": "100659",
+  "level": 2,
+  "parent": "100630",
+  "name_en": "Hair Care",
+  "name_pt": "Cuidados para o Cabelo"
+ },
+ {
+  "id": "100664",
+  "level": 2,
+  "parent": "100630",
+  "name_en": "Skincare",
+  "name_pt": "Cuidados com a Pele"
+ },
+ {
+  "id": "100663",
+  "level": 2,
+  "parent": "100630",
+  "name_en": "Beauty Tools",
+  "name_pt": "Ferramentas de Beleza"
+ },
+ {
+  "id": "100668",
+  "level": 2,
+  "parent": "100631",
+  "name_en": "Pet Accessories",
+  "name_pt": "Acessórios para Pets"
+ },
+ {
+  "id": "100669",
+  "level": 2,
+  "parent": "100631",
+  "name_en": "Litter & Toilet",
+  "name_pt": "Areia para Gatos e Banheiro"
+ },
+ {
+  "id": "100684",
+  "level": 2,
+  "parent": "100632",
+  "name_en": "Toys",
+  "name_pt": "Brinquedos"
+ },
+ {
+  "id": "100678",
+  "level": 2,
+  "parent": "100632",
+  "name_en": "Bath & Body Care",
+  "name_pt": "Cuidados com Banho e Corpo"
+ },
+ {
+  "id": "100690",
+  "level": 2,
+  "parent": "100633",
+  "name_en": "Boy Clothes",
+  "name_pt": "Roupas Masculinas Infantis"
+ },
+ {
+  "id": "100691",
+  "level": 2,
+  "parent": "100633",
+  "name_en": "Girl Clothes",
+  "name_pt": "Roupas Femininas"
+ },
+ {
+  "id": "100693",
+  "level": 2,
+  "parent": "100633",
+  "name_en": "Girl Shoes",
+  "name_pt": "Calçados Femininos"
+ },
+ {
+  "id": "100696",
+  "level": 2,
+  "parent": "100634",
+  "name_en": "Console Accessories",
+  "name_pt": "Acessórios para Consoles"
+ },
+ {
+  "id": "100695",
+  "level": 2,
+  "parent": "100634",
+  "name_en": "Console Machines",
+  "name_pt": "Consoles"
+ },
+ {
+  "id": "100700",
+  "level": 2,
+  "parent": "100635",
+  "name_en": "Security Cameras & Systems",
+  "name_pt": "Câmeras e Sistemas de Segurança"
+ },
+ {
+  "id": "100703",
+  "level": 2,
+  "parent": "100635",
+  "name_en": "Camera Accessories",
+  "name_pt": "Acessórios para Câmeras"
+ },
+ {
+  "id": "100716",
+  "level": 2,
+  "parent": "100636",
+  "name_en": "Home Care Supplies",
+  "name_pt": "Produtos de Limpeza do Lar"
+ },
+ {
+  "id": "100719",
+  "level": 2,
+  "parent": "100636",
+  "name_en": "Lighting",
+  "name_pt": "Iluminação"
+ },
+ {
+  "id": "100717",
+  "level": 2,
+  "parent": "100636",
+  "name_en": "Kitchenware",
+  "name_pt": "Utensílios de Cozinha"
+ },
+ {
+  "id": "100727",
+  "level": 2,
+  "parent": "100637",
+  "name_en": "Sports & Outdoor Apparels",
+  "name_pt": "Roupas Esportivas e ao Ar Livre"
+ },
+ {
+  "id": "100725",
+  "level": 2,
+  "parent": "100637",
+  "name_en": "Sports & Outdoor Recreation Equipments",
+  "name_pt": "Equipamentos Esportivos e de Lazer ao Ar Livre"
+ },
+ {
+  "id": "100730",
+  "level": 2,
+  "parent": "100638",
+  "name_en": "Gift & Wrapping",
+  "name_pt": "Presentes e Embalagens"
+ },
+ {
+  "id": "100734",
+  "level": 2,
+  "parent": "100638",
+  "name_en": "Notebooks & Papers",
+  "name_pt": "Cadernos e Papelaria"
+ },
+ {
+  "id": "100738",
+  "level": 2,
+  "parent": "100639",
+  "name_en": "Souvenirs",
+  "name_pt": "Lembranças"
+ },
+ {
+  "id": "100744",
+  "level": 2,
+  "parent": "100639",
+  "name_en": "Needlework",
+  "name_pt": "Artesanato em Tecido"
+ },
+ {
+  "id": "100749",
+  "level": 2,
+  "parent": "100640",
+  "name_en": "Automobile Spare Parts",
+  "name_pt": "Peças Sobressalentes para Automóveis"
+ },
+ {
+  "id": "100747",
+  "level": 2,
+  "parent": "100640",
+  "name_en": "Automobile Interior Accessories",
+  "name_pt": "Acessórios Internos para Automóveis"
+ },
+ {
+  "id": "101939",
+  "level": 2,
+  "parent": "100644",
+  "name_en": "Printers & Scanners",
+  "name_pt": "Impressoras e Scanners"
+ },
+ {
+  "id": "101940",
+  "level": 2,
+  "parent": "100644",
+  "name_en": "Peripherals & Accessories",
+  "name_pt": "Periféricos e Acessórios"
+ },
+ {
+  "id": "101941",
+  "level": 2,
+  "parent": "100644",
+  "name_en": "Keyboards & Mice",
+  "name_pt": "Teclados e Mouses"
+ },
+ {
+  "id": "102272",
+  "level": 2,
+  "parent": "102187",
+  "name_en": "Vehicular Care",
+  "name_pt": "Cuidados com Veículos"
+ },
+ {
+  "id": "102224",
+  "level": 2,
+  "parent": "102187",
+  "name_en": "Spare Parts for Automobiles",
+  "name_pt": "Peças Automotivas"
+ },
+ {
+  "id": "102260",
+  "level": 2,
+  "parent": "102187",
+  "name_en": "Accessories for Motorcycles",
+  "name_pt": "Acessórios para Motocicletas"
+ },
+ {
+  "id": "102249",
+  "level": 2,
+  "parent": "102187",
+  "name_en": "Internal Accessories for Automobiles",
+  "name_pt": "Acessórios Internos para Automóveis"
+ },
+ {
+  "id": "100075",
+  "level": 2,
+  "parent": "100013",
+  "name_en": "Accessories",
+  "name_pt": "Acessórios"
+ },
+ {
+  "id": "100074",
+  "level": 2,
+  "parent": "100013",
+  "name_en": "Wearable Devices",
+  "name_pt": "Dispositivos Vestíveis"
+ },
+ {
+  "id": "100757",
+  "level": 2,
+  "parent": "100641",
+  "name_en": "Motorcycle Spare Parts",
+  "name_pt": "Peças de Reposição para Motos"
+ },
+ {
+  "id": "100756",
+  "level": 2,
+  "parent": "100641",
+  "name_en": "Motorcycle Accessories",
+  "name_pt": "Acessórios para Motos"
+ },
+ {
+  "id": "100777",
+  "level": 2,
+  "parent": "100643",
+  "name_en": "Books",
+  "name_pt": "Livros"
  }
 ]

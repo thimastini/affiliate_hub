@@ -15,7 +15,7 @@ def test_new_people_start_with_the_five_default_categories_on(db):
     ensure_user(db.client, db.uid, "u1@example.com", "Test")
     found = categories.of(db)
     assert {c.id for c in found} == set(categories.DEFAULTS)
-    assert all(c.enabled and not c.keywords and not c.subcategories for c in found)
+    assert all(c.enabled and not c.keywords and c.subcategories == categories.TOP.get(c.id, []) for c in found)
 
 
 def test_save_replaces_the_list(db):
@@ -55,3 +55,16 @@ def test_a_removed_category_doesnt_break_drafting_or_products(db):
     assert total == 1 and items[0].category_id == "100631"
     assert build_drafts(db, program="fixture", now=NOW) == 0
     assert drafts.created_since(db, NOW.replace(hour=0)) == 0
+
+
+def test_every_category_with_something_to_sell_has_top_subcategories(db):
+    categories.seed_shared_if_empty(db.client)
+    l1s = {cid for cid, c in categories.shared(db.client).items() if c.level == 1}
+    nothing_to_sell = {"100531", "100642"}  # Delivery de Comida: no offers; Ingressos e Vouchers: donations and junk
+    assert sorted(l1s - nothing_to_sell - categories.TOP.keys()) == []
+
+
+def test_the_seed_names_every_top_subcategory_under_its_category(db):
+    categories.seed_shared_if_empty(db.client)
+    found = categories.shared(db.client)
+    assert all(s in found and found[s].name_pt and found[s].parent == c for c, subs in categories.TOP.items() for s in subs)

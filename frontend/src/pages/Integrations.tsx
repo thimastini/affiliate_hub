@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { AtSign, Camera, Clapperboard, Film, MonitorPlay, Pin, Send, Store } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -212,7 +213,7 @@ export function Integrations() {
       {!data.publish_live && (
         <p className="mb-4 rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn">
           Modo de teste: os posts aprovados são só simulados. Ligue "Publicar de verdade" em{" "}
-          <a href="#publicacao" className="font-semibold underline">Publicação</a>.
+          <Link to="/ajustes/publicacao" className="font-semibold underline">Publicação</Link>.
         </p>
       )}
       <Tabs value={open} onValueChange={choose} orientation="vertical" className="grid gap-6 xl:grid-cols-[14rem_1fr]">

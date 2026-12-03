@@ -168,7 +168,8 @@ def test_put_categories_rejects_unknown_duplicate_and_misplaced_ids(client, shop
 def test_categories_list_hides_unnamed_subcategories_and_marks_gone(client, shopee_list):
     found = {c["id"]: c for c in client.get("/api/categories").json()}
     assert len(found) == 30 and found["100642"]["gone"] is True and found["100631"]["gone"] is False
-    assert found["100631"]["children"] == [{"id": "100800", "name": "Alimentação Pet"}]
+    kids = found["100631"]["children"]
+    assert {"id": "100800", "name": "Alimentação Pet"} in kids and all(k["id"] != "100801" for k in kids)
     names = [c["name"] for c in found.values()]
     fold = lambda n: unicodedata.normalize("NFKD", n).encode("ascii", "ignore").decode().lower()  # Áudio by the As
     assert names == sorted(names, key=fold)
@@ -199,3 +200,13 @@ def test_put_categories_rejects_a_very_long_keyword(client, shopee_list):
     before = client.get("/api/settings").json()["categories"]
     assert client.put("/api/settings/categories", json=[{"id": "100636", "keywords": ["x" * 81]}]).status_code == 422
     assert client.get("/api/settings").json()["categories"] == before
+
+
+def test_categories_list_carries_each_ones_top_subcategories(client, shopee_list, monkeypatch):
+    from app.store import categories
+
+    monkeypatch.setattr(categories, "TOP", {"100631": ["100800", "100801", "999"]})
+    pets = next(c for c in client.get("/api/categories").json() if c["id"] == "100631")
+    assert pets["top"] == ["100800"]  # only named, live subcategories: the unnamed and unknown ones are left out
+    beauty = next(c for c in client.get("/api/categories").json() if c["id"] == "100630")
+    assert beauty["top"] == []
