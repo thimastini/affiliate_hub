@@ -119,10 +119,10 @@ def test_build_drafts_only_for_active_program(person):
 
 def test_ingest_failure_still_saves_and_scores_the_rest(person, monkeypatch):
     class HalfConnector(FixtureConnector):
-        def fetch_offers(self, keyword, page):
+        def fetch_offers(self, keyword, page, **options):
             if keyword == "b":
                 raise RuntimeError("rate limit")
-            return super().fetch_offers(keyword, page)
+            return super().fetch_offers(keyword, page, **options)
 
     categories.save(person, [Category(id="n1", keywords=["a", "b"])])
     monkeypatch.setattr("app.scheduler.get_connector", lambda s, db=None: HalfConnector())
@@ -136,7 +136,7 @@ def test_zero_or_missing_price_is_never_drafted(person):
     class ZeroPrice:
         program = "fixture"
 
-        def fetch_offers(self, keyword, page):
+        def fetch_offers(self, keyword, page, **options):
             o = Offer("z1", "Grátis?", "u", "i", Decimal("0"), 5.0, 9999, "L", Decimal("0.1"), Decimal(0))
             return ([o] if page == 1 else []), False
 

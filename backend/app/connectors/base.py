@@ -38,7 +38,8 @@ class Conversion:
 class Connector(Protocol):
     program: str
 
-    def fetch_offers(self, keyword: str, page: int) -> tuple[list[Offer], bool]: ...
+    def fetch_offers(self, keyword: str | None, page: int, *, category_id: str | None = None, ams_only: bool = False,
+                     top: bool = False) -> tuple[list[Offer], bool]: ...
 
     def make_link(self, product_url: str, sub_ids: list[str]) -> str: ...
 

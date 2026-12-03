@@ -95,15 +95,16 @@ def test_ingest_skips_failing_keyword_and_continues(person):
     categories.save(person, [Category(id="n1", keywords=["a", "b", "c"])])
 
     class Conn(FixtureConnector):
-        def fetch_offers(self, keyword, page):
+        def fetch_offers(self, keyword, page, **options):
             if keyword == "b":
                 raise RuntimeError("rate limited (code 10030)")
-            return super().fetch_offers(keyword, page)
+            return super().fetch_offers(keyword, page, **options)
 
-    with pytest.raises(RuntimeError, match="1 of 3 keywords failed: b"):
+    # 8 searches: the category, Top Performing, and each word plain and seller-backed
+    with pytest.raises(RuntimeError, match=r"2 of 8 searches failed: b, b \(comissão extra\)"):
         ingest_offers(person, Conn())
     titles = {p.title.split(" ")[0] for p in catalog.list_products(person, limit=100)[1]}
-    assert titles == {"A", "C"}
+    assert {"A", "C"} <= titles and "B" not in titles
 
 
 # --- catch-up after downtime and interrupted runs -------------------------------

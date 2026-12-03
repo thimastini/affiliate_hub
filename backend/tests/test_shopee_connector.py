@@ -238,3 +238,21 @@ def test_feed_categories_read_every_full_feed_page():
     found = make(handler).fetch_feed_categories()
     assert found == [("100636", "Home & Living", "100709", "Sub 0"), ("100636", "Home & Living", "101209", "Sub 500")]
     assert len(seen) == 2 and all("1_FULL_2026-12-02" in q for q in seen)  # DELTA feeds aren't read
+
+
+@pytest.mark.parametrize(("args", "expect"), [
+    ({"category_id": "100636", "ams_only": True}, "productCatId:100636,sortType:2,isAMSOffer:true,page:1,limit:50"),
+    ({"category_id": "100709"}, "productCatId:100709,sortType:2,page:1,limit:50"),
+    ({"top": True}, "listType:2,page:1,limit:50"),
+    ({"keyword": "toalha", "ams_only": True}, 'keyword:"toalha",sortType:2,isAMSOffer:true,page:1,limit:50'),
+    ({"keyword": "toalha"}, 'keyword:"toalha",page:1,limit:50'),
+])
+def test_each_source_asks_shopee_its_own_way(args, expect):
+    asked = []
+
+    def handler(req):
+        asked.append(json.loads(req.content)["query"])
+        return gql({"productOfferV2": {"nodes": [], "pageInfo": {"hasNextPage": False}}})
+
+    make(handler).fetch_offers(args.pop("keyword", None), 1, **args)
+    assert f"productOfferV2({expect})" in asked[0]

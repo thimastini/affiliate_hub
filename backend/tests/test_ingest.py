@@ -13,9 +13,9 @@ from app.store.records import Category
 from app.store.users import ensure_user, update_user
 
 
-def offer(ext, price="49.90", sales=100, rating=4.8, commission="0.05", extra="0"):
+def offer(ext, price="49.90", sales=100, rating=4.8, commission="0.05", extra="0", cats=()):
     return Offer(ext, f"P{ext}", f"https://shopee.com.br/{ext}", "img", Decimal(price), rating, sales,
-                 "Loja", Decimal(commission), Decimal(extra))
+                 "Loja", Decimal(commission), Decimal(extra), category_ids=tuple(cats))
 
 
 def test_the_sellers_extra_is_already_inside_the_commission_rate():
@@ -24,16 +24,25 @@ def test_the_sellers_extra_is_already_inside_the_commission_rate():
 
 
 class StubConnector:
+    """Offers by keyword, by category id (as Shopee's productCatId filter) and for Top Performing."""
     program = "fixture"
 
-    def __init__(self, by_keyword, fail_on=None):
-        self.by_keyword = by_keyword
-        self.fail_on = fail_on
+    def __init__(self, by_keyword, fail_on=None, by_category=None, top=()):
+        self.by_keyword, self.fail_on = by_keyword, fail_on
+        self.by_category, self.top = by_category or {}, list(top)
+        self.calls = []
 
-    def fetch_offers(self, keyword, page):
-        if keyword == self.fail_on:
+    def fetch_offers(self, keyword, page, category_id=None, ams_only=False, top=False):
+        self.calls.append((keyword, category_id, ams_only, top))
+        if (keyword or category_id or ("top" if top else None)) == self.fail_on:
             raise RuntimeError("boom")
-        return (self.by_keyword.get(keyword, []) if page == 1 else []), False
+        if page > 1:
+            return [], False
+        if top:
+            return self.top, False
+        if category_id:
+            return self.by_category.get(category_id, []), False
+        return self.by_keyword.get(keyword, []), False
 
 
 @pytest.fixture
@@ -57,7 +66,8 @@ def test_search_keeps_only_twice_drafts_per_day(person):
     assert ingest_offers(person, StubConnector({"a": offers})) == 10
     kept = saved(person)
     assert len(kept) == 10
-    best = sorted(offers, key=lambda o: ingest.offer_score(o), reverse=True)[:10]
+    passing = [o for o in offers if ingest.passes_floors(o)]
+    best = sorted(passing, key=lambda o: ingest.offer_score(o), reverse=True)[:10]
     assert set(kept) == {o.external_id for o in best}
     assert all(p.score is not None and p.commission_rate > 0 for p in kept.values())
 
@@ -79,7 +89,7 @@ def test_excluded_products_are_not_saved_again(person):
     p.excluded = True
     catalog.save_product(person, p)
     update_user(person, {"drafts_per_day": 1})
-    ingest_offers(person, StubConnector({"a": [offer("1", sales=99999), offer("2", sales=10)]}))
+    ingest_offers(person, StubConnector({"a": [offer("1", sales=99999), offer("2", sales=60)]}))  # 2 passes the floors
     assert set(saved(person)) == {"1", "2"} and saved(person)["1"].excluded
 
 
@@ -105,7 +115,7 @@ def test_search_reads_at_most_thirty_product_docs(person, monkeypatch):
 
 def test_a_failing_keyword_keeps_the_rest_and_reports(person):
     set_category(person, ["a", "b"])
-    with pytest.raises(RuntimeError, match="1 of 2 keywords failed"):
+    with pytest.raises(RuntimeError, match=r"2 of 6 searches failed: b, b \(comissão extra\)"):
         ingest_offers(person, StubConnector({"a": [offer("1")]}, fail_on="b"))
     assert list(saved(person)) == ["1"]
 
@@ -121,3 +131,80 @@ def test_saved_products_keep_the_offer_details(person):
     p = saved(person)["x"]
     assert (p.discount_rate, p.shop_type, p.period_end, p.category_ids) == (40, [1], end, [100636, 100717, 0])
     assert (p.shop_id, p.shopee_commission_rate, p.price_max) == ("9", Decimal("0.03"), Decimal("59.90"))
+
+
+
+def test_category_products_join_their_category_without_a_keyword(person):
+    set_category(person, [])
+    stub = StubConnector({}, by_category={"n1": [offer("c", cats=(1, 2, 0))]})
+    ingest_offers(person, stub)
+    assert saved(person)["c"].category_id == "n1"
+    assert ("n1" in [c[1] for c in stub.calls]) and (None, "n1", True, False) in stub.calls  # L1: seller-backed
+
+
+def test_chosen_subcategories_narrow_category_and_top_performing_results(person):
+    categories.save(person, [Category(id="100636", subcategories=["100709"])])
+    stub = StubConnector({}, by_category={"100709": [offer("sub", cats=(100636, 100709, 0))]},
+                         top=[offer("in", cats=(100636, 100709, 0)), offer("out", cats=(100636, 100711, 0))])
+    ingest_offers(person, stub)
+    assert set(saved(person)) == {"sub", "in"}
+    assert (None, "100709", False, False) in stub.calls and not any(c[1] == "100636" for c in stub.calls)
+    assert saved(person)["sub"].subcategory_id == "100709"
+
+
+def test_top_performing_keeps_only_enabled_categories(person):
+    categories.save(person, [Category(id="100636"), Category(id="100631", enabled=False)])
+    stub = StubConnector({}, top=[offer("home", cats=(100636, 100709, 0)), offer("pet", cats=(100631, 100800, 0)),
+                                  offer("none")])
+    ingest_offers(person, stub)
+    assert set(saved(person)) == {"home"} and saved(person)["home"].category_id == "100636"
+
+
+def test_keyword_results_stay_in_their_category_and_ignore_subcategories(person):
+    categories.save(person, [Category(id="100636", subcategories=["100709"], keywords=["toalha"])])
+    stub = StubConnector({"toalha": [offer("k", cats=(100631, 100800, 0))]})
+    ingest_offers(person, stub)
+    p = saved(person)["k"]
+    assert (p.category_id, p.subcategory_id) == ("100636", "100800")
+    assert ("toalha", None, True, False) in stub.calls  # the seller-backed search by the same word
+
+
+def test_floors_drop_unrated_low_rated_and_little_sold_offers(person):
+    offers = [offer("ok"), offer("unrated", rating=0.0), offer("low", rating=4.4), offer("few", sales=49),
+              offer("edge", rating=4.5, sales=50)]
+    ingest_offers(person, StubConnector({"a": offers}))
+    assert set(saved(person)) == {"ok", "edge"}
+
+
+def test_an_offer_without_category_ids_is_kept_only_from_a_keyword(person):
+    stub = StubConnector({"a": [offer("kw")]}, top=[offer("top")])
+    ingest_offers(person, stub)
+    assert set(saved(person)) == {"kw"}
+
+
+def test_pinned_products_refresh_even_below_the_floors(person):
+    ingest_offers(person, StubConnector({"a": [offer("1")]}))
+    p = catalog.get_product(person, "fixture_1")
+    p.pinned = True
+    catalog.save_product(person, p)
+    ingest_offers(person, StubConnector({"a": [offer("1", price="30", rating=4.0, sales=3)]}))
+    assert catalog.get_product(person, "fixture_1").price == Decimal("30")
+
+
+def test_one_failing_source_keeps_the_rest_and_reports(person):
+    stub = StubConnector({"a": [offer("kw")]}, fail_on="top")
+    with pytest.raises(RuntimeError, match="Top Performing"):
+        ingest_offers(person, stub)
+    assert list(saved(person)) == ["kw"]
+
+
+def test_subcategories_met_in_searches_join_the_shared_list(person):
+    ingest_offers(person, StubConnector({"a": [offer("1", cats=(100636, 100799, 0))]}))
+    assert categories.shared(person.client)["100799"].parent == "100636"
+
+
+def test_saved_products_stay_at_twice_drafts_per_day_across_sources(person):
+    update_user(person, {"drafts_per_day": 2})
+    categories.save(person, [Category(id="100636", keywords=["a"])])
+    many = lambda tag: [offer(f"{tag}{i}", cats=(100636, 100709, 0)) for i in range(10)]
+    assert ingest_offers(person, StubConnector({"a": many("k")}, by_category={"100636": many("c")}, top=many("t"))) == 4

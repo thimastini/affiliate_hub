@@ -98,9 +98,21 @@ class ShopeeConnector:
             self.sleep(wait)
         raise AssertionError("unreachable")
 
-    def fetch_offers(self, keyword: str, page: int) -> tuple[list[Offer], bool]:
+    def fetch_offers(self, keyword: str | None, page: int, *, category_id: str | None = None, ams_only: bool = False,
+                     top: bool = False) -> tuple[list[Offer], bool]:
+        """One page of offers: Top Performing, a category's best sellers, or a keyword search.
+
+        A whole (L1) category lists by sales only with isAMSOffer; without it Shopee answers 10000 (doc 17).
+        """
+        seller = ",isAMSOffer:true" if ams_only else ""
+        if top:
+            source = "listType:2"
+        elif category_id:
+            source = f"productCatId:{int(category_id)},sortType:2{seller}"
+        else:
+            source = f"keyword:{_lit(keyword)}" + (f",sortType:2{seller}" if ams_only else "")
         data = self._query(
-            f"{{productOfferV2(keyword:{_lit(keyword)},page:{page},limit:50){{"
+            f"{{productOfferV2({source},page:{page},limit:50){{"
             "nodes{itemId productName productLink offerLink imageUrl priceMin sales "
             "ratingStar shopName commissionRate sellerCommissionRate priceDiscountRate shopType periodEndTime "
             "productCatIds shopId shopeeCommissionRate priceMax} "

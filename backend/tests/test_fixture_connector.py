@@ -42,3 +42,11 @@ def test_fixture_offers_have_categories_and_shop_type():
         assert str(o.category_ids[0]) in {"100636", "100630", "100631", "100632", "100637"}
         assert o.shop_type in {(), (1,), (2,)}
         assert 0 <= o.discount_rate <= 80
+
+
+def test_fixture_lists_a_category_and_top_performing():
+    c = FixtureConnector()
+    by_cat, _ = c.fetch_offers(None, 1, category_id="100631", ams_only=True)
+    assert by_cat and all(o.category_ids[0] == 100631 for o in by_cat)
+    top, _ = c.fetch_offers(None, 1, top=True)
+    assert top and top == c.fetch_offers(None, 1, top=True)[0]

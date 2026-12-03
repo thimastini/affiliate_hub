@@ -10,6 +10,17 @@ from app.connectors.base import Conversion, Offer
 
 PAGES = 2
 PER_PAGE = 5
+def _cats(category_id: str | None, parents: dict[str, str], rng: random.Random) -> tuple[int, int, int]:
+    """[L1, L2, 0] for an offer: in the category asked for, else one of the defaults."""
+    if category_id and not category_id.isdigit():  # not one of Shopee's ids (e.g. a test's "n1")
+        category_id = None
+    if category_id in CATEGORIES:
+        return int(category_id), rng.randrange(100700, 100800), 0
+    if category_id:
+        return int(parents.get(category_id, CATEGORIES[0])), int(category_id), 0
+    return int(rng.choice(CATEGORIES)), rng.randrange(100700, 100800), 0
+
+
 def _seed() -> list[dict]:
     from app.store.categories import SEED
 
@@ -26,19 +37,23 @@ class FixtureConnector:
         # Sub-IDs of real posts, so fake conversions attribute like real ones.
         self.sub_ids = sub_ids or []
 
-    def fetch_offers(self, keyword: str, page: int) -> tuple[list[Offer], bool]:
+    def fetch_offers(self, keyword: str | None, page: int, *, category_id: str | None = None, ams_only: bool = False,
+                     top: bool = False) -> tuple[list[Offer], bool]:
         if page > PAGES:
             return [], False
-        rng = random.Random(f"{keyword}:{page}")
-        more = random.Random(f"{keyword}:{page}:more")
+        # a keyword search keeps the values it always had; other sources get their own
+        key = keyword if keyword and not ams_only else f"{keyword}|{category_id}|{ams_only}|{top}"
+        rng = random.Random(f"{key}:{page}")
+        more = random.Random(f"{key}:{page}:more")
+        parents = {c["id"]: c["parent"] for c in _seed() if c["level"] == 2}
         offers = []
         for i in range(PER_PAGE):
-            ext = hashlib.sha1(f"{keyword}:{page}:{i}".encode()).hexdigest()[:10]
+            ext = hashlib.sha1(f"{key}:{page}:{i}".encode()).hexdigest()[:10]
             price = Decimal(rng.randrange(990, 14990)) / 100
             offers.append(
                 Offer(
                     external_id=ext,
-                    title=f"{keyword.title()} modelo {page}{i}",
+                    title=f"{(keyword or 'Achadinho').title()} modelo {page}{i}",
                     url=f"https://shopee.com.br/product/{ext}",
                     image_url=f"https://picsum.photos/seed/{ext}/600/600",
                     price=price,
@@ -50,7 +65,7 @@ class FixtureConnector:
                     + (extra := Decimal(rng.choice(["0", "0.02", "0.05"]))),
                     extra_commission_rate=extra,
                     # their own draws, so the fields above keep the values they always had
-                    category_ids=(int(more.choice(CATEGORIES)), more.randrange(100700, 100800), 0),
+                    category_ids=_cats(category_id, parents, more),
                     shop_type=more.choice([(), (), (1,), (2,)]),
                     discount_rate=more.choice([0, 10, 25, 40, 60, 80]),
                 )
