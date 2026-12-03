@@ -2,11 +2,12 @@ import { CalendarClock, ChartArea, CircleCheck, FlaskConical, LogOut, Moon, Pack
 import { useQueryClient } from "@tanstack/react-query";
 import { NavLink, Route, Routes } from "react-router";
 import { Toaster } from "sonner";
-import { prefetchRoute, useAckLlm, useDrafts, useLlmStatus, useSettings } from "./api/hooks";
+import { prefetchRoute, useAckLlm, useJobs, useLlmStatus, useNavCounts, useSettings } from "./api/hooks";
 import { Button } from "./components/ui/button";
 import { useSession } from "./components/AuthGate";
 import { Tooltip, TooltipProvider } from "./components/ui/controls";
 import { formatDateSP } from "./lib/format";
+import { type NavBadge, navBadges } from "./lib/nav";
 import { useTheme } from "./lib/theme";
 import { BrandMark } from "./ui";
 import { cn } from "./lib/utils";
@@ -101,8 +102,33 @@ function SignOutButton() {
   );
 }
 
+function Badge({ badge }: { badge: NavBadge }) {
+  if (badge.tone === "quiet") {
+    return (
+      <span title={badge.label} className="nums hidden text-xs text-muted md:ml-auto md:inline">
+        <span aria-hidden>{badge.n}</span>
+        <span className="sr-only">{badge.label}</span>
+      </span>
+    );
+  }
+  // A failure is tinted with a ring, not filled: in both themes the error red sits too close to the coral.
+  return (
+    <span
+      title={badge.label}
+      className={cn(
+        "nums absolute top-1 left-[calc(50%+0.3rem)] rounded-full px-1.5 text-xs font-bold leading-5 md:static md:ml-auto",
+        badge.tone === "todo" ? "bg-primary text-on-primary" : "bg-surface text-fail ring-1 ring-fail ring-inset md:bg-fail/10",
+      )}
+    >
+      <span aria-hidden>{badge.n}</span>
+      <span className="sr-only">{badge.label}</span>
+    </span>
+  );
+}
+
 function Sidebar() {
-  const pending = useDrafts("pending").data?.length ?? 0;
+  const failedJobs = useJobs().data?.filter((j) => j.last_run?.status === "failed").length ?? 0;
+  const badges = navBadges(useNavCounts().data, failedJobs);
   const qc = useQueryClient(); // pages load on hover or focus of their link: loading them all costs database reads
   return (
     <aside className="flex items-center gap-2 border-b border-line bg-surface px-3 py-2 md:sticky md:top-0 md:h-screen md:flex-col md:items-stretch md:gap-0 md:border-r md:border-b-0 md:px-3 md:py-5">
@@ -134,11 +160,7 @@ function Sidebar() {
               >
                 <Icon className="size-5 shrink-0 md:size-[18px]" />
                 <span>{label}</span>
-                {to === "/rascunhos" && pending > 0 && (
-                  <span className="nums absolute top-1 left-[calc(50%+0.3rem)] rounded-full bg-primary px-1.5 text-xs font-bold leading-5 text-on-primary md:static md:ml-auto">
-                    {pending}
-                  </span>
-                )}
+                {badges[to] && <Badge badge={badges[to]} />}
               </NavLink>
             </li>
           ))}

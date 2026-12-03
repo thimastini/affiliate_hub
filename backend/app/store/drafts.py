@@ -65,10 +65,14 @@ def with_status(db: Db, status: str) -> list[Draft]:
     return [load(Draft, s) for s in db.col("drafts").where(filter=_status(status)).stream()]
 
 
+def count(db: Db, status: str) -> int:
+    return int(db.col("drafts").where(filter=_status(status)).count().get()[0][0].value)
+
+
 def counts(db: Db) -> dict[str, int]:
     out = {}
     for status in ("pending", "approved", "rejected", "published", "expired", "failed"):
-        n = int(db.col("drafts").where(filter=_status(status)).count().get()[0][0].value)
+        n = count(db, status)
         if n:
             out[status] = n
     return out

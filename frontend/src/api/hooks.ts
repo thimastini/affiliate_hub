@@ -12,6 +12,7 @@ import {
   type Job,
   type JobRun,
   type JobRunLog,
+  type NavCounts,
   type CategoryIn,
   type ShopeeCategory,
   type Overview,
@@ -126,6 +127,17 @@ export function useLiveWhileRunning(job: string, queryKey: readonly unknown[]): 
     return () => clearInterval(timer);
   }, [last, running, key, qc]);
   return running;
+}
+
+// Under ["drafts"], so every draft change refreshes it too.
+const navCountsQuery = queryOptions({ queryKey: ["drafts", "nav"], queryFn: () => api.get<NavCounts>("/counts") });
+
+/** The sidebar's numbers, refreshed while the jobs that change them run: products, drafts and posts appear live. */
+export function useNavCounts() {
+  useLiveWhileRunning("ingest_offers", navCountsQuery.queryKey);
+  useLiveWhileRunning("build_drafts", navCountsQuery.queryKey);
+  useLiveWhileRunning("publish_due", navCountsQuery.queryKey);
+  return useQuery(navCountsQuery);
 }
 
 export const useJobs = () =>

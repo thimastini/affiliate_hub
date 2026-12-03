@@ -70,6 +70,10 @@ def list_products(db: Db, category_id: str | None = None, q: str | None = None, 
     return int(total), [load(Product, s) for s in rows]
 
 
+def count(db: Db) -> int:
+    return int(db.col("products").count().get()[0][0].value)
+
+
 def _in_category(db: Db, category_id: str | None):
     query = db.col("products")
     return query.where(filter=FieldFilter("category_id", "==", category_id)) if category_id else query

@@ -1,5 +1,5 @@
 import unicodedata
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -7,7 +7,9 @@ from app.config import Settings, get_settings
 from app.connectors.fixture import FixtureConnector
 from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers
-from app.store import drafts
+from app.store import catalog, drafts, posts
+from app.store.records import Draft, Post, Product
+from app.timeutil import now_utc
 
 SECRETS = Settings(
     shopee_app_id="APPID-SECRET-1", shopee_app_secret="S3CR3T-SHOPEE",
@@ -20,6 +22,17 @@ def seeded(client, db):
     ingest_offers(db, FixtureConnector())
     build_drafts(db)
     return db
+
+
+def test_counts_for_the_sidebar(client, db):
+    for pid in ("fixture_a", "fixture_b"):
+        catalog.save_product(db, Product(id=pid, program="fixture", external_id=pid, title="x", url="https://x",
+                                         category_id="100636"))
+    posts.create(db, Post(number=0, draft_id="d1", channel="telegram"))
+    posts.create(db, Post(number=0, draft_id="d2", channel="telegram", published_at=now_utc() - timedelta(days=2)))
+    for status in ("pending", "pending", "failed", "approved"):
+        drafts.save(db, Draft(id="", product_id="fixture_a", channel="telegram", text="x", status=status))
+    assert client.get("/api/counts").json() == {"drafts_pending": 2, "drafts_failed": 1, "products": 2, "posts_today": 1}
 
 
 def test_overview_shape(client):

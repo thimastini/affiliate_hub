@@ -170,6 +170,14 @@ export interface JobRunLog {
   lines: { t: number; level: "info" | "warning" | "error"; msg: string }[];
 }
 
+/** The sidebar's numbers. */
+export interface NavCounts {
+  drafts_pending: number;
+  drafts_failed: number;
+  products: number;
+  posts_today: number;
+}
+
 export interface Job {
   name: string;
   cron: string;

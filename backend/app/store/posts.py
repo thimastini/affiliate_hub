@@ -28,6 +28,11 @@ def product_ids_since(db: Db, since: datetime) -> set[str]:
     return {s.get("product_id") for s in query.select(["product_id"]).stream()}
 
 
+def count_since(db: Db, since: datetime) -> int:
+    query = db.col("posts").where(filter=FieldFilter("published_at", ">=", encode(since)))
+    return int(query.count().get()[0][0].value)
+
+
 def update(db: Db, post: Post) -> None:
     db.col("posts").document(str(post.number)).set(dump(post))
 
