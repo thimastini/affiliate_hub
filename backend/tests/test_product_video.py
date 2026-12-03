@@ -1,8 +1,10 @@
 """Photos and a short video made from the product's own photos (services/slideshow.py, api/media.py)."""
 
+import io
 import json
 import shutil
 import subprocess
+import wave
 
 import pytest
 
@@ -169,25 +171,30 @@ def test_the_video_gets_music_that_can_be_regenerated_turned_off_and_set_softer(
     assert soundtrack.DEFAULT_VOLUME == 30  # under the voice of whoever reposts it, room to go up
     softer = change(video, volume=10)
     assert softer["music"]["volume"] == 10 and _audio(client, softer)[1] < loud - 6
-    # The player plays the music at full volume and turns it down itself: a volume change keeps its file.
-    preview = softer["music"]["preview"]
-    assert preview == video["music"]["preview"]
+    # The player shows the silent video and loops the music track itself (gap-free, at its own volume):
+    # a volume change keeps both files.
+    preview, track = softer["music"]["preview"], softer["music"]["track"]
+    assert (preview, track) == (video["music"]["preview"], video["music"]["track"])
     r = client.get(preview)
     assert r.status_code == 200 and r.headers["content-type"] == "video/mp4"
-    full = tmp_path / "full.mp4"
-    full.write_bytes(r.content)
-    level = subprocess.run(["ffmpeg", "-i", str(full), "-af", "volumedetect", "-vn", "-f", "null", "-"],
+    silent = tmp_path / "silent.mp4"
+    silent.write_bytes(r.content)
+    level = subprocess.run(["ffmpeg", "-i", str(silent), "-af", "volumedetect", "-vn", "-f", "null", "-"],
                            capture_output=True, text=True).stderr
-    assert float(level.split("mean_volume:")[1].split("dB")[0]) > _audio(client, softer)[1] + 10
+    assert float(level.split("mean_volume:")[1].split("dB")[0]) < -80
+    r = client.get(track)
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/wav"
+    with wave.open(io.BytesIO(r.content)) as w:  # exactly the video's length: it loops on its own
+        assert w.getnframes() == round(slideshow.duration(1) * 48_000)  # the video has one photo
     off = change(softer, on=False)
     assert off["music"]["on"] is False and _audio(client, off)[1] < -80  # only the silent track
     again = change(off, regenerate=True)
     assert again["music"]["on"] is True and again["music"]["volume"] == 10
     assert client.patch(f"/api/drafts/{did}/media/{again['id']}/music", json={"volume": 101}).status_code == 422
-    assert again["music"]["preview"] != preview  # new music, new file for the player
+    assert again["music"]["track"] != track  # new music, new file for the player
     zen = change(again, mood="zen")  # any mood, whatever the niche
     assert (zen["music"]["mood"], zen["music"]["style"], zen["music"]["volume"]) == ("zen", "Zen", 10)
-    assert zen["music"]["preview"] != again["music"]["preview"]
+    assert zen["music"]["track"] != again["music"]["track"]
     assert client.patch(f"/api/drafts/{did}/media/{zen['id']}/music", json={"mood": "polka"}).status_code == 422
     again = zen
 

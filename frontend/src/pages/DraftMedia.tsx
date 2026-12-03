@@ -22,7 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { type DragEvent, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type DragEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { type Draft, type DraftMediaItem, noteStatus } from "../api/client";
 import { useDeleteMedia, useMediaFromProduct, useReorderMedia, useSettings, useVideoMusic } from "../api/hooks";
@@ -469,6 +469,98 @@ function MusicPanel(props: {
   );
 }
 
+/** The music of a hub video, looped gap-free through Web Audio at `level` percent.
+ *  A looping <video> goes quiet for a few frames at every restart; here the video is the silent master (its picture
+ *  stalls invisibly: the last frame leads into the first) and the music follows its play, pause, seek, speed and volume. */
+function useLoopedMusic(video: RefObject<HTMLVideoElement | null>, url: string | undefined, level: number, loop: boolean) {
+  const audio = useRef<{ ctx: AudioContext; gain: GainNode; buffer?: AudioBuffer; source?: AudioBufferSourceNode; at: number; from: number; rate: number } | null>(null);
+  const settings = useRef({ level, loop });
+  const volume = () => {
+    const a = audio.current, v = video.current;
+    if (a && v) a.gain.gain.value = (settings.current.level / 100) * (v.muted ? 0 : v.volume);
+  };
+  useEffect(() => {
+    settings.current = { level, loop };
+    volume();
+    if (audio.current?.source) audio.current.source.loop = loop;
+  }, [level, loop]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const v = video.current;
+    if (!url || !v) return;
+    const ctx = new AudioContext();
+    const a = { ctx, gain: ctx.createGain(), at: 0, from: 0, rate: 1 } as NonNullable<typeof audio.current>;
+    a.gain.connect(ctx.destination);
+    audio.current = a;
+    volume();
+    // Where the music is now, in seconds into the track (at the speed it has played since `at`).
+    const position = () => (a.source ? (a.from + (ctx.currentTime - a.at) * a.rate) % a.buffer!.duration : v.currentTime);
+    const stop = () => {
+      a.source?.stop();
+      a.source = undefined;
+    };
+    const start = () => {
+      stop();
+      if (!a.buffer || v.paused) return;
+      void ctx.resume();
+      const s = ctx.createBufferSource();
+      s.buffer = a.buffer;
+      s.loop = settings.current.loop;
+      s.playbackRate.value = a.rate = v.playbackRate;
+      s.connect(a.gain);
+      a.from = v.currentTime % a.buffer.duration;
+      a.at = ctx.currentTime;
+      s.start(0, a.from);
+      a.source = s;
+    };
+    let last = 0, before = 0; // the video's time at its last two updates (a seek sends one itself, first)
+    let nudging = false;
+    const tick = () => {
+      before = last;
+      last = v.currentTime;
+    };
+    const seeked = () => {
+      if (nudging) return void (nudging = false);
+      const length = a.buffer?.duration ?? v.duration;
+      // A loop restart: the video was near its end and is back at the start (updates come every ~0.25 s).
+      const was = Math.abs(last - v.currentTime) < 0.01 ? before : last;
+      const restarted = v.loop && v.currentTime < 0.5 && was > length - Math.max(1, v.playbackRate);
+      if (!a.source || !restarted) return start(); // the person moved the playhead
+      // The music never stopped and is a few frames ahead, around the loop. Bring the picture up to it, a little
+      // past, so the seek's own stall doesn't leave it behind again.
+      const drift = ((((position() - v.currentTime) % length) + length * 1.5) % length) - length / 2;
+      if (drift > 0.1) {
+        nudging = true;
+        v.currentTime = (position() + 0.05) % length;
+      }
+    };
+    const rate = () => {
+      if (!a.source) return;
+      a.from = position();
+      a.at = ctx.currentTime;
+      a.source.playbackRate.value = a.rate = v.playbackRate;
+    };
+    let cancelled = false;
+    void fetch(url)
+      .then((r) => r.arrayBuffer())
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => {
+        if (cancelled) return;
+        a.buffer = buffer;
+        start();
+      })
+      .catch(() => {});
+    const events: [string, () => void][] = [["play", start], ["pause", stop], ["ended", stop], ["seeked", seeked], ["timeupdate", tick], ["ratechange", rate], ["volumechange", volume]];
+    for (const [name, fn] of events) v.addEventListener(name, fn);
+    return () => {
+      cancelled = true;
+      for (const [name, fn] of events) v.removeEventListener(name, fn);
+      stop();
+      void ctx.close();
+      audio.current = null;
+    };
+  }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
   const video = draft.media.find((m) => m.kind === "video");
   const ref = useRef<HTMLVideoElement>(null);
@@ -479,6 +571,10 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
   const remove = useDeleteMedia();
   const replace = useRef<HTMLInputElement>(null);
   const playNext = useRef(false); // after "Outra música", play the new mix right away
+  const [level, setLevel] = useState(video?.music ? (video.music.on ? video.music.volume : 0) : 0);
+  // While the music can change, the player loops it itself; once out, only the published file is kept.
+  const preview = editable ? video?.music ?? undefined : undefined;
+  useLoopedMusic(ref, preview?.track, level, loop);
   useEffect(() => {
     if (ref.current) ref.current.playbackRate = Number(speed);
   }, [speed, video?.id]);
@@ -502,12 +598,10 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
     );
   }
 
-  // While the music can change, the full-volume track (turned down here); once out, only the published file is kept.
-  const preview = editable ? video.music?.preview : undefined;
-  const src = preview ?? video.url;
+  const src = preview?.preview ?? video.url;
   return (
     <div className="space-y-3">
-      {/* With hub music it plays the track at full volume and turns itself down: a volume change keeps the file. */}
+      {/* With hub music: the silent video, the music looped beside it (useLoopedMusic). */}
       <video
         key={src}
         ref={ref}
@@ -519,7 +613,6 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
         onLoadedMetadata={(e) => {
           setDuration(e.currentTarget.duration);
           e.currentTarget.playbackRate = Number(speed);
-          if (preview && video.music) e.currentTarget.volume = video.music.on ? video.music.volume / 100 : 0;
           if (playNext.current) {
             playNext.current = false;
             void e.currentTarget.play().catch(() => {});
@@ -547,7 +640,7 @@ function VideoPlayer({ draft, editable }: { draft: Draft; editable: boolean }) {
           video={video}
           editable={editable}
           onNewTrack={() => (playNext.current = true)}
-          onLevel={(percent) => ref.current && (ref.current.volume = percent / 100)}
+          onLevel={setLevel}
         />
       )}
       <p className="nums truncate text-xs text-muted">

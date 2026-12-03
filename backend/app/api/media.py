@@ -1,5 +1,6 @@
 import logging
 import secrets
+from typing import Literal
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -188,19 +189,16 @@ async def change_music(draft_id: str, name: str, body: MusicChange, db: Db = Dep
     return [media.as_dict(d.id, m) for m in media.ordered(drafts.get(db, d.id))]
 
 
-@router.get("/drafts/{draft_id}/music-preview")
-async def music_preview(draft_id: str, db: Db = Depends(current_db)):
-    """The draft's video with its music at full volume (soundtrack.preview); `?track=` only names the track."""
+@router.get("/drafts/{draft_id}/music-preview/{part}")
+def music_preview(draft_id: str, part: Literal["video", "music"], db: Db = Depends(current_db)):
+    """For the player: the silent video, or the music it loops gap-free on its own (a looping video's own sound
+    stops for a moment at every restart). `?track=` only names the track, so each one caches apart."""
     d = drafts.get(db, draft_id)
     entry = next((m for m in d.media if m.get("music")), None) if d else None
-    folder = media.media_root(db.uid) / d.id if d else None
-    if entry is None or not (folder / soundtrack.VIDEO).is_file() or not (folder / soundtrack.MUSIC).is_file():
+    path = media.media_root(db.uid) / d.id / (soundtrack.VIDEO if part == "video" else soundtrack.MUSIC) if d else None
+    if entry is None or not path.is_file():
         raise HTTPException(404, "media not found")
-    try:
-        path = await run_in_threadpool(soundtrack.preview, folder, entry["music"])
-    except music.MusicError as exc:
-        raise HTTPException(503, "Não foi possível tocar a música. Tente de novo.") from exc
-    return FileResponse(path, media_type="video/mp4", headers={
+    return FileResponse(path, media_type="video/mp4" if part == "video" else "audio/wav", headers={
         "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'; sandbox",
         "Cache-Control": "private, max-age=31536000, immutable",  # each track has its own URL

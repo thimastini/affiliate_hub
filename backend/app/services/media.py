@@ -196,4 +196,6 @@ def as_dict(draft_id: str, m: dict) -> dict:
             "name": m["original_name"], "content_type": m["content_type"],
             "music": tune and {"on": tune["on"], "volume": tune["volume"], "bpm": tune["bpm"], "mood": tune["style"],
                                "style": music.STYLES[tune["style"]].name,
-                               "preview": f"/api/drafts/{draft_id}/music-preview?track={tune['seed']}"}}
+                               # For the player: the silent video, and the music it loops gap-free at its own volume.
+                               "preview": f"/api/drafts/{draft_id}/music-preview/video?track={tune['seed']}",
+                               "track": f"/api/drafts/{draft_id}/music-preview/music?track={tune['seed']}"}}
