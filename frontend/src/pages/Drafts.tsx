@@ -594,7 +594,7 @@ function DraftCard({ draft }: { draft: Draft }) {
         </div>
       </header>
 
-      <div className="grid gap-6 px-5 py-5 md:grid-cols-[minmax(0,17rem)_1fr] md:gap-8 md:px-6 2xl:grid-cols-[minmax(0,20rem)_1fr]">
+      <div className="grid gap-6 px-5 py-5 md:gap-8 md:px-6 lg:grid-cols-[minmax(0,17rem)_1fr] 2xl:grid-cols-[minmax(0,20rem)_1fr]">
         <MediaPanel draft={draft} editable={editable} />
         {writing ? (
           <div className="grid min-h-48 place-items-center rounded-xl bg-raised/50 p-6 text-center text-sm text-muted">
@@ -746,7 +746,13 @@ function DraftQueue({ drafts }: { drafts: Draft[] }) {
     if (next >= 0 && next < drafts.length) open(next);
   });
   return (
-    <div className="space-y-5 2xl:grid 2xl:grid-cols-[18rem_minmax(0,1fr)] 2xl:items-start 2xl:gap-6 2xl:space-y-0">
+    <div
+      className={cn(
+        "space-y-5",
+        // The list column only when there's a list: a lone draft would land in the 18rem column.
+        drafts.length > 1 && "2xl:grid 2xl:grid-cols-[18rem_minmax(0,1fr)] 2xl:items-start 2xl:gap-6 2xl:space-y-0",
+      )}
+    >
       {drafts.length > 1 && (
         <nav aria-label="Rascunhos desta lista" className="space-y-2 2xl:sticky 2xl:top-6">
           <div className="flex items-center justify-between gap-3">

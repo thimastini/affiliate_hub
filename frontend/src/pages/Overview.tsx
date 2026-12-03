@@ -108,7 +108,9 @@ export default function Overview() {
 
           {data.orders === 0 && data.by_day.length === 0 ? (
             <Empty title={`Nenhuma venda nos últimos ${days} dias`} icon={<ChartArea />}>
-              Aparecem quando "Importar comissões" encontrar pedidos dos seus links. Ligue "Dados de exemplo" para ver um exemplo.
+              {fixture
+                ? "Esta conta ainda não tem dados de exemplo: eles vêm dos posts publicados em modo de teste."
+                : 'Aparecem quando "Importar comissões" encontrar pedidos dos seus links. Ligue "Dados de exemplo" para ver um exemplo.'}
             </Empty>
           ) : (
             <>
