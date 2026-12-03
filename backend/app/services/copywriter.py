@@ -57,6 +57,8 @@ def template_content(product: Product) -> dict:
     if product.rating and product.sales:
         sales = f"{product.sales:,}".replace(",", ".")
         hook = f"Nota {str(product.rating).replace('.', ',')} e mais de {sales} vendidos."
+    if product.discount_rate:
+        hook = f"{product.discount_rate}% OFF. {hook}"
     tags = ["#achadinhos", "#achadinhosdashopee", "#shopee"]
     return {
         "message": {"kicker": "Achadinho do dia", "headline": name, "hook": hook},
@@ -79,6 +81,11 @@ def free_availability(db: Db, now: datetime | None = None) -> dict:
     return {"enabled": True, "available": False, "available_at": min(ends)}
 
 
+def trust_line(shop_type: list[int]) -> str:
+    """Shopee's seal for the shop: 1 = Loja Oficial (Mall), 2 / 4 = Indicado (Preferred, Preferred Plus)."""
+    return "Loja Oficial" if 1 in shop_type else "Indicado" if {2, 4} & set(shop_type) else ""
+
+
 def facts_for(db: Db, product: Product) -> Facts:
     category = categories.get(db, product.category_id)
     return Facts(
@@ -89,6 +96,8 @@ def facts_for(db: Db, product: Product) -> Facts:
         shop=product.shop_name or "",
         category=categories.name(db.client, product.category_id) or "Casa",
         keywords=category.keywords if category else [],
+        discount_rate=product.discount_rate,
+        trust=trust_line(product.shop_type),
     )
 
 

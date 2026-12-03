@@ -229,3 +229,14 @@ def test_client_error_in_200_body():
     with pytest.raises(LLMError) as e:
         make_client(handler).complete("m", build_messages(FACTS))
     assert e.value.kind == "rate_limit"
+
+
+def test_facts_mention_the_discount_and_official_shop():
+    from dataclasses import replace
+
+    from app.llm.brief import facts_text
+
+    text = facts_text(replace(FACTS, discount_rate=68, trust="Loja Oficial"))
+    assert "Desconto: 68%" in text and "Selo da loja: Loja Oficial" in text
+    plain = facts_text(FACTS)
+    assert "Desconto" not in plain and "Selo da loja" not in plain

@@ -33,6 +33,11 @@ def test_products_list_sorted_by_score(client, seeded):
     assert "commission_rate" in items[0]
 
 
+def test_products_api_returns_offer_details(client, seeded):
+    item = client.get("/api/products?limit=1").json()["items"][0]
+    assert {"discount_rate", "shop_type", "period_end", "category_id", "subcategory_id"} <= set(item)
+
+
 def test_patch_product_pin(client, seeded):
     pid = client.get("/api/products?limit=1").json()["items"][0]["id"]
     assert client.patch(f"/api/products/{pid}", json={"pinned": True}).json()["pinned"] is True

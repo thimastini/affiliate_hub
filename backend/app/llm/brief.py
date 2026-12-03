@@ -47,6 +47,8 @@ class Facts:
     shop: str
     category: str
     keywords: list[str] = field(default_factory=list)
+    discount_rate: int = 0  # the "-68%" Shopee shows
+    trust: str = ""  # "Loja Oficial" or "Indicado"
 
 
 _CORE = """Você escreve textos para uma página brasileira de achadinhos da Shopee (casa, cozinha, organização, beleza, pet).
@@ -138,12 +140,16 @@ def facts_text(f: Facts) -> str:
     lines = [f"Produto: {f.title}"]
     if f.shop:
         lines.append(f"Loja: {f.shop}")
+    if f.trust:
+        lines.append(f"Selo da loja: {f.trust}")
     lines.append(f"Categoria: {f.category}")
     if f.keywords:
         lines.append(f"Palavras-chave de busca: {', '.join(f.keywords)}")
     if f.rating:
         sold = f" ({f.sales:,} vendidos)".replace(",", ".") if f.sales else ""
         lines.append(f"Nota: {str(f.rating).replace('.', ',')} de 5{sold}")
+    if f.discount_rate:
+        lines.append(f"Desconto: {f.discount_rate}%")
     lines.append(f"Faixa de preço (só contexto, não escreva valores): {_price_band(f.price)}")
     return "\n".join(lines)
 

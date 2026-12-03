@@ -239,3 +239,21 @@ def test_threads_text_keeps_publi_and_the_link_within_500_bytes(db, draft):
     assert len(text.encode()) <= 500 and text.endswith("…\n\n🛒 https://l.example/th1")
     assert text.startswith("Achei essa panela incrível. #publi") and text.count("#") == 1
     assert extra == {"link": "https://l.example/th1"}
+
+
+def _sample(**kw):
+    return Product(id="fixture_t", program="fixture", external_id="t", title="Kit Organizador", url="https://x",
+                   price=Decimal("39.90"), rating=4.8, sales=1200, **kw)
+
+
+def test_template_hook_uses_the_discount():
+    assert "40% OFF" in template_content(_sample(discount_rate=40))["message"]["hook"]
+    assert template_content(_sample())["message"]["hook"] == "Nota 4,8 e mais de 1.200 vendidos."
+
+
+@pytest.mark.parametrize(("shop_type", "trust"), [([1], "Loja Oficial"), ([2], "Indicado"), ([4], "Indicado"), ([], "")])
+def test_facts_carry_the_shops_trust_line_and_discount(person, shop_type, trust):
+    from app.services.copywriter import facts_for
+
+    f = facts_for(person, _sample(shop_type=shop_type, discount_rate=25))
+    assert (f.trust, f.discount_rate) == (trust, 25)
