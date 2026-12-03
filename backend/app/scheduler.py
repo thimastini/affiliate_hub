@@ -65,12 +65,14 @@ class JobSpec:
 def _ingest(db: Db, ctx: JobContext):
     if not integrations.enabled(db, "shopee"):
         return "Shopee is switched off in Ajustes"
-    started = now_utc()
+    started, failed = now_utc(), []
     try:
-        count = ingest_offers(db, ctx.connector)
+        count = ingest_offers(db, ctx.connector, failed=failed)
     finally:  # products saved before a failure still bring fresh prices to the link-in-bio page
         bio.refresh_prices(db, catalog.updated_since(db, started))
         bio.refresh(db)
+    if failed:  # a few searches Shopee kept refusing don't fail the run: the rest was saved
+        return f"{count} products saved; {len(failed)} searches failed twice: {', '.join(failed)}"
     return f"{count} products saved"
 
 

@@ -20,7 +20,7 @@ ENDPOINT = "https://open-api.affiliate.shopee.com.br/graphql"
 RATE_LIMIT_CODE = 10030
 SYSTEM_ERROR_CODE = 10000  # Shopee fails a good share of requests with it now and then; the next try usually works
 RETRYABLE = {RATE_LIMIT_CODE, SYSTEM_ERROR_CODE}
-BACKOFF = (1, 2, 4)
+BACKOFF = (1, 2, 4, 8, 16)  # 6 tries over ~31 s: Shopee's System Errors come in streaks of several seconds
 
 
 class ShopeeError(Exception):
@@ -94,6 +94,7 @@ class ShopeeConnector:
                     error = ShopeeError(err.get("message", "error"), (err.get("extensions") or {}).get("code"))
                     retry = error.code in RETRYABLE
             if not retry or attempt == len(BACKOFF):
+                error.tries = attempt + 1
                 raise error
             self.sleep(wait)
         raise AssertionError("unreachable")

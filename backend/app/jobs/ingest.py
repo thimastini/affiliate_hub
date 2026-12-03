@@ -7,6 +7,7 @@ This keeps Firestore writes to a few dozen a day instead of thousands.
 """
 
 import logging
+import time
 from decimal import Decimal
 
 from google.cloud.firestore_v1.base_query import FieldFilter
@@ -22,6 +23,7 @@ from app.timeutil import now_utc
 log = logging.getLogger(__name__)
 
 READ_TOP = 30  # candidates checked against what's stored (excluded, pinned): one read each
+RETRY_PAUSE = 30  # seconds before failed searches are tried again: Shopee's error streaks are over by then
 
 
 def offer_score(o: Offer) -> float | None:
@@ -75,24 +77,30 @@ def _own_category(o: Offer, chosen: dict[str, Category]) -> str | None:
     return c.id
 
 
-def ingest_offers(db: Db, connector: Connector, max_pages: int = 3) -> int:
-    """Gather each enabled category's offers from every source and save the best. Returns how many were saved."""
+def ingest_offers(db: Db, connector: Connector, max_pages: int = 3, failed: list[str] | None = None) -> int:
+    """Gather each enabled category's offers from every source and save the best. Returns how many were saved.
+
+    A search that fails is tried again at the end, from the page that failed. The names of those that fail twice
+    go in `failed`; the run itself fails only when half the searches or more did.
+    """
     keep = 2 * int(user(db).get("drafts_per_day") or DEFAULT_DRAFTS_PER_DAY)
     shared = categories.shared(db.client)
     chosen = categories.of(db, enabled_only=True, shared=shared)
     by_id = {c.id: c for c in chosen}
     # external ID → (offer, category ID, passes the floors); the first category wins
     candidates: dict[str, tuple[Offer, str, bool]] = {}
-    failed: list[tuple[str, Exception]] = []
     met: set[tuple[str, str]] = set()  # (L1, L2) pairs seen, so new subcategories join the shared list
     sources = _sources(chosen, {cid: c.name_pt for cid, c in shared.items() if c.name_pt})
     best = _Best(db, connector.program, keep)
     log.info("Searching %d sources for %d categories; keeping the best %d products", len(sources), len(chosen), keep)
-    for label, options, category_id in sources:
-        keyword = options.pop("keyword", None)
+
+    def search(label: str, options: dict, category_id: str | None, first: int) -> tuple[int, Exception] | None:
+        """Runs one source from page `first`; on failure, the page it failed on and why."""
+        page = first
         try:
-            for page in range(1, max_pages + 1):
-                offers, has_next = connector.fetch_offers(keyword, page, **options)
+            for page in range(first, max_pages + 1):
+                offers, has_next = connector.fetch_offers(options.get("keyword"), page,
+                                                          **{k: v for k, v in options.items() if k != "keyword"})
                 log.info("%s, page %d: %d offers", label, page, len(offers))
                 for o in offers:
                     if len(o.category_ids) > 1 and o.category_ids[0] and o.category_ids[1]:
@@ -103,19 +111,41 @@ def ingest_offers(db: Db, connector: Connector, max_pages: int = 3) -> int:
                 if not has_next:
                     break
         except Exception as exc:  # one bad source (e.g. rate limit) must not stop the rest
-            log.warning("%s failed: %s", label, exc)
-            failed.append((label, exc))
-        best.save(candidates)
+            return page, exc
+        finally:
+            best.save(candidates)
+        return None
+
+    retry = []
+    for label, options, category_id in sources:
+        if miss := search(label, options, category_id, 1):
+            log.warning("%s, page %d failed%s: %s; trying again at the end", label, miss[0], _tries(miss[1]), miss[1])
+            retry.append((label, options, category_id, miss[0]))
+    lost: list[tuple[str, Exception]] = []
+    if retry:
+        log.info("Trying the %d failed searches again in %d s", len(retry), RETRY_PAUSE)
+        time.sleep(RETRY_PAUSE)
+        for label, options, category_id, page in retry:
+            if miss := search(label, options, category_id, page):
+                log.warning("%s, page %d failed again%s: %s", label, miss[0], _tries(miss[1]), miss[1])
+                lost.append((label, miss[1]))
     if met:
         category_list.seen_subcategories(db.client, met, now_utc())
     log.info("%d offers found, %d pass the floors", len(candidates), sum(1 for _, _, ok in candidates.values() if ok))
     saved = best.save(candidates)
     best.refresh_pinned(candidates)
     log.info("Saved the best %d products", saved)
-    if failed:
-        names = ", ".join(k for k, _ in failed)
-        raise RuntimeError(f"{len(failed)} of {len(sources)} searches failed: {names} (first error: {failed[0][1]})")
+    if failed is not None:
+        failed += [label for label, _ in lost]
+    if lost and 2 * len(lost) >= len(sources):
+        names = ", ".join(k for k, _ in lost)
+        raise RuntimeError(f"{len(lost)} of {len(sources)} searches failed: {names} (first error: {lost[0][1]})")
     return saved
+
+
+def _tries(exc: Exception) -> str:
+    tries = getattr(exc, "tries", 1)
+    return f" after {tries} tries" if tries > 1 else ""
 
 
 class _Best:

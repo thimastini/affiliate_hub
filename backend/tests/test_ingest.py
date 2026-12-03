@@ -45,6 +45,11 @@ class StubConnector:
         return self.by_keyword.get(keyword, []), False
 
 
+@pytest.fixture(autouse=True)
+def no_pause(monkeypatch):
+    monkeypatch.setattr(ingest, "RETRY_PAUSE", 0)
+
+
 @pytest.fixture
 def person(db):
     ensure_user(db.client, db.uid, "u1@example.com", "Test")
@@ -115,8 +120,9 @@ def test_search_reads_at_most_thirty_product_docs(person, monkeypatch):
 
 def test_a_failing_keyword_keeps_the_rest_and_reports(person):
     set_category(person, ["a", "b"])
-    with pytest.raises(RuntimeError, match=r"2 of 6 searches failed: b, b \(comissão extra\)"):
-        ingest_offers(person, StubConnector({"a": [offer("1")]}, fail_on="b"))
+    failed = []
+    assert ingest_offers(person, StubConnector({"a": [offer("1")]}, fail_on="b"), failed=failed) == 1
+    assert failed == ["b", "b (comissão extra)"]
     assert list(saved(person)) == ["1"]
 
 
@@ -192,10 +198,41 @@ def test_pinned_products_refresh_even_below_the_floors(person):
 
 
 def test_one_failing_source_keeps_the_rest_and_reports(person):
-    stub = StubConnector({"a": [offer("kw")]}, fail_on="top")
-    with pytest.raises(RuntimeError, match="Top Performing"):
-        ingest_offers(person, stub)
+    stub, failed = StubConnector({"a": [offer("kw")]}, fail_on="top"), []
+    ingest_offers(person, stub, failed=failed)
+    assert failed == ["Top Performing"]
     assert list(saved(person)) == ["kw"]
+
+
+def test_the_run_fails_when_half_the_searches_or_more_fail(person):
+    # 4 searches: the category, Top Performing, "a" and "a" with the seller's extra
+    with pytest.raises(RuntimeError, match=r"2 of 4 searches failed: a, a \(comissão extra\)"):
+        ingest_offers(person, StubConnector({}, fail_on="a"))
+
+
+class FlakyOnce:
+    """Keyword "b" has two pages; the second fails the first time it's asked for."""
+    program = "fixture"
+
+    def __init__(self):
+        self.calls, self.failed = [], False
+
+    def fetch_offers(self, keyword, page, category_id=None, ams_only=False, top=False):
+        self.calls.append((keyword, page, ams_only))
+        if keyword != "b" or ams_only:
+            return [], False
+        if page == 2 and not self.failed:
+            self.failed = True
+            raise RuntimeError("System Error (code 10000)")
+        return [offer(str(page))], page == 1
+
+
+def test_a_search_that_fails_is_tried_again_at_the_end_from_its_page(person):
+    set_category(person, ["b"])
+    shopee, failed = FlakyOnce(), []
+    assert ingest_offers(person, shopee, failed=failed) == 2
+    assert failed == []
+    assert shopee.calls[-1] == ("b", 2, False) and shopee.calls.count(("b", 1, False)) == 1
 
 
 def test_subcategories_met_in_searches_join_the_shared_list(person):
@@ -248,3 +285,11 @@ def test_a_product_this_run_added_then_pushed_out_goes_and_older_ones_stay(perso
     assert ingest_offers(person, shopee) == 2
     assert shopee.seen["b"] == {"old", "1"}
     assert set(saved(person)) == {"old", "2", "3"}  # "1" was this run's and lost its place; "old" was there before
+
+
+def test_a_run_with_a_few_failed_searches_succeeds_and_names_them(person):
+    from app.scheduler import JobContext, _ingest
+
+    set_category(person, ["a", "b"])
+    message = _ingest(person, JobContext(connector=StubConnector({"a": [offer("1")]}, fail_on="b")))
+    assert message == "1 products saved; 2 searches failed twice: b, b (comissão extra)"

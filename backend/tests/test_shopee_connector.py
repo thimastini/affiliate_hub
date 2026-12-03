@@ -104,7 +104,8 @@ def test_graphql_error_raises():
     with pytest.raises(ShopeeError) as e:
         make(handler, sleeps).fetch_offers("x", 1)
     assert e.value.code == 10030
-    assert sleeps == [1, 2, 4]
+    assert sleeps == [1, 2, 4, 8, 16]  # Shopee's failures come in streaks of several seconds
+    assert e.value.tries == 6
 
 
 def test_shopee_system_errors_are_retried():

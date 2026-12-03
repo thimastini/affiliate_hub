@@ -101,8 +101,9 @@ def test_ingest_skips_failing_keyword_and_continues(person):
             return super().fetch_offers(keyword, page, **options)
 
     # 8 searches: the category, Top Performing, and each word plain and seller-backed
-    with pytest.raises(RuntimeError, match=r"2 of 8 searches failed: b, b \(comissão extra\)"):
-        ingest_offers(person, Conn())
+    failed = []
+    ingest_offers(person, Conn(), failed=failed)
+    assert failed == ["b", "b (comissão extra)"]
     titles = {p.title.split(" ")[0] for p in catalog.list_products(person, limit=100)[1]}
     assert {"A", "C"} <= titles and "B" not in titles
 

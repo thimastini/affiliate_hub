@@ -126,8 +126,9 @@ def test_ingest_failure_still_saves_and_scores_the_rest(person, monkeypatch):
 
     categories.save(person, [Category(id="n1", keywords=["a", "b"])])
     monkeypatch.setattr("app.scheduler.get_connector", lambda s, db=None: HalfConnector())
+    monkeypatch.setattr("app.jobs.ingest.RETRY_PAUSE", 0)
     run = run_job("ingest_offers", person.client, person.uid, Settings())
-    assert run.status == "failed"
+    assert run.status == "success" and "2 searches failed twice: b, b (comissão extra)" in run.message  # 2 of 6
     total, saved = catalog.list_products(person, limit=100)
     assert total > 0 and all(p.score is not None for p in saved)
 
