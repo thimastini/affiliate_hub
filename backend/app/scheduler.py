@@ -13,7 +13,9 @@ from google.cloud import firestore
 from app.auth import allowed
 from app.config import Settings
 from app.connectors.base import Connector
+from app.connectors.fixture import FixtureConnector
 from app.connectors.registry import get_connector, shares_keys
+from app.connectors.shopee import ShopeeConnector
 from app.jobs.conversions import import_conversions
 from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers
@@ -29,6 +31,7 @@ from app.publishers.threads import ThreadsPublisher
 from app.publishers.tiktok import TikTokInboxPublisher
 from app.publishers.youtube import YouTubePublisher
 from app.services import bio, integrations, meta, pinterest, telegram, threads, tiktok, youtube
+from app.services import categories as category_list
 from app.services.drafts import expire_stale_drafts
 from app.store import Db, catalog, drafts, jobs
 from app.store.records import JobRun
@@ -315,6 +318,25 @@ def sync_user_jobs(scheduler: BackgroundScheduler | None, client: firestore.Clie
                               args=[name, client, uid, settings], replace_existing=True)  # two tabs signing in
 
 
+REFRESH_CATEGORIES_CRON = "0 5 * * 1"  # Mondays 05:00, before the daily search
+
+
+def refresh_categories_job(client: firestore.Client, settings: Settings) -> str:
+    """The weekly refresh of Shopee's shared category list, with the keys of the first person who has them.
+
+    The categories are the same for everyone and nothing of that person's is kept.
+    """
+    connector = next((c for c in (get_connector(settings, Db(client, uid)) for uid in people(client, settings))
+                      if isinstance(c, ShopeeConnector)), None)
+    if connector is None:
+        message = "no Shopee keys: the category list stays as it was"
+    else:
+        key = settings.openrouter_api_key
+        message = category_list.refresh(client, connector, category_list.translator(key) if key else None, now_utc())
+    log.info("refresh_categories: %s", message)
+    return message
+
+
 def build_scheduler(client: firestore.Client, settings: Settings) -> BackgroundScheduler:
     scheduler = BackgroundScheduler(
         timezone=TZ,
@@ -323,4 +345,6 @@ def build_scheduler(client: firestore.Client, settings: Settings) -> BackgroundS
     )
     for uid in people(client, settings):
         sync_user_jobs(scheduler, client, uid, settings)
+    scheduler.add_job(refresh_categories_job, _trigger(REFRESH_CATEGORIES_CRON), args=[client, settings],
+                      id="refresh_categories", replace_existing=True)
     return scheduler

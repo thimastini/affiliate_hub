@@ -207,3 +207,34 @@ def test_conversions_sub_id_from_utm_content():
     assert by_id["A"].order_value == Decimal("30")
     assert by_id["B"].sub_id is None
     assert by_id["C"].sub_id is None
+
+
+def test_top_categories_come_from_shopee_offers_with_plain_names():
+    def handler(req):
+        body = json.loads(req.content)["query"]
+        page = 2 if "page:2" in body else 1
+        nodes = [{"offerName": "- - Health", "offerType": 2, "categoryId": 100001},
+                 {"offerName": "Campanha", "offerType": 1, "categoryId": None}] if page == 1 else \
+                [{"offerName": "- - Pets", "offerType": 2, "categoryId": 100631}]
+        return gql({"shopeeOfferV2": {"nodes": nodes, "pageInfo": {"hasNextPage": page == 1}}})
+
+    assert make(handler).fetch_top_categories() == [("100001", "Health"), ("100631", "Pets")]
+
+
+def test_feed_categories_read_every_full_feed_page():
+    seen = []
+
+    def handler(req):
+        body = json.loads(req.content)["query"]
+        if "listItemFeeds" in body:
+            return gql({"listItemFeeds": {"feeds": [{"datafeedId": "1_FULL_2026-12-02"}, {"datafeedId": "1_DELTA_2026-12-02"}]}})
+        seen.append(body)
+        offset = 500 if "offset:500" in body else 0
+        row = {"global_catid1": 100636, "global_category1": "Home & Living",
+               "global_catid2": 100709 + offset, "global_category2": f"Sub {offset}"}
+        return gql({"getItemFeedData": {"rows": [{"columns": json.dumps(row)}],
+                                        "pageInfo": {"hasMore": offset == 0}}})
+
+    found = make(handler).fetch_feed_categories()
+    assert found == [("100636", "Home & Living", "100709", "Sub 0"), ("100636", "Home & Living", "101209", "Sub 500")]
+    assert len(seen) == 2 and all("1_FULL_2026-12-02" in q for q in seen)  # DELTA feeds aren't read

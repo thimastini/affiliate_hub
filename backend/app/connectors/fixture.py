@@ -1,6 +1,7 @@
 """Offline stand-in for an affiliate program, used until real API keys exist."""
 
 import hashlib
+import json
 import random
 from datetime import datetime
 from decimal import Decimal
@@ -9,6 +10,12 @@ from app.connectors.base import Conversion, Offer
 
 PAGES = 2
 PER_PAGE = 5
+def _seed() -> list[dict]:
+    from app.store.categories import SEED
+
+    return json.loads(SEED.read_text(encoding="utf-8"))
+
+
 CATEGORIES = ("100636", "100630", "100631", "100632", "100637")  # the new-account defaults
 
 
@@ -52,6 +59,13 @@ class FixtureConnector:
 
     def make_link(self, product_url: str, sub_ids: list[str]) -> str:
         return f"https://s.shopee.com.br/fixture?sub={'-'.join(sub_ids)}&u={product_url}"
+
+    def fetch_top_categories(self) -> list[tuple[str, str]]:
+        return [(c["id"], c["name_en"]) for c in _seed() if c["level"] == 1]
+
+    def fetch_feed_categories(self) -> list[tuple[str, str, str, str]]:
+        top = dict(self.fetch_top_categories())
+        return [(c["parent"], top[c["parent"]], c["id"], c["name_en"]) for c in _seed() if c["level"] == 2]
 
     def fetch_conversions(self, since: datetime, until: datetime) -> list[Conversion]:
         if not self.sub_ids:

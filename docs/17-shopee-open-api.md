@@ -282,4 +282,14 @@ Add these sources to the keyword search, scored the same way:
 
 ## Still open
 - **Conversion fields with real sales:** the account has no orders yet. Recheck once the first sales arrive.
-- **Top Performing per niche:** how many of the ~20 products per page fit each niche once filtered by category. Measure it when building #2.
+- **Top Performing per category [live, 2026-12-03]:** 21 of the 25 products it returned fall in the five default
+  categories (Casa e Decoração, Beleza, Pets, Mãe e Bebê, Esportes).
+- **Listing a category [live, 2026-12-03]:**
+  - `productCatId:<L1>, sortType:2, isAMSOffer:true` works: best-selling products with seller commission
+    (e.g. 70k-sold items in Casa e Decoração).
+  - The same **without `isAMSOffer`**, or with `productCatId` alone, fails with 10000 "System Error" even after retries.
+  - `productCatId:<L2>, sortType:2` works without `isAMSOffer`.
+  - `listType:3, matchId:<L1>` lists the category in Shopee's own order; `listType:4` returns nothing.
+- **Feed categories [live]:** `global_catid1/2` are the same ids as `productCatIds[0]/[1]`; the names
+  (`global_category1/2`) are in English, e.g. "Home & Living" / "Bathrooms".
+- **`sales`: lifetime or recent?** Still unknown: the API doesn't say, and checking needs the product pages.

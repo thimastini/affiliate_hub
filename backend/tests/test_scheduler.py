@@ -61,7 +61,7 @@ def test_same_job_for_the_same_person_never_runs_twice_at_once(people):
 def test_each_person_gets_their_own_jobs(people):
     s = build_scheduler(people, SETTINGS)
     s.start(paused=True)  # job defaults are applied when the scheduler starts
-    found = {j.id: j for j in s.get_jobs()}
+    found = {j.id: j for j in s.get_jobs() if j.id != "refresh_categories"}  # the service's own job
     s.shutdown(wait=False)
     assert set(found) == {f"{name}:{uid}" for name in JOBS for uid in ("a", "b")}
     assert str(found["publish_due:a"].trigger) == str(CronTrigger.from_crontab("*/5 * * * *", timezone="America/Sao_Paulo"))
@@ -96,6 +96,43 @@ def test_status_is_loaded_at_startup(people):
 def test_people_no_longer_allowed_get_no_jobs(people):
     """Taking an email off ALLOWED_EMAILS stops that person's jobs too, not only their sign-in."""
     only_a = SETTINGS.model_copy(update={"allowed_emails": "a@example.com"})
-    found = {j.id for j in build_scheduler(people, only_a).get_jobs()}
+    found = {j.id for j in build_scheduler(people, only_a).get_jobs()} - {"refresh_categories"}  # the service's own
     assert found == {f"{name}:a" for name in JOBS}
     assert sched.load_status(people, only_a) == ["a"]
+
+
+def test_the_category_refresh_runs_once_for_the_whole_service(people):
+    scheduler = build_scheduler(people, SETTINGS)
+    assert [j.id for j in scheduler.get_jobs()].count("refresh_categories") == 1
+
+
+def test_the_category_refresh_uses_the_first_person_with_shopee_keys(people, monkeypatch):
+    from app.connectors.shopee import ShopeeConnector
+
+    used = []
+
+    class Keyed(ShopeeConnector):
+        def __init__(self, uid):
+            super().__init__("app", "secret")
+            self.uid = uid
+
+        def fetch_top_categories(self):
+            used.append(self.uid)
+            return [("100636", "Home & Living")]
+
+        def fetch_feed_categories(self):
+            return []
+
+    monkeypatch.setattr(sched, "get_connector",
+                        lambda settings, db: Keyed(db.uid) if db.uid == "b" else sched.FixtureConnector())
+    assert "1 categories from Shopee" in sched.refresh_categories_job(people, SETTINGS)
+    assert used == ["b"]
+
+
+def test_without_shopee_keys_the_category_list_stays_as_it_was(people):
+    from app.store import categories
+
+    categories.seed_shared_if_empty(people)
+    before = categories.shared(people)
+    assert sched.refresh_categories_job(people, SETTINGS) == "no Shopee keys: the category list stays as it was"
+    assert categories.shared(people) == before

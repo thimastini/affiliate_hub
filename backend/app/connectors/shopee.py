@@ -43,6 +43,7 @@ def _dec(value) -> Decimal:
     return Decimal(str(value)) if value not in (None, "") else Decimal(0)
 
 
+FEED_PAGE = 500  # rows per feed call
 NO_END = 32503651199  # periodEndTime for an offer with no end date (year 3000)
 
 
@@ -128,6 +129,37 @@ class ShopeeConnector:
             for n in data["nodes"]
         ]
         return offers, bool(data["pageInfo"]["hasNextPage"])
+
+    def fetch_top_categories(self) -> list[tuple[str, str]]:
+        """Shopee's top-level categories (id, English name), from its category offers."""
+        out, page = [], 1
+        while True:
+            data = self._query(f"{{shopeeOfferV2(page:{page},limit:50){{nodes{{offerName offerType categoryId}}"
+                               "pageInfo{hasNextPage}}}")["shopeeOfferV2"]
+            out += [(str(n["categoryId"]), n["offerName"].removeprefix("- - ").strip())
+                    for n in data["nodes"] if n.get("offerType") == 2 and n.get("categoryId")]
+            if not data["pageInfo"]["hasNextPage"]:
+                return out
+            page += 1
+
+    def fetch_feed_categories(self) -> list[tuple[str, str, str, str]]:
+        """Every (L1 id, L1 name, L2 id, L2 name) in the FULL product feeds (about 220 calls for 110k rows)."""
+        feeds = self._query("{listItemFeeds{feeds{datafeedId}}}")["listItemFeeds"]["feeds"]
+        found: dict[tuple[str, str, str, str], None] = {}
+        for feed in (f["datafeedId"] for f in feeds if "_FULL_" in (f.get("datafeedId") or "")):
+            offset = 0
+            while True:
+                data = self._query(f"{{getItemFeedData(datafeedId:{_lit(feed)},offset:{offset},limit:{FEED_PAGE}){{"
+                                   "rows{columns}pageInfo{hasMore}}}")["getItemFeedData"]
+                for row in data["rows"]:
+                    c = json.loads(row["columns"])
+                    if c.get("global_catid1") and c.get("global_catid2"):
+                        found[(str(c["global_catid1"]), c.get("global_category1") or "",
+                               str(c["global_catid2"]), c.get("global_category2") or "")] = None
+                if not data["pageInfo"]["hasMore"]:
+                    break
+                offset += FEED_PAGE
+        return list(found)
 
     def make_link(self, product_url: str, sub_ids: list[str]) -> str:
         data = self._query(

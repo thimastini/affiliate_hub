@@ -210,73 +210,17 @@
   "name_pt": "Computadores e Acessórios"
  },
  {
-  "id": "100700",
-  "level": 2,
-  "parent": "100636",
-  "name_en": "Kitchenware",
-  "name_pt": "Utensílios de Cozinha"
- },
- {
-  "id": "100701",
-  "level": 2,
-  "parent": "100636",
-  "name_en": "Home Organization",
-  "name_pt": "Organização da Casa"
- },
- {
-  "id": "100702",
-  "level": 2,
-  "parent": "100630",
-  "name_en": "Skincare",
-  "name_pt": "Cuidados com a Pele"
- },
- {
-  "id": "100703",
-  "level": 2,
-  "parent": "100630",
-  "name_en": "Hair Care",
-  "name_pt": "Cuidados com o Cabelo"
- },
- {
-  "id": "100704",
-  "level": 2,
-  "parent": "100631",
-  "name_en": "Dog & Cat Accessories",
-  "name_pt": "Acessórios para Cães e Gatos"
- },
- {
-  "id": "100705",
-  "level": 2,
-  "parent": "100631",
-  "name_en": "Pet Food",
-  "name_pt": "Alimentação Pet"
- },
- {
-  "id": "100706",
-  "level": 2,
-  "parent": "100632",
-  "name_en": "Baby Care",
-  "name_pt": "Cuidados com o Bebê"
- },
- {
-  "id": "100707",
-  "level": 2,
-  "parent": "100632",
-  "name_en": "Feeding",
-  "name_pt": "Alimentação do Bebê"
- },
- {
-  "id": "100708",
-  "level": 2,
-  "parent": "100637",
-  "name_en": "Fitness",
-  "name_pt": "Fitness e Musculação"
- },
- {
   "id": "100709",
   "level": 2,
-  "parent": "100637",
-  "name_en": "Camping",
-  "name_pt": "Camping e Trilha"
+  "parent": "100636",
+  "name_en": "Bathrooms",
+  "name_pt": "Banheiro"
+ },
+ {
+  "id": "100711",
+  "level": 2,
+  "parent": "100636",
+  "name_en": "Decoration",
+  "name_pt": "Decoração"
  }
 ]
