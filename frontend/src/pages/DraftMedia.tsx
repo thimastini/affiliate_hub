@@ -329,7 +329,7 @@ function Photos({ draft, editable }: { draft: Draft; editable: boolean }) {
 
 const BARS = 10;
 
-/** The music on a video the hub made: on or off, its mood, a new track, and the volume it gets published with.
+/** The music on a video the hub made: on or off, its mood and arrangement, a new track, and the volume it gets published with.
  *  `onLevel` turns the player down right away; the published file is mixed again once the volume rests. */
 function MusicPanel(props: {
   draftId: string;
@@ -343,7 +343,8 @@ function MusicPanel(props: {
   const change = useVideoMusic();
   const moods = useSettings().data?.moods ?? [];
   const [volume, setVolume] = useState(music.volume);
-  const send = (body: { on?: boolean; volume?: number; regenerate?: boolean; mood?: string }, done?: string) =>
+  const [asked, setAsked] = useState<boolean>(); // the arrangement picked, shown while its track is made
+  const send = (body: { on?: boolean; volume?: number; regenerate?: boolean; mood?: string; elaborate?: boolean }, done?: string) =>
     change.mutate({ draftId, id: video.id, ...body }, { onSuccess: () => done && toast(done), onError: (e) => toast.error(e.message) });
   // One mix at a time, once the volume rests: the last level wins.
   useEffect(() => {
@@ -404,6 +405,23 @@ function MusicPanel(props: {
           )}
           <span className="nums text-xs whitespace-nowrap text-muted">{Math.round(music.bpm)} BPM</span>
         </div>
+      </div>
+      {/* How the next track is arranged: picking one makes a new track that way, and "Outra música" keeps it. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Segmented
+          size="sm"
+          label="Arranjo da música"
+          value={(change.isPending ? (asked ?? music.elaborate) : music.elaborate) ? "elaborada" : "simples"}
+          onChange={(v) => {
+            setAsked(v === "elaborada");
+            onNewTrack();
+            send({ elaborate: v === "elaborada" }, v === "elaborada" ? "Música nova, elaborada" : "Música nova, simples");
+          }}
+          options={[
+            { value: "simples", label: "Simples", disabled: busy, title: "Poucos instrumentos, um acorde por compasso" },
+            { value: "elaborada", label: "Elaborada", disabled: busy, title: "Melodia, mais instrumentos e variações" },
+          ]}
+        />
         <Button
           size="sm"
           variant="ghost"

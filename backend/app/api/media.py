@@ -155,6 +155,7 @@ class MusicChange(BaseModel):
     volume: int | None = Field(default=None, ge=0, le=100)  # percent
     regenerate: bool = False  # new music from a new random seed
     mood: str | None = None  # new music in this style, whatever the niche
+    elaborate: bool | None = None  # new music in the "Elaborada" (True) or "Simples" (False) arrangement
 
     @field_validator("mood")
     @classmethod
@@ -180,7 +181,9 @@ async def change_music(draft_id: str, name: str, body: MusicChange, db: Db = Dep
     try:
         if body.mood:
             meta["style"] = body.mood
-        if body.regenerate or body.mood:
+        if body.elaborate is not None:
+            meta["elaborate"] = body.elaborate
+        if body.regenerate or body.mood or body.elaborate is not None:
             meta = await soundtrack.regenerate(folder, meta)
         await soundtrack.store(db, d, folder, meta, entry["original_name"])
     except music.MusicError as exc:

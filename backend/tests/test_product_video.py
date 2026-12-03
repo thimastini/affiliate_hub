@@ -158,6 +158,7 @@ def test_the_video_gets_music_that_can_be_regenerated_turned_off_and_set_softer(
     monkeypatch.setattr(media, "fetch_photo", lambda url: photo.read_bytes())
     video = next(m for m in from_product(client, did, video=["product:0"]).json() if m["kind"] == "video")
     assert video["music"]["on"] and video["music"]["volume"] == soundtrack.DEFAULT_VOLUME and video["music"]["style"]
+    assert video["music"]["elaborate"] is False  # the first music is always the simple arrangement
     rate, loud = _audio(client, video)
     assert rate == "48000" and loud > -40
 
@@ -196,7 +197,13 @@ def test_the_video_gets_music_that_can_be_regenerated_turned_off_and_set_softer(
     assert (zen["music"]["mood"], zen["music"]["style"], zen["music"]["volume"]) == ("zen", "Zen", 10)
     assert zen["music"]["track"] != again["music"]["track"]
     assert client.patch(f"/api/drafts/{did}/media/{zen['id']}/music", json={"mood": "polka"}).status_code == 422
-    again = zen
+    rich = change(zen, elaborate=True)  # "Elaborada": new music, same mood, kept for later regenerations
+    assert rich["music"]["elaborate"] is True and rich["music"]["mood"] == "zen"
+    assert rich["music"]["track"] != zen["music"]["track"]
+    rich = change(rich, regenerate=True)
+    assert rich["music"]["elaborate"] is True
+    again = change(rich, elaborate=False)
+    assert again["music"]["elaborate"] is False
 
     assert client.delete(again["url"]).status_code == 204
     assert not list(media_dir.rglob("soundtrack-*"))  # removing the video removes its music too

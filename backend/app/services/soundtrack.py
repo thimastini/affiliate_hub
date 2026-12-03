@@ -31,12 +31,12 @@ def niche_style(db: Db, draft: Draft) -> str:
 def _render(folder: Path, meta: dict) -> dict:
     """New music for the video, from a new random seed."""
     seed = secrets.randbits(32)
-    bpm = music.render(meta["seconds"], meta["style"], seed, folder / MUSIC)
+    bpm = music.render(meta["seconds"], meta["style"], seed, folder / MUSIC, meta.get("elaborate", False))
     return {**meta, "seed": seed, "bpm": round(bpm, 1), "on": True}
 
 
 def compose(folder: Path, video: Path, seconds: float, style: str) -> dict:
-    """Keep the freshly made silent video and give it music; returns the music settings."""
+    """Keep the freshly made silent video and give it music (the simple arrangement); returns the music settings."""
     video.replace(folder / VIDEO)
     return _render(folder, {"style": style, "seconds": seconds, "volume": DEFAULT_VOLUME})
 

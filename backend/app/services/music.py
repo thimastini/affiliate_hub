@@ -651,12 +651,20 @@ def _run(args: list[str]) -> str:
     return done.stderr
 
 
-def render(seconds: float, style: str, seed: int, out: Path) -> float:
+def composer(style: str, elaborate: bool = False):
+    """The style's composer, (rng, beats) -> Loop: its simple arrangement, or the elaborate one."""
+    if elaborate:
+        from app.services import elaborate as rich  # builds on this module's Loop, so imported here
+        return rich.compose(style)
+    return STYLES[style].compose
+
+
+def render(seconds: float, style: str, seed: int, out: Path, elaborate: bool = False) -> float:
     """Write a WAV of exactly `seconds` (48 kHz stereo) that loops cleanly; returns its BPM."""
     rng = random.Random(seed)
     bars, bpm = tempo(seconds, style, rng)
     beats = bars * 4
-    loop = STYLES[style].compose(rng, beats)
+    loop = composer(style, elaborate)(rng, beats)
     raw = out.with_suffix(".raw.wav")
     try:
         synth(loop, bpm, beats, 3, raw)
