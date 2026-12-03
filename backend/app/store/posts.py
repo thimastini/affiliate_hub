@@ -6,6 +6,7 @@ from google.api_core.exceptions import NotFound
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 
+from app import joblog
 from app.store.base import Db, encode, index
 from app.store.records import Conversion, Post, dump, load
 
@@ -15,6 +16,7 @@ index("posts", ("channel", "ASCENDING"), ("published_at", "DESCENDING"))
 def create(db: Db, post: Post) -> Post:
     post.number = db.next_post_number()
     db.col("posts").document(str(post.number)).set(dump(post))
+    joblog.changed()
     try:
         db.col("drafts").document(post.draft_id).update({"shared": True})
     except NotFound:

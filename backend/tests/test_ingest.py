@@ -7,9 +7,9 @@ import pytest
 from app.connectors.base import Offer
 from app.jobs import ingest
 from app.jobs.ingest import ingest_offers
-from app.store import catalog
+from app.store import catalog, drafts
 from app.store import categories
-from app.store.records import Category
+from app.store.records import Category, Draft, Product
 from app.store.users import ensure_user, update_user
 
 
@@ -276,15 +276,15 @@ def test_products_appear_while_the_searches_go_on(person):
     assert shopee.seen["b"] == {"1"}  # saved before the next search started, not at the end
 
 
-def test_a_product_this_run_added_then_pushed_out_goes_and_older_ones_stay(person):
+def test_a_product_pushed_out_mid_run_goes_and_older_ones_wait_for_the_end(person):
     ingest_offers(person, StubConnector({"a": [offer("old", sales=60)]}))
     update_user(person, {"drafts_per_day": 1})  # keeps 2
     set_category(person, ["a", "b"])
     shopee = Watching(person, {"a": [offer("old", sales=60), offer("1", sales=60)],
                                "b": [offer("2", sales=99999), offer("3", sales=99999)]})
     assert ingest_offers(person, shopee) == 2
-    assert shopee.seen["b"] == {"old", "1"}
-    assert set(saved(person)) == {"old", "2", "3"}  # "1" was this run's and lost its place; "old" was there before
+    assert shopee.seen["b"] == {"old", "1"}  # the list never empties while the searches go on
+    assert set(saved(person)) == {"2", "3"}  # "1" lost its place at once; "old", from before, went at the end
 
 
 def test_a_run_with_a_few_failed_searches_succeeds_and_names_them(person):
@@ -293,3 +293,29 @@ def test_a_run_with_a_few_failed_searches_succeeds_and_names_them(person):
     set_category(person, ["a", "b"])
     message = _ingest(person, JobContext(connector=StubConnector({"a": [offer("1")]}, fail_on="b")))
     assert message == "1 products saved; 2 searches failed twice: b, b (comissão extra)"
+
+
+def stored(db, ext, **fields):
+    catalog.save_product(db, Product(id=f"fixture_{ext}", program="fixture", external_id=ext, title=ext, url="https://x",
+                                     price=Decimal("40"), category_id="n1", **fields))
+
+
+def test_each_run_replaces_the_list_but_keeps_pinned_excluded_and_drafted_products(person):
+    for ext in ("old", "published"):
+        stored(person, ext)
+    stored(person, "pin", pinned=True)
+    stored(person, "ex", excluded=True)
+    for ext, status in (("pending", "pending"), ("approved", "approved"), ("failed", "failed"), ("published", "published")):
+        if ext != "published":
+            stored(person, ext)
+        drafts.save(person, Draft(id="", product_id=f"fixture_{ext}", channel="telegram", text="x", status=status))
+    ingest_offers(person, StubConnector({"a": [offer("new")]}))
+    assert set(saved(person)) == {"new", "pin", "ex", "pending", "approved", "failed"}
+
+
+def test_a_run_with_a_failed_search_or_nothing_found_removes_nothing(person):
+    stored(person, "old")
+    set_category(person, ["a", "b"])
+    ingest_offers(person, StubConnector({"a": [offer("new")]}, fail_on="b"))
+    ingest_offers(person, StubConnector({}))
+    assert set(saved(person)) == {"old", "new"}

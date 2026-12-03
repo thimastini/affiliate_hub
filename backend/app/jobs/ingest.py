@@ -2,7 +2,8 @@
 
 Each enabled category's offers (by category, Top Performing and its keywords) must pass the quality floors, then
 they're scored in memory and only the best are saved: about twice the person's drafts per day, so a rejected draft
-has a spare. Pinned products are refreshed whenever they show up.
+has a spare. Pinned products are refreshed whenever they show up. Each run replaces the list: products earlier runs
+saved go, unless pinned, excluded (so they stay out) or used by a draft that still needs them.
 This keeps Firestore writes to a few dozen a day instead of thousands.
 """
 
@@ -15,7 +16,7 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 from app.connectors.base import Connector, Offer
 from app.services import categories as category_list
 from app.services.scoring import PINNED_BOOST, score
-from app.store import Db, catalog, categories
+from app.store import Db, catalog, categories, drafts
 from app.store.records import Category, Product
 from app.store.users import DEFAULT_DRAFTS_PER_DAY, user
 from app.timeutil import now_utc
@@ -140,6 +141,8 @@ def ingest_offers(db: Db, connector: Connector, max_pages: int = 3, failed: list
     if lost and 2 * len(lost) >= len(sources):
         names = ", ".join(k for k, _ in lost)
         raise RuntimeError(f"{len(lost)} of {len(sources)} searches failed: {names} (first error: {lost[0][1]})")
+    if not lost:  # with searches missing, a product that left the top may only have gone unseen
+        best.drop_the_rest()
     return saved
 
 
@@ -159,6 +162,7 @@ class _Best:
         self.db, self.program, self.keep = db, program, keep
         self.stored: dict[str, Product | None] = {}  # what the catalog held before this run (None: nothing), read once
         self.saved: set[str] = set()
+        self.kept: set[str] = set()  # the current top
 
     def _top(self, candidates: dict[str, tuple[Offer, str, bool]]) -> list[tuple[str, Offer, str]]:
         """The best `keep` passing offers, skipping excluded products; reads stored ones only as far as needed."""
@@ -182,11 +186,24 @@ class _Best:
             if pid not in self.saved:
                 catalog.save_product(self.db, _merge(self.program, o, category_id, self.stored[pid]))
                 self.saved.add(pid)
-        kept = {pid for pid, _, _ in top}
+        kept = self.kept = {pid for pid, _, _ in top}
         for pid in [pid for pid in self.saved if pid not in kept and self.stored[pid] is None]:
             catalog.delete_product(self.db, pid)
             self.saved.discard(pid)
         return len(top)
+
+    def drop_the_rest(self) -> None:
+        """Delete stored products outside this run's top, except pinned, excluded and those an open draft uses."""
+        if not self.kept:
+            return  # nothing found: an empty list helps no one
+        busy = drafts.open_product_ids(self.db)
+        gone = [s.id for s in self.db.col("products").select(["pinned", "excluded"]).stream()
+                if s.id not in self.kept and s.id not in busy
+                and not (s.to_dict().get("pinned") or s.to_dict().get("excluded"))]
+        for pid in gone:
+            catalog.delete_product(self.db, pid)
+        if gone:
+            log.info("Removed %d products from earlier searches", len(gone))
 
     def refresh_pinned(self, candidates: dict[str, tuple[Offer, str, bool]]) -> None:
         """Pinned products found anywhere (even below the floors) get the offer's fresh details."""

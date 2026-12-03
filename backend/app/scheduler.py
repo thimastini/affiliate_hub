@@ -204,7 +204,7 @@ def run_job(name: str, client: firestore.Client, uid: str, settings: Settings) -
         run = JobRun(id=db.col("jobRuns").document().id, job_name=name)  # its id now: the page follows its log live
         STATUS[(uid, name)] = run  # shows as running; not stored (a restart re-runs a missed daily job)
         try:
-            with capture(run.log):
+            with capture(run):
                 result = JOBS[name].func(db, make_context(settings, db))
             run.status, run.message = "success", str(result) if result is not None else None
         except Exception as exc:

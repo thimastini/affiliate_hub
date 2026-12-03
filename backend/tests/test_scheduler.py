@@ -206,3 +206,27 @@ def test_a_running_job_shows_its_lines_so_far_and_a_long_log_is_capped(people, m
     run = run_job("ingest_offers", people, "a", SETTINGS)
     assert [line["msg"] for line in seen[0]] == ["first"]
     assert len(run.log) == joblog.MAX_LINES and max(len(line["msg"]) for line in run.log) == joblog.MAX_CHARS
+
+
+def test_a_running_job_counts_what_it_changes_so_pages_refresh_only_then(people, monkeypatch):
+    from decimal import Decimal
+
+    from app.api.jobs import run_dict
+    from app.store import catalog
+    from app.store.records import Product
+
+    seen = []
+
+    def job(db, ctx):
+        for ext in ("1", "2"):
+            catalog.save_product(db, Product(id=f"fixture_{ext}", program="fixture", external_id=ext, title=ext,
+                                             url="https://x", price=Decimal("40"), category_id="n1"))
+        seen.append(run_dict(sched.STATUS[("a", "ingest_offers")])["changes"])
+        catalog.delete_product(db, "fixture_1")
+        return "1 products saved"
+
+    fake(monkeypatch, "ingest_offers", job)
+    run = run_job("ingest_offers", people, "a", SETTINGS)
+    assert seen == [2] and run.changes == 3
+    catalog.delete_product(Db(people, "a"), "fixture_2")  # outside a job: counted nowhere
+    assert run.changes == 3

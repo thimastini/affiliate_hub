@@ -161,6 +161,8 @@ export interface JobRun {
   message: string | null;
   started_at: string;
   finished_at: string | null;
+  /** Products, drafts and posts it saved or removed so far. */
+  changes: number;
 }
 
 /** What a run's job said as it ran; `t` is seconds since it started. */

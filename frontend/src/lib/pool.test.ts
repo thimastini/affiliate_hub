@@ -29,7 +29,7 @@ describe("nextStatusPoll", () => {
 describe("jobsPoll", () => {
   const job = (status: "running" | "success" | null) => ({
     name: "ingest_offers", cron: "0 8 * * *", next_run: null,
-    last_run: status && { id: "r1", job_name: "ingest_offers", status, message: null, started_at: "2026-12-01T15:00:00Z", finished_at: null },
+    last_run: status && { id: "r1", job_name: "ingest_offers", status, message: null, started_at: "2026-12-01T15:00:00Z", finished_at: null, changes: 0 },
   });
   it("polls every 10 s while a job is running", () => {
     expect(jobsPoll([job("success"), job("running")])).toBe(10_000);

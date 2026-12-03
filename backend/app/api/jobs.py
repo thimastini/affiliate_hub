@@ -21,6 +21,7 @@ def run_dict(r: JobRun | None) -> dict | None:
         "message": r.message,
         "started_at": r.started_at,
         "finished_at": r.finished_at,
+        "changes": r.changes,
     }
 
 

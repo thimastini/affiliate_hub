@@ -101,9 +101,9 @@ export const useDraftCounts = () => useQuery(draftCountsQuery);
 export const usePosts = (includeFixture: boolean) => useQuery(postsQuery(includeFixture));
 
 /**
- * Whether `job` runs now; while it does, what's under `queryKey` refreshes every few seconds, and once more whenever
- * its last run changes (one too short to catch running still shows its work). Asks every 5 s to notice runs the
- * schedule starts: the jobs list comes from the server's memory, so that's cheap. The refreshes do read documents.
+ * Whether `job` runs now. What's under `queryKey` refreshes whenever its last run starts, ends or changes something
+ * (a product, draft or post saved or removed): never on a timer, since each refresh reads documents and a search can
+ * run for many minutes. Asks every 5 s; the jobs list comes from the server's memory, so that's free.
  */
 export function useLiveWhileRunning(job: string, queryKey: readonly unknown[]): boolean {
   const { data: last } = useQuery({
@@ -111,10 +111,10 @@ export function useLiveWhileRunning(job: string, queryKey: readonly unknown[]): 
     refetchInterval: 5000,
     select: (jobs) => {
       const run = jobs.find((j) => j.name === job)?.last_run;
-      return run ? `${run.id}:${run.status}` : "";
+      return run ? `${run.id}:${run.status}:${run.changes}` : "";
     },
   });
-  const running = last?.endsWith(":running") ?? false;
+  const running = last?.split(":")[1] === "running";
   const qc = useQueryClient();
   const key = JSON.stringify(queryKey);
   const seen = useRef(last);
@@ -122,10 +122,7 @@ export function useLiveWhileRunning(job: string, queryKey: readonly unknown[]): 
     const refresh = () => void qc.invalidateQueries({ queryKey: JSON.parse(key) as unknown[] });
     if (seen.current !== undefined && last !== seen.current) refresh();
     seen.current = last;
-    if (!running) return;
-    const timer = setInterval(refresh, 3000);
-    return () => clearInterval(timer);
-  }, [last, running, key, qc]);
+  }, [last, key, qc]);
   return running;
 }
 

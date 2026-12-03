@@ -6,6 +6,7 @@ from datetime import datetime
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 
+from app import joblog
 from app.store.base import Db, encode, index, valid_id
 from app.store.records import Product, dump, load
 
@@ -44,12 +45,14 @@ def get_products(db: Db, ids: list[str]) -> dict[str, Product]:
 def save_product(db: Db, p: Product) -> None:
     body = dump(p) | {"price_num": float(p.price) if p.price is not None else UNPRICED}
     db.col("products").document(p.id).set(body)
+    joblog.changed()
     for key in [k for k in list(_searched) if k[0] == db.uid]:  # a search right after shows the change
         _searched.pop(key, None)
 
 
 def delete_product(db: Db, pid: str) -> None:
     db.col("products").document(pid).delete()
+    joblog.changed()
 
 
 def list_products(db: Db, category_id: str | None = None, q: str | None = None, sort: str = "score",

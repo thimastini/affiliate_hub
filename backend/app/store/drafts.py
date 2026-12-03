@@ -5,6 +5,7 @@ from datetime import datetime
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 
+from app import joblog
 from app.store.base import Db, encode, index, valid_id
 from app.store.records import Draft, LlmCall, dump, load
 
@@ -32,6 +33,7 @@ def save(db: Db, d: Draft) -> Draft:
     ref = db.col("drafts").document(d.id) if d.id else db.col("drafts").document()
     d.id = ref.id
     ref.set(dump(d))
+    joblog.changed()
     return d
 
 
@@ -39,6 +41,7 @@ def update(db: Db, d: Draft, *names: str) -> Draft:
     """Write only these fields: a long-running job never undoes a change made meanwhile (status, media, AI cost)."""
     body = dump(d)
     db.col("drafts").document(d.id).update({n: body[n] for n in names})
+    joblog.changed()
     return d
 
 
@@ -103,6 +106,12 @@ def recent_product_ids(db: Db, since: datetime) -> set[str]:
 def waiting_product_ids(db: Db) -> set[str]:
     """Products with a draft still waiting to go out (pending or approved), however old."""
     query = db.col("drafts").where(filter=FieldFilter("status", "in", ["pending", "approved"]))
+    return {s.get("product_id") for s in query.select(["product_id"]).stream()}
+
+
+def open_product_ids(db: Db) -> set[str]:
+    """Products whose draft still needs them: waiting, scheduled, or failed and up for another try."""
+    query = db.col("drafts").where(filter=FieldFilter("status", "in", ["pending", "approved", "failed"]))
     return {s.get("product_id") for s in query.select(["product_id"]).stream()}
 
 
