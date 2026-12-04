@@ -78,8 +78,8 @@ def all_drafts(db):
     return store.list_drafts(db, None)
 
 
-def all_posts(db):
-    return posts.recent(db, None, 100)
+def all_posts(db):  # without the link page's own card (services/links.page_card)
+    return [p for p in posts.recent(db, None, 100) if p.channel != "page"]
 
 
 def test_slot_skips_night(person):
@@ -126,7 +126,7 @@ def test_publish_creates_post_with_sub_id(person, drafts):
     publish_due(person, conn, {"telegram": RecordingPublisher()}, NOW)
     [post] = all_posts(person)
     assert post.sub_id == f"tg-{post.number}"
-    assert conn.link_calls == [["tg", str(post.number)]]
+    assert conn.link_calls == [["tg", str(post.number)], ["pg", str(post.number + 1)]]  # then the page card's own
     assert post.external_post_id == "m1"
     assert post.link and "tg" in post.link
 

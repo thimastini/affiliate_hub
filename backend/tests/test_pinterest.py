@@ -103,12 +103,12 @@ def test_a_failed_channel_is_retried_alone(person, drafts):  # noqa: F811
     with pytest.raises(RuntimeError, match="pinterest: pinterest down"):
         publish_due(person, FixtureConnector(), {"telegram": tg, "pinterest": FakePin(fail=True)}, NOW)
     assert store.get(person, drafts[0].id).status == "failed"
-    assert [p.channel for p in post_store.recent(person, None, 10)] == ["telegram"]
+    assert [p.channel for p in post_store.recent(person, None, 10)] == ["page", "telegram"]
     approve_draft(person, drafts[0].id, when=NOW + timedelta(hours=2))
     later = NOW + timedelta(hours=2, minutes=1)
     assert publish_due(person, FixtureConnector(), {"telegram": tg, "pinterest": FakePin()}, later) == 1
     assert len(tg.sent) == 1  # Telegram didn't get a duplicate
-    assert sorted(p.channel for p in post_store.recent(person, None, 10)) == ["pinterest", "telegram"]
+    assert sorted(p.channel for p in post_store.recent(person, None, 10)) == ["page", "pinterest", "telegram"]  # one card
 
 
 def test_pending_app_approval_is_explained():

@@ -83,7 +83,7 @@ def test_publish_uses_link_override_without_make_link(person):
     assert publish_due(person, conn, {"telegram": pub}, NOW) == 1
     assert conn.calls == 0
     assert "🛒 https://meu.link/abc" in pub.sent[0]
-    assert [p.link for p in posts.recent(person, None, 10)] == ["https://meu.link/abc"]
+    assert [p.link for p in posts.recent(person, None, 10)] == ["https://meu.link/abc"] * 2  # the page card's too
 
 
 def test_publish_uses_compose_and_override_price(person):

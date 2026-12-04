@@ -7,4 +7,5 @@ export const channelNames: Record<string, string> = {
   threads: "Threads",
   video: "Vídeo",
   tiktok: "TikTok",
+  page: "Página de links",
 };

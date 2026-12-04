@@ -5,16 +5,20 @@ the text is the moment it goes out: that copy makes a manual post with its own l
 show up in Resultados like any other post. Each program's connector makes links for its own products.
 """
 
+import logging
 from datetime import datetime
 
 from app.connectors.base import Connector
-from app.services import compose
+from app.services import bio, compose
 from app.store import Db, catalog, categories, posts
 from app.store.records import Draft, Post, Product
 
+log = logging.getLogger(__name__)
 MANUAL = "manual"  # external_post_id of posts the owner publishes by hand
+PAGE = "page"  # the link page's own post for a draft that went out only where the page lists nothing
 # Short prefix per platform in sub-IDs ("wa-17"); Telegram's matches TelegramPublisher.channel_code.
-CHANNEL_CODES = {"telegram": "tg", "whatsapp": "wa", "pinterest": "pin", "instagram": "ig", "facebook": "fb", "video": "vid"}
+CHANNEL_CODES = {"telegram": "tg", "whatsapp": "wa", "pinterest": "pin", "instagram": "ig", "facebook": "fb", "video": "vid",
+                 PAGE: "pg"}
 
 
 class LinkUnavailable(Exception):
@@ -60,3 +64,17 @@ def manual_link(db: Db, draft: Draft, channel: str, connector: Connector, now: d
     post.sub_id, post.link = "-".join(sub_ids), link
     posts.update(db, post)
     return post
+
+
+def page_card(db: Db, draft: Draft, connector: Connector, now: datetime) -> None:
+    """Put a draft that went out on the link page, if none of its posts is there yet (Telegram, WhatsApp...).
+
+    The card gets the page's own tracked link, so its sales aren't credited to another channel's post. Never raises.
+    """
+    if any(bio.page_for(p.channel) and p.external_post_id and not p.external_post_id.startswith("dry-run-")
+           for p in posts.for_draft(db, draft.id)):
+        return
+    try:
+        bio.add_post(db, manual_link(db, draft, PAGE, connector, now), draft)
+    except Exception:
+        log.exception("could not put draft %s on the link page", draft.id)

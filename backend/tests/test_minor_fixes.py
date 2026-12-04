@@ -164,12 +164,13 @@ def test_spa_null_byte_serves_index(tmp_path):
 
 def test_posts_exclude_fixture_commission_by_default(client, db, approved):
     publish_due(db, FixtureConnector(), {"telegram": Pub()}, sp(2026, 12, 1, 10))
-    [post] = posts.recent(db, None, 10)
+    [post] = posts.recent(db, ["telegram"], 10)
 
     class Sale(FixtureConnector):
         def fetch_conversions(self, since, until):
             return [Conversion("F1", post.sub_id, Decimal(50), Decimal("4.00"), "completed", sp(2026, 12, 1, 11))]
 
     import_conversions(db, Sale(), sp(2026, 12, 1, 12))
-    assert client.get("/api/posts").json()[0]["commission"] == 0
-    assert client.get("/api/posts?include_fixture=true").json()[0]["commission"] == 4.0
+    row = lambda q: next(r for r in client.get(f"/api/posts{q}").json() if r["id"] == post.number)
+    assert row("")["commission"] == 0
+    assert row("?include_fixture=true")["commission"] == 4.0

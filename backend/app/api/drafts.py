@@ -15,7 +15,7 @@ from app.services import bio, compose, media
 from app.services.copywriter import REGENERATE_DEADLINE, CopyUnavailable, write_copy
 from app.jobs.drafting import CHANNEL
 from app.services.drafts import approve_draft
-from app.services.links import CHANNEL_CODES, LinkUnavailable, manual_link
+from app.services.links import CHANNEL_CODES, PAGE, LinkUnavailable, manual_link, page_card
 from app.store import Db, catalog, drafts
 from app.store.records import Draft, Product
 from app.timeutil import now_utc
@@ -230,7 +230,7 @@ def reject(draft_id: str, db: Db = Depends(current_db)):
 
 
 class LinkRequest(BaseModel):
-    channel: Literal[tuple(CHANNEL_CODES)]  # type: ignore[valid-type]
+    channel: Literal[tuple(c for c in CHANNEL_CODES if c != PAGE)]  # type: ignore[valid-type]
 
 
 @router.post("/drafts/{draft_id}/links")
@@ -248,7 +248,9 @@ def copy_link(draft_id: str, body: LinkRequest, db: Db = Depends(current_db),
         raise HTTPException(502, f"Não foi possível gerar o link: {exc}") from exc
     if bio.page_for(body.channel):
         bio.add_post(db, post, d)
-        bio.refresh(db)  # the item shows up on the link-in-bio page right away
+    else:
+        page_card(db, d, connector, now_utc())
+    bio.refresh(db)  # the item shows up on the link-in-bio page right away
     return {"link": post.link, "sub_id": post.sub_id, "number": post.number}
 
 

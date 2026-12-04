@@ -48,7 +48,8 @@ def _asset(name: str) -> str:
 PAGES = {"instagram": "index.html", "video": "video/index.html"}
 BIO_CHANNELS = tuple(PAGES)
 # The channels whose posts each page lists: copies made by hand ("instagram", "video") and automatic posts.
-PAGE_CHANNELS = {"instagram": ("instagram",), "video": ("video", "tiktok", "youtube")}
+# "page": its own card for a draft that went out only elsewhere (services/links.page_card).
+PAGE_CHANNELS = {"instagram": ("instagram", "page"), "video": ("video", "tiktok", "youtube")}
 MAX_ITEMS = 100  # per page
 MAX_AGE = timedelta(days=90)
 NEW_FOR = timedelta(hours=48)

@@ -234,7 +234,7 @@ def test_a_skipped_channel_is_not_a_failure(db, drafts):  # noqa: F811
     tg = RecordingPublisher()
     assert publish_due(db, FixtureConnector(), {"telegram": tg, "tiktok": FakeTikTok()}, NOW) == 1
     assert store.get(db, drafts[0].id).status == "published"
-    assert [p.channel for p in post_store.recent(db, None, 10)] == ["telegram"]
+    assert [p.channel for p in post_store.recent(db, None, 10)] == ["page", "telegram"]
 
 
 def test_a_legacy_upload_post_mode_reads_as_direct(db):

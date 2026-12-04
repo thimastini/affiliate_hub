@@ -7,7 +7,7 @@ from app.connectors.base import Connector
 from app.publishers.base import Publisher, SkipChannel, Transient
 from app.services import bio, compose, formats, media, soundtrack
 from app.services.drafts import PRICE_MAX_AGE, posting_window
-from app.services.links import MANUAL, new_post
+from app.services.links import MANUAL, new_post, page_card
 from app.store import Db, catalog, drafts, posts
 from app.store.users import update_user, user
 from app.timeutil import as_utc, to_sp
@@ -66,7 +66,7 @@ def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], 
         return 0
     log.info("Publishing “%s”", draft.text[:80])
     files = media.publishable(db.uid, draft)
-    errors, sent, passing = [], 0, True
+    errors, sent, passing, real = [], 0, True, False
     for channel, publisher in publishers.items():
         if any(p.external_post_id != MANUAL for p in posts.for_draft(db, draft.id, channel)):
             continue  # already out on this channel (a retry after another channel failed)
@@ -104,6 +104,9 @@ def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], 
         bio.add_post(db, post, draft)
         log.info("%s: posted", channel)
         sent += 1
+        real = real or not external_id.startswith("dry-run-")
+    if real:
+        page_card(db, draft, connector, now)  # every post that went out is on the link page
     if sent:
         update_user(db, {"last_auto_post_at": now})
         draft.last_published_at = now
