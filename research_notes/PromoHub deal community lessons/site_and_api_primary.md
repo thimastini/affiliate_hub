@@ -11,11 +11,31 @@ Checked 2026-12-03 in a browser, read-only. Sources: https://promohub.com.br/ , 
 - Footer disclosure: "Quando você compra por meio de links em nosso site podemos ganhar uma comissão de afiliados sem nenhum custo para você."
 - Stack: Nuxt 3 front end (`/_nuxt/`), JSON API at `/api/offers`, images on CloudFront (`d10aktedg4flw1.cloudfront.net`, ULID file names), Cloudflare, Google Analytics (G-QT39WE9XZR).
 
-## Status: the feed stopped in June 2025
+## Status: the website feed stopped in June 2025, the WhatsApp groups did not
 
 - Newest live offer: id 205535, created 2025-06-11 (PS5 Slim via AliExpress/Awin). Every card says "há mais de 1 ano".
 - `join.promohub.com.br/geral` redirects to `https://redirecionazap.com/r/promohub-geral`, which now shows
-  "Campanha encerrada ... este link não leva mais a nenhum grupo". The main WhatsApp group funnel is closed.
+  "Campanha encerrada ... este link não leva mais a nenhum grupo". That one join link is closed.
+
+## WhatsApp groups in December 2026 (user's screenshot, 2026-12-03)
+
+Source: a screenshot of the user's own WhatsApp, not something checked in a browser. Two posts.
+
+- Group name "PromoHub - Ofertas #60". Only admins can send. Posts come from an admin account and are marked
+  "Forwarded", which suggests each post is forwarded to every numbered group.
+- Times: 22:25 and 22:29 on 2026-12-03.
+- Format (both posts):
+  ```
+  [photo with "@promohub.br" logo, bottom right]
+  1 PRA CADA DIA DE PRAIA            <- caps hook header
+  *4 Short Tactel Masculino ...*     <- bold title
+  De R$ 99 por *R$ 55* no Pix        <- old price, new price in bold, payment note
+  https://meli.la/...                <- short link straight to Mercado Livre
+  ```
+  The second post: "MODELO DA ARAMIS DIFERENCIADO", "De R$ 379 por R$ 199 em 6x".
+- Gone compared with the 2023-2025 `formattedMessage`: the link to `promohub.com.br/ofertas/<id>`, the join
+  link, the coupon line, the 🔥/🚚/🛒/📲 emojis and the `~strikethrough~` (the old price is plain text now).
+- `meli.la`: looks like Mercado Livre's own short link. A search found no source that names the domain. Unverified.
 
 ## Scale
 

@@ -1,15 +1,16 @@
 # PromoHub deal community lessons
 
-How PromoHub (promohub.com.br) ran its deal community, how it ended, and what the hub can take from it. Research date: 3 December 2026. The notes behind this report, with every source, are in `research_notes/PromoHub deal community lessons/`. The two notes marked "primary" come from PromoHub's own site and its public offer feed, read directly.
+How PromoHub (promohub.com.br) runs its deal community, how it changed in 2025, and what the hub can take from it. Research date: 3 December 2026. The notes behind this report, with every source, are in `research_notes/PromoHub deal community lessons/`. The two notes marked "primary" come from PromoHub's own site and its public offer feed, read directly. The current WhatsApp format comes from a screenshot of one of their groups that the user shared on 3 December 2026.
 
 ## Summary
 
 - **PromoHub was a curated deal community, not a tool.** A small team posted offers from Amazon, Magalu, Mercado Livre and others to a website feed and to WhatsApp groups, and earned affiliate commission. It never posted a Shopee offer.
-- **It ran at a big scale and then stopped.** About 205,000 offers were created between January 2023 and June 2025, around 92,000 of them still listed. At its peak it published about 170 offers a day. On 8–9 April 2025 it changed every Amazon tag to a new "-split" tag. On 26 April its posting fell from about 100 a day to about 2 a day, and the last offer is dated 11 June 2025. Its WhatsApp join link now says "Campanha encerrada". No public explanation was found.
+- **It ran at a big scale, its website stopped, and its WhatsApp groups carry on.** About 205,000 offers went through the website feed between January 2023 and June 2025, around 92,000 of them still listed. At its peak it published about 170 offers a day. On 8–9 April 2025 it changed every Amazon tag to a new "-split" tag. On 26 April the website's posting fell from about 100 a day to about 2 a day, and the last website offer is dated 11 June 2025. The old `geral` join link now says "Campanha encerrada". But the WhatsApp groups are still posting: on 3 December 2026 the group "PromoHub - Ofertas #60" got Mercado Livre offers at 22:25 and 22:29. They now link straight to the store, with no website page in between. No public explanation of the change was found.
 - **The parts worth copying are small and cheap.** They are a fixed deal-message format (hook line, struck-through old price, coupon, link, join link), a page of its own between the post and the store, one tracking code per group, and cutting categories that didn't earn.
 - **The hub is already ahead on several fronts.** It tracks per post rather than per group. It publishes to seven networks rather than one. It uses only official APIs, and every post gets a human review before it goes out.
-- **The biggest lesson is a click page for Telegram and WhatsApp.** Shopee gives no click data. The hub already counts clicks on its link page, so sending Telegram and WhatsApp posts through a page like PromoHub's `/ofertas/<id>` would give clicks for those channels too. Shopee's terms ban automatic redirects but appear to allow a page where the user clicks through.
-- **Don't copy the parts that look fragile.** Those are Amazon links through an in-between page, commission "splits", sending 100+ offers a day, and relying on WhatsApp groups alone.
+- **The biggest lesson is still a click page for Telegram and WhatsApp, but PromoHub itself dropped one.** Shopee gives no click data. The hub already counts clicks on its link page, so sending Telegram and WhatsApp posts through a page like PromoHub's old `/ofertas/<id>` would give clicks for those channels too. Shopee's terms ban automatic redirects but appear to allow a page where the user clicks through. PromoHub used such a page for 2.4 years and now links straight to the store. Why is unknown: it could be the extra click, the cost of running the site, or only the move away from Amazon.
+- **What survived the change is the best signal.** The current posts keep the hook header, the old price ("De R$ 379 por R$ 199 em 6x") and the logo on the image. They dropped the website page, the join link and the emojis.
+- **Don't copy the parts that look fragile.** Those are Amazon links through an in-between page, commission "splits" and sending 100+ offers a day. Relying on WhatsApp groups alone is still a risk, even though it has held for them so far.
 
 ## What PromoHub was
 
@@ -64,7 +65,19 @@ https://join.promohub.com.br/geral
 - **The link goes to their own page, not to the store.** Every generated message links to `promohub.com.br/ofertas/<id>`.
 - **Every post ends with the group's join link.** So every forwarded post also recruits new members.
 
-### The offer page
+### The message today (December 2026)
+
+Two posts in the group "PromoHub - Ofertas #60" on 3 December 2026, from the user's screenshot:
+
+- a photo with an "@promohub.br" logo in the corner;
+- a hook header in caps (still the same voice);
+- the product title in bold;
+- one price line, "De R$ 99 por R$ 55 no Pix" or "De R$ 379 por R$ 199 em 6x";
+- a `meli.la` short link straight to Mercado Livre. This looks like Mercado Livre's own short link, but no source we found confirms it.
+
+There is no offer-page link, no join link, no coupon line and no emojis. Both posts are marked "Forwarded" and come from an admin account. That suggests one post is written once and forwarded to every numbered group. The group is admin-only, and its number (#60) suggests about 60 groups, but we don't know how full they are. Two posts are a small sample, so read this as "the format they use now", not as statistics.
+
+### The offer page (until June 2025)
 
 `promohub.com.br/ofertas/<id>` shows the photo, the price and the store. The coupon has a "Copiar" button, and a note says price and stock may change. The "Pegar promoção" button then goes to the store. The page lets them:
 
@@ -77,7 +90,7 @@ https://join.promohub.com.br/geral
 
 - Each category was its own WhatsApp group (`join.promohub.com.br/geral`, `/baby`). In 2023 each category also had its own Amazon tag, so they could see what each group earned.
 - They cut from seven categories in 2023 (general, beauty, tech, grocery, baby, drinks, games) to two by 2024: general (74% of sampled offers) and baby (26%).
-- The join link sits on their own subdomain and redirects through a group-link service (`redirecionazap.com/r/promohub-geral`). One public link can therefore move people to a new group when one fills up (WhatsApp caps groups at 1,024 people; Canaltech reported in November 2026 that the cap is rising to 1,500, not yet confirmed by WhatsApp), and it can be shut centrally. Shutting it is what they did. The service has no public home page, so it may be a private tool.
+- The join link sits on their own subdomain and redirects through a group-link service (`redirecionazap.com/r/promohub-geral`). One public link can therefore move people to a new group when one fills up (WhatsApp caps groups at 1,024 people; Canaltech reported in November 2026 that the cap is rising to 1,500, not yet confirmed by WhatsApp), and it can be shut centrally. They shut the `geral` link, but the groups themselves carry on under numbered names ("PromoHub - Ofertas #60"), so new members probably join through another link that we haven't found. The service has no public home page, so it may be a private tool.
 
 ## The numbers
 
@@ -85,7 +98,7 @@ From 4,000 offers sampled evenly across the whole feed. These figures show what 
 
 | Measure | Result |
 |---|---|
-| Offers per day | ~130–173 in 2023, ~76 in 2024, ~100–128 in early 2025, ~2 after 26 April 2025 |
+| Offers per day (website feed) | ~130–173 in 2023, ~76 in 2024, ~100–128 in early 2025, ~2 after 26 April 2025. WhatsApp volume after that is not known. |
 | Old price shown | 65% of offers |
 | Discount, where shown | median 23% (half between 15% and 36%); only 7% above 50% |
 | Price bands | 33% under R$50, 18% R$50–100, 16% R$100–200, 12% R$200–500, 7% R$500–1,000, 14% over R$1,000 |
@@ -93,23 +106,26 @@ From 4,000 offers sampled evenly across the whole feed. These figures show what 
 | Posting hours (São Paulo) | 69% between 13:00 and 21:59, 21% between 08:00 and 11:59, about 1% at 12h, almost none 03–06h. Measured on a second sample of 200 short blocks (about an hour each), because 100-offer pages can cover only a few hours in a busy period. The 12h gap holds: 6 of 200 blocks contain a 12h post, against 24 at 11h and 20 at 13h. |
 | Reposts | 13% of rows repeat a product already in the sample, often minutes apart with another store or coupon |
 
-## How it ended
+## What changed in 2025
 
-| Date | What the feed shows |
+An earlier version of this report said PromoHub had ended. That was wrong: only the website feed stopped. The WhatsApp groups are still posting.
+
+| Date | What happened |
 |---|---|
-| Up to 23 Mar 2025 | Their own per-category Amazon tags (`geral0c0-20`, `baby04373-20`) |
-| 8–9 Apr 2025 | They switch to `geral-split-20` and `baby-split-20`. From 14 April there are only split tags. |
-| 23 Apr 2025 | Last baby offer |
-| 26 Apr 2025 | Volume drops from ~100+ a day to ~2 a day |
-| 11 Jun 2025 | Last offer |
-| Today | The join link says "Campanha encerrada ... este link não leva mais a nenhum grupo" |
+| Up to 23 Mar 2025 | Feed: their own per-category Amazon tags (`geral0c0-20`, `baby04373-20`) |
+| 8–9 Apr 2025 | Feed: they switch to `geral-split-20` and `baby-split-20`. From 14 April there are only split tags. |
+| 23 Apr 2025 | Feed: last baby offer |
+| 26 Apr 2025 | Feed: volume drops from ~100+ a day to ~2 a day |
+| 11 Jun 2025 | Feed: last offer |
+| 3 Dec 2026 | The old `geral` join link says "Campanha encerrada". The group "PromoHub - Ofertas #60" gets two Mercado Livre offers in four minutes, linked straight to the store. |
 
-Nothing public explains this. A few facts fit, without proving anything:
+So the change looks like a move off the website and its offer page, not a shutdown. Mercado Livre had already grown from 0.7% of offers in 2023 to 28% in 2025, and both posts seen now are Mercado Livre. Nothing public explains the change. A few facts fit, without proving anything:
 
-- A change in who received the commission ("split") came two and a half weeks before the collapse.
+- A change in who received the Amazon commission ("split") came two and a half weeks before the website's volume fell.
 - One Samsung link wraps another affiliate's Awin link (`GATUNO-SPLIT`). No partner called Gatuno could be found.
 - In the US version of Amazon's terms, tags may be used only for the Associate's own commission, and diverting commission is banned. The Brazilian text could not be read.
-- In 2025, Amazon brought 56% of their offers and WhatsApp was their only distribution channel. That much dependence on one store and one channel leaves little room when either one changes.
+- Amazon's US terms also exclude sales that arrive through an in-between site. Dropping the offer page fits that, but it may just be cheaper to run.
+- Whether they still post Amazon offers at all is unknown: two posts are too few to say.
 
 ## Where the hub is already ahead
 
@@ -127,25 +143,26 @@ Nothing public explains this. A few facts fit, without proving anything:
    - *Today:* Telegram and the WhatsApp text carry the Shopee short link directly. Clicks are counted only for link-page cards, from Caddy's log of `POST /c/<number>` ([bio.py:619](backend/app/services/bio.py:619)). Shopee offers no click report, so Telegram and WhatsApp have no click data at all.
    - *Change:* add a page per post (`/o/<number>`) on the existing public site, with photo, price and a button. The button reuses the same `POST /c/<number>` and then opens the Shopee link. Every channel would then report clicks. The page could also show "oferta encerrada" when a draft expires, instead of a dead deal.
    - *Rules:* Shopee §4.5 bans redirects that happen without the user's action. A page the user clicks through is not clearly banned. Amazon's US terms exclude sales that arrive through an in-between site, so this must stay Shopee-only unless the Brazilian Amazon text says otherwise.
-   - *Unknown:* whether the extra click costs sales. No study was found. PromoHub sent every message through its page for 2.4 years, but its results are not public.
+   - *Unknown:* whether the extra click costs sales. No study was found. PromoHub sent every message through its page for 2.4 years, then dropped it and now links straight to the store. That counts against the page, though we don't know their reason. The case for us rests on click data, not on PromoHub. Measuring it is easy: send half the posts through the page and compare commission per post.
 2. **Show the old price in the deal message.**
-   - *Today:* the message shows only `✅ R$ X` ([compose.py:61](backend/app/services/compose.py:61)), yet we already store Shopee's discount ([records.py:53](backend/app/store/records.py:53)). PromoHub showed "de ~X~ por Y 🔥" on 65% of its offers.
+   - *Today:* the message shows only `✅ R$ X` ([compose.py:61](backend/app/services/compose.py:61)), yet we already store Shopee's discount ([records.py:53](backend/app/store/records.py:53)). PromoHub showed "de ~X~ por Y 🔥" on 65% of its website offers, and it still leads with "De R$ 379 por R$ 199" in the groups today.
    - *Change:* show the old price only when the discount looks believable. PromoHub's median was 23%, and only 7% of its discounts were above 50%. Shopee's list price is set by the seller and we can't check it. Advertising a discount that isn't real is a consumer-law risk.
 3. **Put a join link in every Telegram and WhatsApp post, on a link we control.**
    - *Today:* our posts end at `🛒 link` and `#publi` ([compose.py:81](backend/app/services/compose.py:81)).
    - *Change:* add a line such as "📲 Entre no canal: <link>". The link should go through our own domain so the target can change later, as PromoHub did with `join.promohub.com.br`. That way a forwarded post recruits new followers, and old posts don't break if the channel or group changes.
+   - *Caveat:* the two current PromoHub posts we saw carry no join link. They may now recruit some other way, or the link may have gone because the old one was closed. This lesson rests on their 2023–2025 habit.
 4. **Report earnings per category, then cut what doesn't earn.**
    - *What PromoHub did:* it measured each group with its own tag and went from seven categories to two.
    - *What we can do:* our per-post sub IDs already link every sale to a product and its Shopee category. Resultados ([overview.py](backend/app/api/overview.py)) shows no category view yet. Adding one would make the Categorias choices a decision based on data. docs/18 already plans to learn by category.
 5. **Use PromoHub's hook voice as a style reference for our kicker.**
    - *Today:* our kicker ("ACHADO PRA COZINHA!", [compose.py:75](backend/app/services/compose.py:75)) already fills the slot their header did.
    - *What their headers add:* they are concrete and slangy, and tied to a use or a moment ("SOFÁZÃO PRA DESCANSAR NO FERIADO"). That is a useful bar for the copywriter prompt (docs/08). Treat it as style guidance only, not text to reuse.
-   - *Signal:* their header use rose from 3.5% to 51% of offers in two years, a hint that they found it worth the effort.
+   - *Signal:* their header use rose from 3.5% to 51% of offers in two years, and both posts seen in December 2026 still open with one ("MODELO DA ARAMIS DIFERENCIADO"). It survived the switch to a leaner format, which suggests they find it worth the effort.
 6. **Check the posting window against their hours.**
    - *Their hours:* almost nothing at 12h (about 1% of offers), and about 70% of offers between 13h and 22h.
    - *Ours:* the default 09/12/15/18/21 ([docs/16](docs/16-posting-times.md)) includes a 12h slot they skipped.
    - *Weight:* this is weak evidence, because it shows when they posted, not what sold. Our own Resultados by hour should decide.
-7. **Logo on the image: low priority.** They made a second copy of each image with their logo. That helps on WhatsApp, where images get forwarded without the text, and matters less on our networks.
+7. **Logo on the image: low priority.** They made a second copy of each image with their logo, and the current posts still carry an "@promohub.br" logo. That helps on WhatsApp, where images get forwarded without the text, and matters less on our networks.
 
 ## What not to copy
 
@@ -157,11 +174,13 @@ Nothing public explains this. A few facts fit, without proving anything:
 
 ## How sure this is
 
-- **Strong:** the site and feed data. They were read directly, and anyone can repeat the checks with the query in the notes.
+- **Strong:** the site and feed data. They were read directly, and anyone can repeat the checks with the query in the notes. They cover the website up to June 2025 only. They say nothing about the WhatsApp groups after that.
+- **Thin:** the current format. It rests on two posts in one screenshot of one group.
 - **Medium:** the program rules. Amazon's clauses come from the US site because the Brazilian pages returned 404. Mercado Livre's and Awin's terms could not be read at all.
 - **Weak or missing:**
-  - who runs PromoHub and why it stopped;
+  - who runs PromoHub and why the website stopped;
   - what "-split" means;
-  - how big its groups were;
+  - how many groups there are and how full they are;
+  - how many offers a day the groups get now, and which stores they come from;
   - whether every feed offer also reached a group.
 - **Wayback Machine:** snapshots were not checked. Archive.org needs your approval in this session, and they would probably show group sizes and social links.

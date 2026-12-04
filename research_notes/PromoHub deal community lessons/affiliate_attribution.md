@@ -13,7 +13,7 @@ Source: `site_and_api_primary.md` in this folder (checked 2026-12-03). [official
 - AliExpress and Samsung: Awin, with `clickref` = `PROMOHUB` (feed) vs `PROMOHUB-SPLIT` (offer page).
 - Posts link to their own page `promohub.com.br/ofertas/<id>` (coupon with a copy button, "price may change" notice), not the raw affiliate link.
 - Group links go through a link rotator (redirecionazap.com).
-- The feed stopped in June 2025, and the main WhatsApp funnel link is closed. Outcome is not evidence either way about the tactics.
+- The website feed stopped in June 2025, and the `geral` join link is closed. The WhatsApp groups still post as of 2026-12-03 (user's screenshot), now with `meli.la` links straight to Mercado Livre and no offer page in between. Outcome is not evidence either way about the tactics.
 
 ## 2. Amazon Associados Brasil
 

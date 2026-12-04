@@ -65,6 +65,8 @@ The verified timeline is from the site's own feed only: first offer 2023-01-19, 
 
 ## Why it stopped in June 2025, and whether it continues
 
+**Correction (2026-12-03, after this note was written):** PromoHub continues. The user's own WhatsApp shows the group "PromoHub - Ofertas #60" (admin-only) receiving forwarded Mercado Livre offers on 2026-12-03 at 22:25 and 22:29, with `meli.la` links and an "@promohub.br" logo on the images. Only the website feed and the `geral` redirect stopped. The inferences below about a wind-down are wrong, and are kept only as a record. See `site_and_api_primary.md`, "WhatsApp groups in December 2026".
+
 ### Takeaway
 No public announcement, rebrand, merger, or new domain was found. Two facts are confirmed: the feed stops on 2025-06-11 and the main WhatsApp funnel now shows "Campanha encerrada". The reason is unknown.
 

@@ -24,7 +24,7 @@ Method limits:
 
 Within a single 100-offer block the rate swings from ~2 to ~700 per day: posting came in bursts.
 
-## End-of-life timeline (Amazon tags per page)
+## Website feed end-of-life timeline (Amazon tags per page; the WhatsApp groups kept going, see site_and_api_primary.md)
 
 - 23-24 Mar 2025 (page 47): own tags `geral0c0-20` 91, `baby04373-20` 9.
 - 8-9 Apr 2025 (page 24): mixed, own tags 39 and `geral-split-20` / `baby-split-20` 61. The switch happens here.
