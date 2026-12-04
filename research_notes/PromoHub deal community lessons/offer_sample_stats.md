@@ -68,6 +68,20 @@ Shopee: 0 offers in the whole sample.
 - 13:00-21:59: 73%. 08:00-11:59: 19%. 12:00-12:59: under 1%. 22:00-07:59: 7%.
 - A morning burst at 9-10h, an empty lunch hour, then a long afternoon and evening plateau.
 
+Re-check with short blocks: 100-offer pages can cover only 3-8 hours in burst periods, so the hours above could
+be a block artifact (like weekdays). Second sample: `perPage=10`, every 31st page from page 7 (200 blocks x 10 =
+2,000 offers, 28 Jul 2023 to 27 Apr 2025, median block span 0.97 h). The API started hanging after this, so the
+sample stops at page 6,176: offers before late July 2023 are not covered.
+
+```
+hour    00 01 02 03 04 05 06 07 08  09  10  11  12 13  14  15  16  17  18  19  20  21  22 23
+offers  27 46  8  2  0  0  0 11 64 127 116 108  21 73 128 228 138 146 167 100 188 204 71 27
+blocks   8  8  1  1  0  0  0  3 12  27  26  24   6 20  29  39  27  31  28  24  34  32 19  7
+```
+
+- 13:00-21:59: 69%. 08:00-11:59: 21%. 12:00-12:59: ~1%. 22:00-07:59: 10%.
+- The 12h gap holds: 6 of 200 blocks contain any 12h offer, vs 24 at 11h and 20 at 13h.
+
 ## Other observations
 
 - In the 2025 sample, 98 of 100 offers have `direct=false`, and every generated message links to

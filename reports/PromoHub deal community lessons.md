@@ -6,14 +6,14 @@ How PromoHub (promohub.com.br) ran its deal community, how it ended, and what th
 
 - **PromoHub was a curated deal community, not a tool.** A small team posted offers from Amazon, Magalu, Mercado Livre and others to a website feed and to WhatsApp groups, and earned affiliate commission. It never posted a Shopee offer.
 - **It ran at a big scale and then stopped.** About 205,000 offers were created between January 2023 and June 2025, around 92,000 of them still listed. At its peak it published about 170 offers a day. On 8–9 April 2025 it changed every Amazon tag to a new "-split" tag. On 26 April its posting fell from about 100 a day to about 2 a day, and the last offer is dated 11 June 2025. Its WhatsApp join link now says "Campanha encerrada". No public explanation was found.
-- **The parts worth copying are small and cheap.** They are a fixed deal-message format (hook line, struck-through old price, coupon, link, join link), a page of its own between the post and the store, one tracking code per surface and per group, and cutting categories that didn't earn.
+- **The parts worth copying are small and cheap.** They are a fixed deal-message format (hook line, struck-through old price, coupon, link, join link), a page of its own between the post and the store, one tracking code per group, and cutting categories that didn't earn.
 - **The hub is already ahead on several fronts.** It tracks per post rather than per group. It publishes to seven networks rather than one. It uses only official APIs, and every post gets a human review before it goes out.
 - **The biggest lesson is a click page for Telegram and WhatsApp.** Shopee gives no click data. The hub already counts clicks on its link page, so sending Telegram and WhatsApp posts through a page like PromoHub's `/ofertas/<id>` would give clicks for those channels too. Shopee's terms ban automatic redirects but appear to allow a page where the user clicks through.
 - **Don't copy the parts that look fragile.** Those are Amazon links through an in-between page, commission "splits", sending 100+ offers a day, and relying on WhatsApp groups alone.
 
 ## What PromoHub was
 
-- The site's title is "A melhor comunidade de promoções do Brasil!". Each offer card shows a "Pegar promoção" button. Every page carries the disclosure that PromoHub may earn a commission.
+- The site's title is "A melhor comunidade de promoções do Brasil!". Each offer card shows a "Pegar promoção" button. The home page carries the disclosure that PromoHub may earn a commission.
 - The public web has almost nothing else on it. No company name, CNPJ, press coverage, Reclame Aqui page or social profile could be tied to the brand. Its terms and about pages return 404. A TikTok account called @promohub_club exists, but nothing links it to this site.
 - In January 2023 every Amazon link carried the tag of the person who posted it (`promohub-ana-20`, `promohub-leo-20` and four others). So it began as a team of about six curators, each earning on their own posts. That is the same shape as our multi-user hub. By mid-2023 the tags were per category instead, which suggests one owner was collecting the commission. That is a reading of the tags, not something PromoHub ever stated.
 
@@ -71,13 +71,13 @@ https://join.promohub.com.br/geral
 - let people copy the coupon before they leave;
 - show the disclosure;
 - change or retire a link after the post has gone out;
-- measure clicks per surface. Awin links carry the code `PROMOHUB` on the home feed and `PROMOHUB-SPLIT` on the offer page.
+- possibly tell surfaces apart: Awin links carry the code `PROMOHUB` on the home feed and `PROMOHUB-SPLIT` on the offer page. The offer page was checked after the April 2025 "-split" switch, so the suffix may mark the split rather than the surface.
 
 ### Groups, categories and the join link
 
 - Each category was its own WhatsApp group (`join.promohub.com.br/geral`, `/baby`). In 2023 each category also had its own Amazon tag, so they could see what each group earned.
 - They cut from seven categories in 2023 (general, beauty, tech, grocery, baby, drinks, games) to two by 2024: general (74% of sampled offers) and baby (26%).
-- The join link sits on their own subdomain and redirects through a group-link service (`redirecionazap.com/r/promohub-geral`). One public link can therefore move people to a new group when one fills up (WhatsApp caps groups at 1,024 people, rising to 1,500 from November 2026), and it can be shut centrally. Shutting it is what they did. The service has no public home page, so it may be a private tool.
+- The join link sits on their own subdomain and redirects through a group-link service (`redirecionazap.com/r/promohub-geral`). One public link can therefore move people to a new group when one fills up (WhatsApp caps groups at 1,024 people; Canaltech reported in November 2026 that the cap is rising to 1,500, not yet confirmed by WhatsApp), and it can be shut centrally. Shutting it is what they did. The service has no public home page, so it may be a private tool.
 
 ## The numbers
 
@@ -90,7 +90,7 @@ From 4,000 offers sampled evenly across the whole feed. These figures show what 
 | Discount, where shown | median 23% (half between 15% and 36%); only 7% above 50% |
 | Price bands | 33% under R$50, 18% R$50–100, 16% R$100–200, 12% R$200–500, 7% R$500–1,000, 14% over R$1,000 |
 | Coupon / free shipping / installments | 9% / 65% / 28% |
-| Posting hours (São Paulo) | 73% between 13:00 and 21:59, 19% between 08:00 and 11:59, under 1% at 12h, almost none 03–06h |
+| Posting hours (São Paulo) | 69% between 13:00 and 21:59, 21% between 08:00 and 11:59, about 1% at 12h, almost none 03–06h. Measured on a second sample of 200 short blocks (about an hour each), because 100-offer pages can cover only a few hours in a busy period. The 12h gap holds: 6 of 200 blocks contain a 12h post, against 24 at 11h and 20 at 13h. |
 | Reposts | 13% of rows repeat a product already in the sample, often minutes apart with another store or coupon |
 
 ## How it ended
@@ -115,7 +115,7 @@ Nothing public explains this. A few facts fit, without proving anything:
 
 | Area | PromoHub | The hub |
 |---|---|---|
-| Attribution | One tag per group or category; one Awin code per surface | Sub ID per channel and per post (`tg-123`), with commissions imported per post ([links.py:53](backend/app/services/links.py:53)) |
+| Attribution | One tag per curator, then per group or category; Awin codes `PROMOHUB` / `PROMOHUB-SPLIT` | Sub ID per channel and per post (`tg-123`), with commissions imported per post ([links.py:53](backend/app/services/links.py:53)) |
 | Distribution | WhatsApp groups and one website | Seven networks through official APIs, plus a link page |
 | Quality gate | Volume first (100+ a day, bursts up to ~700 a day) | Floors (rating ≥ 4.5, sales ≥ 50), scoring, human approval, 5 drafts a day by default |
 | Ban risk | Lives inside WhatsApp, where blocked-account complaints on Reclame Aqui rose from 3,953 (Jan–Aug 2025) to 9,978 (Jan–Aug 2026) | No unofficial WhatsApp tools; WhatsApp text is copied and posted by hand |
@@ -142,7 +142,7 @@ Nothing public explains this. A few facts fit, without proving anything:
    - *What their headers add:* they are concrete and slangy, and tied to a use or a moment ("SOFÁZÃO PRA DESCANSAR NO FERIADO"). That is a useful bar for the copywriter prompt (docs/08). Treat it as style guidance only, not text to reuse.
    - *Signal:* their header use rose from 3.5% to 51% of offers in two years, a hint that they found it worth the effort.
 6. **Check the posting window against their hours.**
-   - *Their hours:* almost nothing at 12h, and three quarters of offers between 13h and 22h.
+   - *Their hours:* almost nothing at 12h (about 1% of offers), and about 70% of offers between 13h and 22h.
    - *Ours:* the default 09/12/15/18/21 ([docs/16](docs/16-posting-times.md)) includes a 12h slot they skipped.
    - *Weight:* this is weak evidence, because it shows when they posted, not what sold. Our own Resultados by hour should decide.
 7. **Logo on the image: low priority.** They made a second copy of each image with their logo. That helps on WhatsApp, where images get forwarded without the text, and matters less on our networks.
