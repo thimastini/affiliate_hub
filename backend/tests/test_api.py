@@ -34,7 +34,16 @@ def test_counts_for_the_sidebar(client, db):
     posts.create(db, Post(number=0, draft_id="d2", channel="telegram", published_at=now_utc() - timedelta(days=2)))
     for status in ("pending", "pending", "failed", "approved"):
         drafts.save(db, Draft(id="", product_id="fixture_a", channel="telegram", text="x", status=status))
-    assert client.get("/api/counts").json() == {"drafts_pending": 2, "drafts_failed": 1, "products": 2, "posts_today": 1}
+    assert client.get("/api/counts").json() == {"drafts_pending": 2, "drafts_failed": 1, "products": 2, "posts_today": 1,
+                                                "next_post_at": None}
+
+
+def test_counts_next_post_is_the_soonest_approved_draft(client, db):
+    assert client.get("/api/counts").json()["next_post_at"] is None
+    soon, later = now_utc() + timedelta(hours=1), now_utc() + timedelta(hours=3)
+    for status, when in (("approved", later), ("approved", soon), ("pending", now_utc()), ("approved", None)):
+        drafts.save(db, Draft(id="", product_id="p", channel="telegram", text="x", status=status, scheduled_for=when))
+    assert datetime.fromisoformat(client.get("/api/counts").json()["next_post_at"]) == soon
 
 
 def test_overview_shape(client):

@@ -89,6 +89,12 @@ def due(db: Db, now: datetime, limit: int | None = None) -> list[Draft]:
     return [load(Draft, s) for s in query.stream()]
 
 
+def next_scheduled(db: Db) -> datetime | None:
+    """When the next approved draft goes out (approving gives each one a slot)."""
+    # Not order_by: a stored null scheduled_for sorts first there. The approved queue is short.
+    return min((d.scheduled_for for d in with_status(db, "approved") if d.scheduled_for), default=None)
+
+
 def older_than(db: Db, status: str, before: datetime, unshared_only: bool = False) -> list[Draft]:
     query = db.col("drafts").where(filter=_status(status))
     if unshared_only:

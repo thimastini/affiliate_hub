@@ -37,4 +37,5 @@ def counts(db: Db = Depends(current_db)):
     """The sidebar's numbers. Count queries cost a read per thousand documents, so this stays cheap to refresh."""
     midnight = to_sp(now_utc()).replace(hour=0, minute=0, second=0, microsecond=0)
     return {"drafts_pending": drafts.count(db, "pending"), "drafts_failed": drafts.count(db, "failed"),
-            "products": catalog.count(db), "posts_today": posts.count_since(db, midnight)}
+            "products": catalog.count(db), "posts_today": posts.count_since(db, midnight),
+            "next_post_at": drafts.next_scheduled(db)}
