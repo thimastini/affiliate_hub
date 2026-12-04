@@ -51,7 +51,8 @@ export default function Posts() {
                     <td className={td}>
                       <span className="flex flex-wrap items-center gap-2">
                         {channelNames[p.channel] ?? p.channel}
-                        {p.external_post_id === "manual" && (
+                        {/* The link page's own card is saved like a copy, but nobody copied it. */}
+                        {p.external_post_id === "manual" && p.channel !== "page" && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-xs font-semibold text-muted">
                             <Copy className="size-3" /> copiado
                           </span>
