@@ -50,9 +50,12 @@ def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], 
     if draft_id is None and not slot_open(db, now):
         log.info("No posting slot open now")
         return 0
-    chosen = drafts.get(db, draft_id) if draft_id else None
+    if not publishers:  # the draft keeps its place: it goes out once a channel is ready
+        log.info("No channel is ready: nothing goes out")
+        return 0
+    target = drafts.get(db, draft_id) if draft_id else None
     draft = product = None
-    for d in drafts.due(db, now) if draft_id is None else [chosen] if chosen and chosen.status == "approved" else []:
+    for d in drafts.due(db, now) if draft_id is None else [target] if target and target.status == "approved" else []:
         # Only products of the active program can get a link from this connector (ids are "<program>_<id>").
         if not d.product_id.startswith(f"{connector.program}_"):
             continue
@@ -69,9 +72,10 @@ def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], 
         return 0
     log.info("Publishing “%s”", draft.text[:80])
     files = media.publishable(db.uid, draft)
-    errors, sent, passing, real = [], 0, True, False
+    errors, sent, passing, real, out_before = [], 0, True, False, False
     for channel, publisher in publishers.items():
         if any(p.external_post_id != MANUAL for p in posts.for_draft(db, draft.id, channel)):
+            out_before = True
             continue  # already out on this channel (a retry after another channel failed)
         chosen = formats.pick(files, draft.image_url, formats.allowed(db, channel))
         if chosen is None:
@@ -110,8 +114,12 @@ def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], 
         real = real or not external_id.startswith("dry-run-")
     if real:
         page_card(db, draft, connector, now)  # every post that went out is on the link page
+    if not (sent or errors or out_before):  # every ready channel skipped it: it didn't go out, and mustn't block the queue
+        errors.append("no channel could post it (none of the ready ones takes what this draft has)")
+        passing = False
     if sent:
-        update_user(db, {"last_auto_post_at": now})
+        if draft_id is None:  # "Publicar agora" is outside the schedule: the next slot keeps its time
+            update_user(db, {"last_auto_post_at": now})
         draft.last_published_at = now
     retry = bool(errors) and passing and draft.retries < len(RETRY_AFTER)
     if retry:

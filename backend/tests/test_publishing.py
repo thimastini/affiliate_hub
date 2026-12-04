@@ -428,7 +428,39 @@ def test_publishing_one_draft_now_skips_its_time_and_the_window(person, drafts):
     assert store.get(person, drafts[0].id).status == "approved"  # only the chosen one went out
 
 
+def test_publishing_now_leaves_the_schedule_alone(person, drafts):
+    from app.jobs.publishing import slot_open
+    from app.store.users import user
+
+    approve_draft(person, drafts[1].id, when=NOW + timedelta(hours=5))
+    before = user(person).get("last_auto_post_at")
+    assert publish_due(person, FixtureConnector(), {"telegram": RecordingPublisher()}, NOW, draft_id=drafts[1].id) == 1
+    assert user(person).get("last_auto_post_at") == before and slot_open(person, NOW)  # the next slot isn't pushed back
+
+
 def test_publishing_now_takes_only_scheduled_drafts(person, drafts):
     assert publish_due(person, FixtureConnector(), {"telegram": RecordingPublisher()}, NOW, draft_id=drafts[0].id) == 0
     assert store.get(person, drafts[0].id).status == "pending"
+
+
+def test_with_no_channel_ready_a_due_draft_stays_scheduled(person, drafts):
+    approve_draft(person, drafts[0].id, when=NOW - timedelta(minutes=5))
+    assert publish_due(person, FixtureConnector(), {}, NOW) == 0
+    assert publish_due(person, FixtureConnector(), {}, NOW, draft_id=drafts[0].id) == 0  # "Publicar agora" too
+    assert store.get(person, drafts[0].id).status == "approved" and all_posts(person) == []
+
+
+def test_a_draft_no_ready_channel_can_post_fails_instead_of_counting_as_published(person, drafts):
+    from app.publishers.base import SkipChannel
+
+    class Skips:
+        channel_code = "vid"
+
+        def publish(self, text, image_url, **kwargs):
+            raise SkipChannel("needs a video")
+
+    approve_draft(person, drafts[0].id, when=NOW - timedelta(minutes=5))
+    with pytest.raises(RuntimeError, match="no channel could post it"):
+        publish_due(person, FixtureConnector(), {"tiktok": Skips()}, NOW)
+    assert store.get(person, drafts[0].id).status == "failed"  # out of the queue, and says it didn't go out
 

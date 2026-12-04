@@ -167,7 +167,8 @@ def test_publish_now_sends_a_scheduled_draft_and_logs_the_run(client, seeded, mo
 def test_publish_now_says_when_no_channel_was_ready(client, seeded):  # no channel connected: nothing goes out
     did = client.get("/api/drafts?status=pending").json()[0]["id"]
     client.post(f"/api/drafts/{did}/approve", json={})
-    assert client.post(f"/api/drafts/{did}/publish-now").json()["sent"] == 0
+    body = client.post(f"/api/drafts/{did}/publish-now").json()
+    assert body["sent"] == 0 and body["draft"]["status"] == "approved"  # still scheduled
 
 
 def test_patch_product_pin(client, seeded):

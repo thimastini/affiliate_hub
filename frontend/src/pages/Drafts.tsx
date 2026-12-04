@@ -553,11 +553,16 @@ function DraftCard({ draft }: { draft: Draft }) {
     );
   const doPublishNow = () =>
     publishNow.mutate(draft.id, {
-      onSuccess: ({ draft: d, message, sent }) => {
+      onSuccess: ({ draft: d, status, message, sent }) => {
         const description = draft.product_title.slice(0, 70);
-        if (d.status !== "published") toast.error("Não publicou", { description: message ?? description });
-        else if (!sent) toast.warning("Nenhum canal pronto: nada saiu", { description: "Ligue e conecte um canal em Ajustes → Integrações." });
-        else toast.success(live ? `Publicado em ${sent} ${sent === 1 ? "canal" : "canais"}` : "Simulado: modo de teste", { description });
+        if (d.status === "published") {
+          toast.success(live ? `Publicado em ${sent} ${sent === 1 ? "canal" : "canais"}` : "Simulado: modo de teste", { description });
+        } else if (status === "success") {
+          // the run went fine and the draft is still scheduled: no channel was ready
+          toast.warning("Nenhum canal pronto: o post continua agendado", { description: "Ligue e conecte um canal em Ajustes → Integrações." });
+        } else {
+          toast.error("Não publicou", { description: message ?? description });
+        }
       },
       onError: (e) => toast.error(e.message),
     });
