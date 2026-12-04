@@ -144,6 +144,8 @@ size most queries would be fast without them; they keep 1,000 people fast.
 
 ### Moving today's data
 
+> **Decided 2026-12-03, after the plan was built:** no data is moved. Only Thiago's test account used the hub, so the switch is a fresh start: the account is recreated at the first sign-in, connected accounts are reconnected, and new accounts number their posts from 1000 so old tracked links (`tg-12`) never credit a new post. The copy below was built and then removed.
+
 A one-off script, `scripts/firestore_to_sqlite.py`, kept in the repo until the switch is done:
 
 1. Reads every top-level collection and every person's subcollections through firebase-admin (about 2,000 reads

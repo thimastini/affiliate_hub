@@ -49,8 +49,6 @@ class Settings(BaseSettings):
     data_dir: str = "./data"
     # The SQLite file holding everything; empty: data_dir/store.db.
     database_path: str | None = None
-    # The switch from Firestore: copy its data at the first start (an empty database). Removed after the switch.
-    import_from_firestore: bool = False
     # Who may sign in, comma-separated. The first one owns the public link page while there is only one.
     allowed_emails: str = ""
 

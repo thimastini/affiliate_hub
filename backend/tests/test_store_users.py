@@ -47,3 +47,9 @@ def test_oauth_state_expires_after_15_minutes(fs, monkeypatch):
     later = time.time() + 16 * 60
     monkeypatch.setattr(users.time, "time", lambda: later)
     assert users.take_oauth_state(fs, "s", "youtube") is None
+
+
+def test_a_new_account_numbers_its_posts_from_1000(fs):
+    """Shopee tracks links as <channel>-<number>: starting at 1000 keeps new posts clear of the Firestore-era ones."""
+    users.ensure_user(fs, "a", "a@x.com", "Ana")
+    assert Db(fs, "a").next_post_number() == 1000

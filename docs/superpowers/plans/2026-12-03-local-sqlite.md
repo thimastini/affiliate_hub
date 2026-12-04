@@ -21,8 +21,8 @@
 - Field names in queries only from code: reject anything outside `[A-Za-z0-9_.]`. Values always bound as parameters.
 - A missing field never matches a filter; `order_by(field)` leaves out documents without the field (Firestore-faithful).
 - New document ids: random 20 characters from `[A-Za-z0-9]`, like Firestore.
-- Firebase sign-in stays (`google-cloud-firestore` stays installed only for the one-time copy); `firebase_app()` takes the project id from `GOOGLE_CLOUD_PROJECT`.
-- The app never reads from both stores: the switch ships in one deploy, and the one-time copy runs at its first start.
+- Firebase sign-in stays; `firebase_app()` takes the project id from `GOOGLE_CLOUD_PROJECT`.
+- The app never reads from both stores: the switch ships in one deploy, as a fresh start (Task 4 dropped).
 - Media rule: a draft's media folder is deleted when its newest post (bot or by hand) is more than 90 days old, or its `created_at` when it has no post; pending, approved and failed drafts keep files. `media` is emptied and `media_removed_at` set. Dashboard line: "Fotos e vídeos apagados após 90 dias".
 - Commit and push to `main` after each task (AGENTS.md). Deploy only when Thiago says so.
 
@@ -138,36 +138,9 @@ def test_new_ids_look_like_firestore_ids(): ...           # 20 chars, [A-Za-z0-9
 - [ ] **Step 4: Check nothing still reaches Firestore:** `grep -rn "google.cloud\|firestore_v1" backend/app backend/tests` — Expected: only `google.api_core.exceptions` inside `docs.py` (Task 4 adds a lazy import in `firestore_import.py`).
 - [ ] **Step 5: Commit and push:** `git commit -m "Run the hub on SQLite: the store uses the local document layer, tests need no emulator"`.
 
-### Task 4: Copy Firestore's data at the first start
+### Task 4: (dropped) Copy Firestore's data at the first start
 
-**Ruling (deviation from the spec's runbook):** the deploy key only runs the VPS updater (fetch, build, health check, roll back on failure); it can't stop the container or run a one-off command. So the copy runs inside the app's startup, once, when `store.db` holds no users and `IMPORT_FROM_FIRESTORE` is on. If the copy fails (quota, count mismatch), startup fails, the health check fails and the updater rolls back to the Firestore image. Nothing is half-copied, because the copy is one transaction.
-
-**Files:**
-- Create: `backend/app/store/firestore_import.py`
-- Modify: `backend/app/config.py` (`import_from_firestore: bool = False`), `backend/app/main.py` (lifespan: after `ensure_schema()`, before seeding shared categories, call `import_if_empty`), `docker-compose.yml` (`IMPORT_FROM_FIRESTORE: "1"`, with a comment that Task 6's follow-up removes it)
-- Test: `backend/tests/test_firestore_import.py`
-
-**Interfaces:**
-- Consumes: `docs.Client`, `docs.TABLES`.
-- Produces: `copy(source, target: docs.Client) -> dict[str, int]` (table → documents copied; raises `RuntimeError` if any table's count differs from the source's); `import_if_empty(target: docs.Client, settings: Settings) -> None` (no-op unless the setting is on and `users` is empty; builds `google.cloud.firestore.Client()` only then, a lazy import; logs each table's count).
-
-- [ ] **Step 1: Write the failing tests** with a small fake source (dict-backed objects offering `collections()`, `collection(name).stream()`, `collection("users").list_documents()`, `DocumentReference.collections()`, snapshots with `id`/`to_dict()` and Firestore-style aware datetimes):
-
-```python
-def test_every_document_lands_in_its_table_with_its_id(): ...
-    # users/u1 (settings, post_seq), users/u1/drafts/d1 (Decimal-encoded price, media list, created_at -03:00),
-    # users/u1/posts/7, shopee_categories/100636 -> same ids; drafts.get / posts / users load the same records, datetimes UTC
-def test_counts_are_returned_per_table(): ...
-def test_a_failed_copy_leaves_the_file_empty(): ...
-    # a source whose 3rd stream raises -> copy raises, every table in target is empty
-def test_import_runs_once_and_only_when_switched_on(monkeypatch): ...
-    # setting off -> source never built; on + users empty -> copied; on + users present -> source never built
-```
-
-- [ ] **Step 2: Run** `... uv run pytest -q -p no:cacheprovider tests/test_firestore_import.py` — Expected: FAIL (module missing).
-- [ ] **Step 3: Implement** `copy` inside one `BEGIN IMMEDIATE` transaction: every top-level collection from `source.collections()` except `users` into its table with uid `''`, each `users` doc into `users`, then each user's subcollections (`ref.collections()`) into the table of the same name with that uid. Values go through the layer's normal set path, so timestamps get the fixed ISO format.
-- [ ] **Step 4: Run** the same command, then the full suite — Expected: PASS.
-- [ ] **Step 5: Commit and push:** `git commit -m "Copy Firestore's data into SQLite on the first start, or fail the deploy"`.
+Built (commit 2777814) and then removed at Thiago's decision: the switch is a fresh start instead. New accounts number their posts from 1000 (`users.FIRST_POST_NUMBER`), so orders from Firestore-era links never land on a new post.
 
 ### Task 5: Dev, tests and config without the Firestore emulator
 
@@ -181,12 +154,12 @@ def test_import_runs_once_and_only_when_switched_on(monkeypatch): ...
 - [ ] **Step 3: Browser check in dev:** sign in with "Usuário de teste", run Buscar ofertas and Criar rascunhos, open Produtos, Rascunhos, Publicados, Rotinas — Expected: data shows, sidebar counts show, no console errors; `data/store.db` exists in the backend container.
 - [ ] **Step 4: Commit and push:** `git commit -m "Dev and tests run without the Firestore emulator"`.
 
-### Task 6: Switch production over (only when Thiago says to deploy)
+### Task 6: Switch production over, fresh (only when Thiago says to deploy)
 
-Needs Firestore's daily quota available (after 08:00 UTC on a day the hub hasn't burned it).
+No Firestore reads are needed, so the quota doesn't matter. Everything below the account is recreated or reconnected.
 
-- [ ] **Step 1: Deploy:** `gh workflow run deploy.yml --ref main`, then watch the run — Expected: success. The updater log shows the import's per-table counts (from `docker logs`, or ask Thiago to check them on the server).
-- [ ] **Step 2: Check the live site:** sign-in, Produtos, Rascunhos (sidebar counts as before), Publicados, Rotinas, the link page — Expected: same data as before the switch, no errors.
-- [ ] **Step 3: If the run failed and rolled back:** read the log; the Firestore image is serving again and `store.db` is empty, so fix and redeploy. If it rolled back *after* a successful copy (a later health check failed), `store.db` holds a stale copy and the next start would skip the import: Thiago deletes `/data/store.db*` (never `hub.db`, the old backup) on the server before the retry.
-- [ ] **Step 3b: Right after the first good start:** remove `IMPORT_FROM_FIRESTORE` from `docker-compose.yml` and deploy again (a marker row already stops a second copy; this removes the Firestore read path from startup). Before Step 1, confirm with Thiago that the VPS updater stops the old container before starting the new one, rolls back on a failed health check, and waits long enough for the copy (~2,000 documents); a failing copy under `restart: unless-stopped` re-reads Firestore on every restart.
-- [ ] **Step 4: A week later (follow-up, not now):** remove `firestore_import.py` and its test; Firestore's data can be deleted in the Firebase console.
+- [ ] **Step 1: Deploy:** `gh workflow run deploy.yml --ref main`, then watch the run — Expected: success; the new container creates `/data/store.db` and leaves `/data/hub.db` (the pre-Firestore file) alone.
+- [ ] **Step 2: Old files on the server (Thiago, after confirming the paths):** delete `/data/media/<uid>/` (photos and videos of drafts that no longer exist) and `/data/bio/<uid>.json` (the link page's old items), then let the link page rebuild on the next post.
+- [ ] **Step 3: Thiago signs in** — Expected: a new account with default settings; reconnect Shopee keys, Pinterest, Meta, Threads, TikTok and YouTube in Ajustes; pick categories again.
+- [ ] **Step 4: Check the live site:** run Buscar ofertas and Criar rascunhos; open Produtos, Rascunhos, Publicados, Rotinas and the link page — Expected: no errors; the first post is #1000.
+- [ ] **Step 5: Later (follow-up):** Firestore's data can be deleted in the Firebase console; `google-cloud-firestore` stays as a firebase-admin dependency.

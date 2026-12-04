@@ -19,11 +19,16 @@ DEFAULT_DRAFTS_PER_DAY = 5
 STATE_TTL = 15 * 60  # seconds a connect attempt stays valid
 
 
+# Links are tracked as <channel>-<number>; the Firestore-era posts used numbers below this, and an old link's
+# orders must never be credited to a new post with the same number.
+FIRST_POST_NUMBER = 1000
+
+
 def ensure_user(client: docs.Client, uid: str, email: str, name: str | None) -> None:
     """Create the person on first sign-in; later sign-ins only refresh the email and name."""
     ref = client.collection("users").document(uid)
     try:  # create() fails if the doc exists, so two tabs signing in at once make one person and one set of categories
-        ref.create({"email": email, "name": name, "post_seq": 0, "drafts_per_day": DEFAULT_DRAFTS_PER_DAY,
+        ref.create({"email": email, "name": name, "post_seq": FIRST_POST_NUMBER - 1, "drafts_per_day": DEFAULT_DRAFTS_PER_DAY,
                     "settings": {}})
     except AlreadyExists:
         ref.set({"email": email, "name": name}, merge=True)
