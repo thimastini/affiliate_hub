@@ -141,6 +141,35 @@ def test_products_say_when_they_last_really_went_out(client, db, seeded):
     assert got == {a: "2026-12-03T12:00:00+00:00", b: None, c: None}  # a simulated post isn't one
 
 
+def test_publish_now_sends_a_scheduled_draft_and_logs_the_run(client, seeded, monkeypatch):
+    from app import scheduler
+
+    sent = []
+
+    class Pub:
+        channel_code = "tg"
+
+        def publish(self, text, image_url, **kwargs):
+            sent.append(text)
+            return "m1"
+
+    monkeypatch.setattr(scheduler, "make_context", lambda s, db: scheduler.JobContext(
+        connector=FixtureConnector(), make_publishers=lambda: {"telegram": Pub()}))
+    did = client.get("/api/drafts?status=pending").json()[0]["id"]
+    assert client.post(f"/api/drafts/{did}/publish-now").status_code == 409  # not scheduled yet
+    client.post(f"/api/drafts/{did}/approve", json={})
+    r = client.post(f"/api/drafts/{did}/publish-now")
+    assert r.status_code == 200, r.text
+    assert r.json()["draft"]["status"] == "published" and r.json()["sent"] == 1 and len(sent) == 1
+    assert client.get("/api/jobs/publish_due/runs").json()[0]["message"] == "1 posts published"
+
+
+def test_publish_now_says_when_no_channel_was_ready(client, seeded):  # no channel connected: nothing goes out
+    did = client.get("/api/drafts?status=pending").json()[0]["id"]
+    client.post(f"/api/drafts/{did}/approve", json={})
+    assert client.post(f"/api/drafts/{did}/publish-now").json()["sent"] == 0
+
+
 def test_patch_product_pin(client, seeded):
     pid = client.get("/api/products?limit=1").json()["items"][0]["id"]
     assert client.patch(f"/api/products/{pid}", json={"pinned": True}).json()["pinned"] is True

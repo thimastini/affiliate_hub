@@ -324,6 +324,14 @@ export const useApproveDraft = () =>
     [["drafts"]],
   );
 
+/** A scheduled draft goes out now: its status, why not (message), and on how many channels it went out (sent). */
+export const usePublishNow = () =>
+  useInvalidating(
+    (id: string) =>
+      api.post<{ draft: Draft; status: string; message: string | null; sent: number }>(`/drafts/${id}/publish-now`),
+    [["drafts"], ["posts"], ["jobs"]],
+  );
+
 export const useRejectDraft = () =>
   useInvalidating((id: string) => api.post<Draft>(`/drafts/${id}/reject`), [["drafts"]]);
 

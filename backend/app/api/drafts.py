@@ -15,8 +15,9 @@ from app.services import bio, compose, media
 from app.services.copywriter import REGENERATE_DEADLINE, CopyUnavailable, write_copy
 from app.jobs.drafting import CHANNEL
 from app.services.drafts import approve_draft
-from app.services.links import CHANNEL_CODES, PAGE, LinkUnavailable, manual_link, page_card
-from app.store import Db, catalog, drafts
+from app.services.links import CHANNEL_CODES, MANUAL, PAGE, LinkUnavailable, manual_link, page_card
+from app.scheduler import run_job
+from app.store import Db, catalog, drafts, posts
 from app.store.records import Draft, Product
 from app.timeutil import now_utc
 
@@ -219,6 +220,23 @@ class Approve(BaseModel):
 def approve(draft_id: str, body: Approve, db: Db = Depends(current_db)):
     editable_draft(db, draft_id)
     return one(db, approve_draft(db, draft_id, when=body.scheduled_for))
+
+
+@router.post("/drafts/{draft_id}/publish-now")
+def publish_now(draft_id: str, db: Db = Depends(current_db), settings: Settings = Depends(get_settings)):
+    """A scheduled draft goes out now, through the publishing job (logged in Rotinas, never two at once).
+
+    "sent" counts the channels it went out on: 0 means no channel was ready, though the draft still counts as published.
+    """
+    if get_draft(db, draft_id).status != "approved":
+        raise HTTPException(409, "Só um rascunho agendado pode ser publicado agora.")
+    count = lambda: sum(1 for p in posts.for_draft(db, draft_id) if p.channel != PAGE and p.external_post_id != MANUAL)
+    before = count()
+    run = run_job("publish_due", db.client, db.uid, settings, draft_id)
+    if run.status == "skipped":
+        raise HTTPException(409, "Uma publicação já está em andamento. Tente de novo em instantes.")
+    return {"draft": one(db, get_draft(db, draft_id)), "status": run.status, "message": run.message,
+            "sent": count() - before}
 
 
 @router.post("/drafts/{draft_id}/reject")

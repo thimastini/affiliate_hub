@@ -37,19 +37,22 @@ def slot_open(db: Db, now: datetime) -> bool:
     return last is None or now - as_utc(last) >= timedelta(minutes=window["interval_minutes"])
 
 
-def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], now: datetime) -> int:
+def publish_due(db: Db, connector: Connector, publishers: dict[str, Publisher], now: datetime,
+                draft_id: str | None = None) -> int:
     """Publish the next due, approved draft to every automatic channel (Telegram, Pinterest...).
 
     Each channel gets its own post and tracked link. If a channel fails for a passing reason that posted nothing,
     the draft is tried again later (RETRY_AFTER); otherwise it becomes "failed" so it can't block the queue.
     Either way a retry, automatic or by approving again, goes only to the channels it hasn't reached yet.
     Returns how many posts went out (one draft per run), so the caller knows to rebuild the link page.
+    With draft_id ("Publicar agora"), that scheduled draft goes out now: its time and the posting window don't apply.
     """
-    if not slot_open(db, now):
+    if draft_id is None and not slot_open(db, now):
         log.info("No posting slot open now")
         return 0
+    chosen = drafts.get(db, draft_id) if draft_id else None
     draft = product = None
-    for d in drafts.due(db, now):
+    for d in drafts.due(db, now) if draft_id is None else [chosen] if chosen and chosen.status == "approved" else []:
         # Only products of the active program can get a link from this connector (ids are "<program>_<id>").
         if not d.product_id.startswith(f"{connector.program}_"):
             continue

@@ -416,3 +416,19 @@ def test_publishing_drops_the_music_working_files_but_keeps_the_video(person, dr
     left = {f.name: sorted(p.name for p in f.iterdir()) for f in folders}
     assert left[published.id] == ["a" * 32 + ".mp4"]
     assert all(len(names) == 4 for d, names in left.items() if d != published.id)  # the others still can change
+
+
+def test_publishing_one_draft_now_skips_its_time_and_the_window(person, drafts):
+    approve_draft(person, drafts[1].id, when=NOW + timedelta(hours=5))
+    approve_draft(person, drafts[0].id, when=NOW - timedelta(minutes=5))  # another one, already due
+    night = sp(2026, 12, 1, 23, 30)  # after the 08-22h window
+    tg = RecordingPublisher()
+    assert publish_due(person, FixtureConnector(), {"telegram": tg}, night, draft_id=drafts[1].id) == 1
+    assert store.get(person, drafts[1].id).status == "published"
+    assert store.get(person, drafts[0].id).status == "approved"  # only the chosen one went out
+
+
+def test_publishing_now_takes_only_scheduled_drafts(person, drafts):
+    assert publish_due(person, FixtureConnector(), {"telegram": RecordingPublisher()}, NOW, draft_id=drafts[0].id) == 0
+    assert store.get(person, drafts[0].id).status == "pending"
+

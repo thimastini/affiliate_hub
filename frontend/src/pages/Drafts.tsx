@@ -35,8 +35,10 @@ import {
   useLiveWhileRunning,
   useLlmStatus,
   usePatchDraft,
+  usePublishNow,
   useRegenerate,
   useRejectDraft,
+  useSettings,
 } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { Input, Textarea, fieldClass } from "../components/ui/field";
@@ -532,6 +534,8 @@ function DraftCard({ draft }: { draft: Draft }) {
   const [when, setWhen] = useState("");
   const approve = useApproveDraft();
   const reject = useRejectDraft();
+  const publishNow = usePublishNow();
+  const live = useSettings().data?.connectors.publish_live;
   const editable = draft.status === "pending" || draft.status === "approved" || draft.status === "failed";
   const writing = writingCopy(draft); // the list polls while this is true, so it clears itself
   const approveLabel = draft.status === "approved" ? "Reagendar" : draft.status === "failed" ? "Aprovar de novo" : "Aprovar";
@@ -547,6 +551,16 @@ function DraftCard({ draft }: { draft: Draft }) {
         onError: (e) => toast.error(e.message),
       },
     );
+  const doPublishNow = () =>
+    publishNow.mutate(draft.id, {
+      onSuccess: ({ draft: d, message, sent }) => {
+        const description = draft.product_title.slice(0, 70);
+        if (d.status !== "published") toast.error("Não publicou", { description: message ?? description });
+        else if (!sent) toast.warning("Nenhum canal pronto: nada saiu", { description: "Ligue e conecte um canal em Ajustes → Integrações." });
+        else toast.success(live ? `Publicado em ${sent} ${sent === 1 ? "canal" : "canais"}` : "Simulado: modo de teste", { description });
+      },
+      onError: (e) => toast.error(e.message),
+    });
   const doReject = () =>
     reject.mutate(draft.id, {
       onSuccess: () => toast("Rascunho rejeitado", { description: draft.product_title.slice(0, 70), icon: <Undo2 className="size-4" /> }),
@@ -592,6 +606,14 @@ function DraftCard({ draft }: { draft: Draft }) {
               <Button variant="approve" onClick={() => doApprove()} disabled={approve.isPending || writing}>
                 {approve.isPending ? <LoaderCircle className="animate-spin" /> : <Check />}
                 {approveLabel}
+              </Button>
+            </Tooltip>
+          )}
+          {draft.status === "approved" && (
+            <Tooltip content="Sai agora nos canais ligados, sem esperar o horário">
+              <Button variant="approve" onClick={doPublishNow} disabled={publishNow.isPending || writing}>
+                {publishNow.isPending ? <LoaderCircle className="animate-spin" /> : <Send />}
+                {publishNow.isPending ? "Publicando…" : "Publicar agora"}
               </Button>
             </Tooltip>
           )}

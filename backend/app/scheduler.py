@@ -81,12 +81,12 @@ def _drafts(db: Db, ctx: JobContext):
     return f"{build_drafts(db, program=ctx.connector.program, llm=ctx.llm)} drafts created"
 
 
-def _publish(db: Db, ctx: JobContext):
+def _publish(db: Db, ctx: JobContext, draft_id: str | None = None):
     now = now_utc()
-    if not drafts.due(db, now, limit=1) or not slot_open(db, now):
+    if draft_id is None and (not drafts.due(db, now, limit=1) or not slot_open(db, now)):
         return "0 posts published"  # the usual tick: one query; logins are read only when a post can go out
     try:
-        count = publish_due(db, ctx.connector, ctx.publishers, now)
+        count = publish_due(db, ctx.connector, ctx.publishers, now, draft_id)
     finally:
         bio.refresh(db)  # new posts say "link na bio": put them on the page (also after a partial failure)
     return f"{count} posts published"
@@ -194,8 +194,8 @@ def _finish(db: Db, run: JobRun) -> None:
         jobs.add_history(db, run)
 
 
-def run_job(name: str, client: docs.Client, uid: str, settings: Settings) -> JobRun:
-    """Run one person's job and record it. Never raises: failures are recorded instead."""
+def run_job(name: str, client: docs.Client, uid: str, settings: Settings, *args) -> JobRun:
+    """Run one person's job (args go to the job) and record it. Never raises: failures are recorded instead."""
     lock = _job_locks[(uid, name)]
     if not lock.acquire(blocking=False):
         return JobRun(id="", job_name=name, status="skipped", message="already running", finished_at=now_utc())
@@ -205,7 +205,7 @@ def run_job(name: str, client: docs.Client, uid: str, settings: Settings) -> Job
         STATUS[(uid, name)] = run  # shows as running; not stored (a restart re-runs a missed daily job)
         try:
             with capture(run):
-                result = JOBS[name].func(db, make_context(settings, db))
+                result = JOBS[name].func(db, make_context(settings, db), *args)
             run.status, run.message = "success", str(result) if result is not None else None
         except Exception as exc:
             log.exception("job %s failed for %s", name, uid)
