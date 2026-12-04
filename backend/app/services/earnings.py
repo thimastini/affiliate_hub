@@ -6,6 +6,7 @@ from app.store import Db, posts
 from app.timeutil import SP, to_sp
 
 CANCELLED = {"cancelled", "canceled", "invalid"}
+CONFIRMED = "completed"  # Shopee has paid it out; any other status that isn't cancelled can still change
 TOP = 10
 
 
@@ -23,7 +24,7 @@ def earnings(db: Db, start: date, end: date, include_fixture: bool = False) -> d
     """Totals from the conversions alone: each carries its post's channel and product (copied at import)."""
     since = datetime.combine(start, time(0), tzinfo=SP).astimezone(UTC)
     until = datetime.combine(end + timedelta(days=1), time(0), tzinfo=SP).astimezone(UTC)
-    total = unattributed = Decimal(0)
+    total = unattributed = confirmed = pending = Decimal(0)
     orders = 0
     by_program, by_channel, by_post, by_product = (defaultdict(lambda: [Decimal(0), 0]) for _ in range(4))
     by_day: dict[str, Decimal] = defaultdict(Decimal)
@@ -33,6 +34,10 @@ def earnings(db: Db, start: date, end: date, include_fixture: bool = False) -> d
             continue
         day = to_sp(c.ordered_at).date()
         total += c.commission
+        if c.status == CONFIRMED:
+            confirmed += c.commission
+        else:
+            pending += c.commission
         orders += 1
         by_day[day.isoformat()] += c.commission
         by_program[c.program][0] += c.commission
@@ -48,6 +53,8 @@ def earnings(db: Db, start: date, end: date, include_fixture: bool = False) -> d
             bucket[key][1] += 1
     return {
         "total": total,
+        "confirmed": confirmed,
+        "pending": pending,
         "orders": orders,
         "unattributed": unattributed,
         "by_program": _ranked(by_program, "program", {}),

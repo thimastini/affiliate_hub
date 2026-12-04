@@ -326,6 +326,17 @@ def test_earnings_excludes_fixture_by_default(person):
     assert earnings(person, date(2026, 12, 1), date(2026, 12, 1), include_fixture=True)["total"] == Decimal("9.00")
 
 
+def test_earnings_splits_confirmed_and_pending(person):
+    add_conv(person, "shopee", "A", None, "3.00", status="completed")
+    add_conv(person, "shopee", "B", None, "1.50", status="pending")
+    add_conv(person, "shopee", "C", None, "0.50", status="unpaid")
+    add_conv(person, "shopee", "D", None, "9.00", status="cancelled")
+    e = earnings(person, date(2026, 12, 1), date(2026, 12, 1))
+    assert e["confirmed"] == Decimal("3.00")
+    assert e["pending"] == Decimal("2.00")
+    assert e["confirmed"] + e["pending"] == e["total"]
+
+
 class ConvConnector(FixtureConnector):
     def fetch_conversions(self, since, until):
         return [Conversion("O1", "tg-1", Decimal("30"), Decimal("1.5"), "pending", NOW)]
