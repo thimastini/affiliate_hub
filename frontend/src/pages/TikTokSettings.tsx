@@ -5,6 +5,7 @@ import type { TikTokStatus } from "../api/client";
 import { useDisconnectTikTok, useSetTikTokMode } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { Segmented } from "../components/ui/controls";
+import { HelpLink } from "./SetupSteps";
 
 const explain = {
   direct:
@@ -50,7 +51,10 @@ export function TikTokSettings({ status }: { status: TikTokStatus }) {
           { value: "inbox", label: "Rascunho no app" },
         ]}
       />
-      <p className="max-w-2xl text-sm text-muted">{explain[status.mode]}</p>
+      <div className="space-y-1.5">
+        <p className="max-w-2xl text-sm text-muted">{explain[status.mode]}</p>
+        <HelpLink href="https://www.tiktok.com/support/faq_detail?id=7636670088170904085">Como ligar a divulgação de conteúdo (em inglês)</HelpLink>
+      </div>
 
       <div className="space-y-3">
         <Check ok={status.inbox.configured}>

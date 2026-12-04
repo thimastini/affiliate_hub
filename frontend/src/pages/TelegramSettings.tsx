@@ -6,7 +6,7 @@ import { useConnectTelegram, useDisconnectTelegram, useTestTelegram } from "../a
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/field";
 import { CopyButton, ErrorNote } from "../ui";
-import { SetupSteps } from "./SetupSteps";
+import { HelpLink, SetupSteps } from "./SetupSteps";
 import { Check } from "./TikTokSettings";
 
 /** The person's own channel, posted to by the hub's shared bot. In a channel, posts show the channel's name. */
@@ -39,6 +39,7 @@ export function TelegramSettings({ status }: { status: TelegramStatus }) {
                   <strong>{bot}</strong> e deixe ligado <strong>Publicar mensagens</strong>.
                 </p>
                 {status.bot && <CopyButton text={`@${status.bot}`} label={`Copiar @${status.bot}`} />}
+                <HelpLink href="https://telegram.org/faq_channels/br">Como criar um canal e adicionar administradores</HelpLink>
               </>
             ),
           },

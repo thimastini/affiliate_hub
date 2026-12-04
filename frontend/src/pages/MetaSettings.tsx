@@ -5,7 +5,7 @@ import type { IntegrationsStatus, MetaChannelStatus } from "../api/client";
 import { useDisconnectMeta } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { cn } from "../lib/utils";
-import { SetupSteps } from "./SetupSteps";
+import { HelpLink, SetupSteps } from "./SetupSteps";
 import { Check } from "./TikTokSettings";
 
 type MetaChannel = "instagram" | "facebook";
@@ -107,10 +107,16 @@ export function MetaSettings({ channel, s }: { channel: MetaChannel; s: Integrat
           steps={[
             {
               children: (
-                <p>
-                  Tenha uma conta <strong>profissional</strong> no Instagram (Empresa ou Criador de conteúdo) e uma <strong>Página</strong> no Facebook.
-                  Reels do Facebook só saem em Páginas, não no perfil pessoal.
-                </p>
+                <>
+                  <p>
+                    Tenha uma conta <strong>profissional</strong> no Instagram (Empresa ou Criador de conteúdo) e uma <strong>Página</strong> no Facebook.
+                    Reels do Facebook só saem em Páginas, não no perfil pessoal.
+                  </p>
+                  <div className="flex flex-col items-start gap-1.5">
+                    <HelpLink href="https://help.instagram.com/502981923235522/?locale=pt_BR">Como mudar para conta profissional no Instagram</HelpLink>
+                    <HelpLink href="https://www.facebook.com/help/1148909221857370">Como conectar o Instagram à sua Página do Facebook</HelpLink>
+                  </div>
+                </>
               ),
             },
             {

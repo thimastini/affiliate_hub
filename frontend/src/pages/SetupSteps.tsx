@@ -1,3 +1,4 @@
+import { BookOpen } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils";
 
@@ -20,5 +21,20 @@ export function SetupSteps({ steps }: { steps: { done?: boolean; children: React
         </li>
       ))}
     </ol>
+  );
+}
+
+/** A platform's own help page for a step the person does on that platform. */
+export function HelpLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-text underline-offset-4 hover:underline"
+    >
+      <BookOpen aria-hidden className="size-3.5 shrink-0" />
+      {children}
+    </a>
   );
 }

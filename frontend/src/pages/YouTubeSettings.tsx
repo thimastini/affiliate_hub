@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import type { YouTubeStatus } from "../api/client";
 import { useDisconnectYouTube } from "../api/hooks";
 import { Button } from "../components/ui/button";
+import { HelpLink } from "./SetupSteps";
 import { Check } from "./TikTokSettings";
 
 /** YouTube's setup and login. The on/off switch lives in the tab header. */
@@ -31,6 +32,11 @@ export function YouTubeSettings({ status }: { status: YouTubeStatus }) {
       <Check ok={status.connected}>
         {status.connected ? `Conectado ao canal ${status.channel}.` : "Canal não conectado."}
       </Check>
+      {!status.connected && (
+        <div className="pl-6">
+          <HelpLink href="https://support.google.com/youtube/answer/1646861?hl=pt-BR">Como criar um canal no YouTube</HelpLink>
+        </div>
+      )}
       <p className="text-xs text-muted">
         URI de redirecionamento no cliente OAuth do Google: <code>{status.redirect_uri}</code>.
       </p>

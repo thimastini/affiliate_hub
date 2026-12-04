@@ -5,6 +5,7 @@ import type { PinterestStatus } from "../api/client";
 import { useChoosePinterestBoard, useDisconnectPinterest, usePinterestBoards } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { Select } from "../components/ui/field";
+import { HelpLink } from "./SetupSteps";
 import { Check } from "./TikTokSettings";
 
 /** Pinterest's setup, login and board. The on/off switch lives in the tab header. */
@@ -34,6 +35,12 @@ export function PinterestSettings({ status }: { status: PinterestStatus }) {
       <Check ok={status.connected}>
         {status.connected ? `Conectado como ${status.username ?? "sua conta"}.` : "Conta não conectada."}
       </Check>
+      {!status.connected && (
+        <div className="space-y-1.5 pl-6">
+          <p className="text-sm text-muted">O Pinterest só libera contas comerciais para apps.</p>
+          <HelpLink href="https://help.pinterest.com/pt-br/business/article/get-a-business-account">Como criar ou mudar para conta comercial</HelpLink>
+        </div>
+      )}
       {status.connected && (
         <Check ok={!!status.board_id}>
           {status.board_id ? `Pins vão para a pasta ${status.board_name}.` : "Escolha a pasta (board) onde os pins vão ficar."}

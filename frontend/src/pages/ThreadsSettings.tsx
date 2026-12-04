@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import type { ThreadsStatus } from "../api/client";
 import { useDisconnectThreads } from "../api/hooks";
 import { Button } from "../components/ui/button";
-import { SetupSteps } from "./SetupSteps";
+import { HelpLink, SetupSteps } from "./SetupSteps";
 import { Check } from "./TikTokSettings";
 
 const intro =
@@ -52,10 +52,13 @@ export function ThreadsSettings({ status }: { status: ThreadsStatus }) {
           steps={[
             {
               children: (
-                <p>
-                  Tenha um perfil no Threads. Enquanto o app está em teste, peça para adicionarem o seu perfil como testador e aceite o convite no
-                  app do Threads (Configurações → Conta → Permissões do site).
-                </p>
+                <>
+                  <p>
+                    Tenha um perfil no Threads. Enquanto o app está em teste, peça para adicionarem o seu perfil como testador e aceite o convite
+                    no app do Threads (Configurações → Conta → Permissões do site).
+                  </p>
+                  <HelpLink href="https://help.instagram.com/1747515265645443/?locale=pt_BR">Como criar um perfil no Threads</HelpLink>
+                </>
               ),
             },
             {
