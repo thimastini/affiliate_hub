@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from fastapi import APIRouter, Depends
 
 from app.auth import current_db
-from app.services import bio
+from app.services import bio, demo
 from app.services.earnings import earnings
 from app.store import Db, catalog, drafts, posts
 from app.timeutil import SP, now_utc, to_sp
@@ -25,11 +25,14 @@ def overview(
     previous = earnings(db, start - timedelta(days=days), start - timedelta(days=1), include_fixture)
     since, until = (datetime.combine(d, time(0), tzinfo=SP).astimezone(UTC) for d in (start, end + timedelta(days=1)))
     clicks = bio.clicks(db)
-    if clicks:  # only the link page's owner has any; then every top post shows a number, 0 included
+    if clicks:  # only the link page's owner has any; then each post listed there shows a number, 0 included
+        on_page = {ch for chs in bio.PAGE_CHANNELS.values() for ch in chs}
         for row in body["top_posts"]:
-            row["clicks"] = clicks.get(row["post_id"], 0)
-    return {"start": start, "end": end, **body, "posts": posts.count_between(db, since, until, include_fixture),
-            "previous_total": previous["total"]}
+            if row["channel"] in on_page:
+                row["clicks"] = clicks.get(row["post_id"], 0)
+    published = posts.published_between(db, since, until)
+    return {"start": start, "end": end, **body, "previous_total": previous["total"],
+            "posts": sum(1 for p in published if include_fixture or not demo.demo_post(p))}
 
 
 @router.get("/counts")

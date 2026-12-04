@@ -79,20 +79,23 @@ def test_overview_posts_skip_fixture_unless_asked(client, db):
     when = datetime(2026, 11, 10, 12, tzinfo=SP)
     posts.create(db, Post(number=0, draft_id="d", channel="telegram", published_at=when))
     posts.create(db, Post(number=0, draft_id="e", channel="telegram", published_at=when, program="fixture"))
+    # test mode with real products: the post keeps program "shopee" but was only simulated
+    posts.create(db, Post(number=0, draft_id="f", channel="telegram", published_at=when, external_post_id="dry-run-abc"))
     url = "/api/overview?start=2026-11-01&end=2026-11-30"
     assert client.get(url).json()["posts"] == 1
-    assert client.get(url + "&include_fixture=true").json()["posts"] == 2
+    assert client.get(url + "&include_fixture=true").json()["posts"] == 3
 
 
 def test_overview_adds_clicks_only_when_there_are_any(client, db, monkeypatch):
     when = datetime(2026, 11, 10, 12, tzinfo=SP)
-    conv(db, "A", "3.00", when, sub_id="tg-1000", channel="telegram")
-    conv(db, "B", "1.00", when, sub_id="tg-1001", channel="telegram")
+    conv(db, "A", "3.00", when, sub_id="ig-1000", channel="instagram")
+    conv(db, "B", "2.00", when, sub_id="tk-1001", channel="tiktok")
+    conv(db, "C", "1.00", when, sub_id="tg-1002", channel="telegram")  # not on the link page: never has clicks
     url = "/api/overview?start=2026-11-01&end=2026-11-30"
     monkeypatch.setattr(bio, "clicks", lambda db: {})
     assert all("clicks" not in p for p in client.get(url).json()["top_posts"])
     monkeypatch.setattr(bio, "clicks", lambda db: {1000: 7})
-    assert {p["post_id"]: p["clicks"] for p in client.get(url).json()["top_posts"]} == {1000: 7, 1001: 0}
+    assert {p["post_id"]: p.get("clicks") for p in client.get(url).json()["top_posts"]} == {1000: 7, 1001: 0, 1002: None}
 
 
 def test_products_list_sorted_by_score(client, seeded):

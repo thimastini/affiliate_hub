@@ -18,7 +18,7 @@ SAMPLE = "fixture"
 SIMULATED = "dry-run-"
 
 
-def _demo_post(p: Post) -> bool:
+def demo_post(p: Post) -> bool:
     return p.program == SAMPLE or (p.external_post_id or "").startswith(SIMULATED)
 
 
@@ -36,12 +36,12 @@ def clear(db: Db) -> dict[str, int]:
     for snap in db.col("posts").stream():
         p = load(Post, snap)
         by_draft.setdefault(p.draft_id, []).append(p)
-    gone_posts = [p for ps in by_draft.values() for p in ps if _demo_post(p)]
+    gone_posts = [p for ps in by_draft.values() for p in ps if demo_post(p)]
     products = [s.id for s in db.col("products").where(filter=FieldFilter("program", "==", SAMPLE)).stream()]
     gone_drafts = [
         s.id for s in db.col("drafts").stream()
         if ((s.to_dict() or {}).get("product_id") or "").startswith(f"{SAMPLE}_")
-        or (by_draft.get(s.id) and all(_demo_post(p) for p in by_draft[s.id]))
+        or (by_draft.get(s.id) and all(demo_post(p) for p in by_draft[s.id]))
     ]
     conversions = [s.id for s in db.col("conversions").where(filter=FieldFilter("program", "==", SAMPLE)).stream()]
 
