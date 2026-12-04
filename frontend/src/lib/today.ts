@@ -35,7 +35,7 @@ export function todayItems(
   c: NavCounts | undefined,
   failedJobs: number,
   connectors: SettingsData["connectors"] | undefined,
-  now: Date,
+  now = new Date(),
 ): { setup: SetupStep[] | null; items: TodayItem[] } {
   const items: TodayItem[] = [];
   if (c?.drafts_pending) {
