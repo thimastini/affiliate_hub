@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 from app.auth import current_db
 from app.services import bio, demo
 from app.services.earnings import earnings, total_between
+from app.services.links import PAGE  # the link page's cards aren't posts of their own
 from app.store import Db, catalog, drafts, posts
 from app.timeutil import SP, now_utc, to_sp
 
@@ -33,7 +34,7 @@ def overview(
                 row["clicks"] = clicks.get(row["post_id"], 0)
     published = posts.published_between(db, since, until)
     return {"start": start, "end": end, **body, "previous_total": previous_total,
-            "posts": sum(1 for p in published if include_fixture or not demo.demo_post(p))}
+            "posts": sum(1 for p in published if p.channel != PAGE and (include_fixture or not demo.demo_post(p)))}
 
 
 @router.get("/counts")

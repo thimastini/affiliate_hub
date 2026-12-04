@@ -91,6 +91,8 @@ export interface Product {
   extra_commission_rate: number | null;
   /** A draft for it is waiting (pending or approved). Only the list sends this. */
   has_draft?: boolean;
+  /** When it last really went out; such products aren't drafted again automatically. Only the list sends this. */
+  published_at?: string | null;
 }
 
 export type DraftStatus = "pending" | "approved" | "published" | "rejected" | "expired" | "failed";

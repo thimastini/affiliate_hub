@@ -77,13 +77,19 @@ def _post(db, product_id, when, external="12345"):
                           published_at=when, product_id=product_id))
 
 
-def test_the_cooldown_runs_from_the_products_last_post_not_its_draft(person):
+def test_a_simulated_posts_cooldown_runs_from_the_post_not_its_draft(person):
     add_products(person, "n1", [0.9])
     drafts.save(person, Draft(id="", product_id="fixture_n1_0", channel="telegram", text="t", status="published",
                               created_at=NOW - timedelta(days=30)))
-    _post(person, "fixture_n1_0", NOW - timedelta(days=REPOST_AFTER.days - 1))  # approved late, posted recently
+    _post(person, "fixture_n1_0", NOW - timedelta(days=REPOST_AFTER.days - 1), external="dry-run-1")  # test mode
     assert build_drafts(person, now=NOW) == 0
     assert build_drafts(person, now=NOW + timedelta(days=2)) == 1  # the cooldown is over
+
+
+def test_a_product_that_went_out_is_never_drafted_again_automatically(person):
+    add_products(person, "n1", [0.9])
+    _post(person, "fixture_n1_0", NOW - timedelta(days=90))
+    assert build_drafts(person, now=NOW) == 0
 
 
 def test_a_copy_made_by_hand_starts_the_cooldown_too(person):

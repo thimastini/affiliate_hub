@@ -38,6 +38,13 @@ def test_counts_for_the_sidebar(client, db):
                                                 "next_post_at": None}
 
 
+def test_link_page_cards_are_not_counted_as_posts(client, db):
+    for channel in ("telegram", "page"):  # the page's card for that same Telegram post
+        posts.create(db, Post(number=0, draft_id="d1", channel=channel, external_post_id="m1"))
+    assert client.get("/api/counts").json()["posts_today"] == 1
+    assert client.get("/api/overview").json()["posts"] == 1
+
+
 def test_counts_next_post_is_the_soonest_approved_draft(client, db):
     assert client.get("/api/counts").json()["next_post_at"] is None
     soon, later = now_utc() + timedelta(hours=1), now_utc() + timedelta(hours=3)
@@ -123,6 +130,15 @@ def test_products_list_sorted_by_score(client, seeded):
 def test_products_api_returns_offer_details(client, seeded):
     item = client.get("/api/products?limit=1").json()["items"][0]
     assert {"discount_rate", "shop_type", "period_end", "category_id", "subcategory_id"} <= set(item)
+
+
+def test_products_say_when_they_last_really_went_out(client, db, seeded):
+    a, b, c = [i["id"] for i in client.get("/api/products?limit=3").json()["items"]]
+    for pid, ext, day in ((a, "m1", 1), (a, "manual", 3), (b, "dry-run-x", 2)):
+        posts.create(db, Post(number=0, draft_id="d", channel="telegram", external_post_id=ext,
+                              published_at=datetime(2026, 12, day, 12, tzinfo=UTC), product_id=pid))
+    got = {i["id"]: i["published_at"] for i in client.get("/api/products?limit=3").json()["items"]}
+    assert got == {a: "2026-12-03T12:00:00+00:00", b: None, c: None}  # a simulated post isn't one
 
 
 def test_patch_product_pin(client, seeded):

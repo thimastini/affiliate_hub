@@ -1,4 +1,4 @@
-import { Ban, Check, LoaderCircle, PenLine, Pin, PinOff, Search, Star, Store } from "lucide-react";
+import { Ban, Check, LoaderCircle, PenLine, Pin, PinOff, Repeat, Search, Send, Star, Store } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -25,6 +25,7 @@ const earnPerSale = (p: Product) =>
 /** Shopee's seal for the shop, as the posts say it. */
 const seal = (p: Product) => (p.shop_type.includes(1) ? "Loja Oficial" : p.shop_type.some((t) => t === 2 || t === 4) ? "Indicado" : "");
 
+/** dd/mm in São Paulo. */
 const untilDay = (iso: string) =>
   new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
 
@@ -151,6 +152,7 @@ export default function Products() {
                 {data.items.map((p) => {
                   const earn = earnPerSale(p);
                   const busy = writing.has(p.id);
+                  const again = Boolean(p.published_at); // published: only a person drafts it again
                   return (
                     <tr key={p.id} className={cn("transition-colors hover:bg-raised/60", p.excluded && "opacity-45", p.pinned && "bg-primary/5")}>
                       <td className={td}>
@@ -165,6 +167,15 @@ export default function Products() {
                               {p.title}
                             </a>
                             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-muted">
+                              {p.published_at && (
+                                <Link
+                                  to="/publicados"
+                                  className="inline-flex items-center gap-1 whitespace-nowrap rounded bg-earned/10 px-1.5 py-0.5 font-semibold text-earned ring-1 ring-earned/30 hover:bg-earned/15"
+                                >
+                                  <Send className="size-3.5" aria-hidden />
+                                  Publicado em {untilDay(p.published_at)}
+                                </Link>
+                              )}
                               {p.rating ? (
                                 <span className="inline-flex items-center gap-1 text-ink">
                                   <Star className="size-3.5 fill-tag text-tag" aria-hidden />
@@ -224,11 +235,11 @@ export default function Products() {
                               variant="quiet"
                               disabled={busy || p.excluded}
                               aria-busy={busy}
-                              aria-label={busy ? "Escrevendo rascunho" : "Criar rascunho"}
+                              aria-label={busy ? "Escrevendo rascunho" : again ? "Postar de novo" : "Criar rascunho"}
                               onClick={() => createDraft(p)}
                             >
-                              {busy ? <LoaderCircle className="animate-spin" /> : <PenLine />}
-                              <span className="hidden md:inline">{busy ? "Escrevendo…" : "Criar rascunho"}</span>
+                              {busy ? <LoaderCircle className="animate-spin" /> : again ? <Repeat /> : <PenLine />}
+                              <span className="hidden md:inline">{busy ? "Escrevendo…" : again ? "Postar de novo" : "Criar rascunho"}</span>
                             </Button>
                           )}
                           <Tooltip content={p.pinned ? "Desafixar" : "Fixar: vira rascunho primeiro"}>

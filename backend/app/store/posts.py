@@ -24,6 +24,15 @@ def create(db: Db, post: Post) -> Post:
     return post
 
 
+def last_published(db: Db) -> dict[str, datetime]:
+    """When each product last really went out (by the bot or copied by hand); simulated posts don't count."""
+    out: dict[str, datetime] = {}
+    for p in (load(Post, s) for s in db.col("posts").stream()):
+        if p.product_id and p.external_post_id and not p.external_post_id.startswith("dry-run-"):
+            out[p.product_id] = max(out.get(p.product_id, p.published_at), p.published_at)
+    return out
+
+
 def product_ids_since(db: Db, since: datetime) -> set[str]:
     """Products posted since then, by the bot or copied by hand."""
     query = db.col("posts").where(filter=FieldFilter("published_at", ">=", encode(since)))
@@ -31,8 +40,10 @@ def product_ids_since(db: Db, since: datetime) -> set[str]:
 
 
 def count_since(db: Db, since: datetime) -> int:
+    """Posts since then. The link page's cards ("page", services/links.page_card) aren't posts of their own."""
     query = db.col("posts").where(filter=FieldFilter("published_at", ">=", encode(since)))
-    return int(query.count().get()[0][0].value)
+    cards = query.where(filter=FieldFilter("channel", "==", "page"))
+    return int(query.count().get()[0][0].value) - int(cards.count().get()[0][0].value)
 
 
 def published_between(db: Db, since: datetime, until: datetime) -> list[Post]:

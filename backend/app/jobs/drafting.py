@@ -10,8 +10,9 @@ from app.timeutil import SP, now_utc, to_sp
 log = logging.getLogger(__name__)
 
 CHANNEL = "telegram"
-# Cooldown: a product isn't drafted again until this long after its last post, so one audience
+# Cooldown: a product isn't drafted again until this long after its last draft or simulated post, so one audience
 # doesn't get the same product twice in a row (Shopee's terms ban duplicate content to the same audience).
+# A product that really went out is never drafted again automatically; the person can still draft it by hand.
 REPOST_AFTER = timedelta(days=14)
 MIN_SCORE = 0.3  # a category whose next product scores lower passes its turn: no weak drafts
 
@@ -25,7 +26,7 @@ def build_drafts(db: Db, program: str | None = None, llm=None, now: datetime | N
         log.info("Today's drafts are all made")
         return 0
     recent = (drafts.recent_product_ids(db, now - REPOST_AFTER) | drafts.waiting_product_ids(db)
-              | posts.product_ids_since(db, now - REPOST_AFTER))
+              | posts.product_ids_since(db, now - REPOST_AFTER) | set(posts.last_published(db)))
     queues = []
     for category in categories.of(db, enabled_only=True):
         best = catalog.best_unposted(db, category.id, recent, remaining)
