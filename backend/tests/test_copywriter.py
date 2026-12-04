@@ -154,6 +154,22 @@ def test_telegram_message_layout_publi_last_and_no_price_date(db, draft):
     assert "visto em" not in html and "link de afiliado" not in html
 
 
+def test_price_line_carries_shopee_discount(db, draft):
+    product = catalog.get_product(db, draft.product_id)
+    product.price, product.discount_rate = Decimal("106"), 39
+    assert "✅ R$ 106,00 (39% OFF)" in compose.telegram_html(draft, product, "https://x")
+    assert "✅ R$ 106,00 (39% OFF)" in compose.platform_texts(draft, product)["whatsapp"]
+
+
+def test_price_line_drops_discount_for_typed_price_or_none(db, draft):
+    product = catalog.get_product(db, draft.product_id)
+    product.price, product.discount_rate = Decimal("106"), 0
+    assert "✅ R$ 106,00\n" in compose.telegram_html(draft, product, "https://x")
+    product.discount_rate = 39  # Shopee's rate is about Shopee's price, not one typed by hand
+    draft.price_override, draft.price_set_at = Decimal("99"), datetime(2026, 12, 2, tzinfo=UTC)
+    assert "✅ R$ 99,00\n" in compose.telegram_html(draft, product, "https://x")
+
+
 def test_captions_put_publi_at_the_end_of_the_first_sentence(db, draft):
     draft.content = {**VALID, "meta": {}}
     product = catalog.get_product(db, draft.product_id)

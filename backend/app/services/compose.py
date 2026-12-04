@@ -58,7 +58,10 @@ def price_and_date(draft: Draft, product: Product) -> tuple[Decimal, datetime]:
 def _price_line(draft: Draft, product: Product) -> str:
     # No "(preço visto em …)": real deal channels don't use it, and approved drafts with a price older
     # than 48 h expire before publishing (services/drafts.PRICE_MAX_AGE).
-    return f"✅ {format_brl(price_and_date(draft, product)[0])}"
+    # Shopee's own rate, never a "De R$ …" worked out from it: a "de" price must be one the store really
+    # charged (CDC art. 37), and the rounded rate can't give it back. A typed price drops it: the rate is Shopee's.
+    off = f" ({product.discount_rate}% OFF)" if product.discount_rate and not draft.price_override else ""
+    return f"✅ {format_brl(price_and_date(draft, product)[0])}{off}"
 
 
 def _headline_hook(draft: Draft, content: dict) -> tuple[str, str]:
