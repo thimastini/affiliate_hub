@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { formatNextPost, todayItems } from "./today";
 
 const none = { drafts_pending: 0, drafts_failed: 0, products: 0, posts_today: 0, next_post_at: null };
-const ready = { shopee: "configured", telegram: "configured", pinterest: "missing", publish_live: true } as const;
+const ready = {
+  shopee: "configured", telegram: "configured", pinterest: "missing", publish_live: true, on: { shopee: true, telegram: true },
+} as const;
 const now = new Date("2026-12-03T13:00:00Z"); // 10:00 in São Paulo
 
 describe("todayItems", () => {
@@ -42,6 +44,10 @@ describe("todayItems", () => {
       items: [],
     });
     expect(todayItems(none, 0, { ...ready, shopee: "fixture" }, now).setup?.[0]).toEqual({ key: "shopee", done: false });
+  });
+  it("keeps a step open while its integration is switched off, even when set up", () => {
+    const { setup } = todayItems(none, 0, { ...ready, on: { shopee: false, telegram: true } }, now);
+    expect(setup?.map((s) => s.done)).toEqual([false, true, true]);
   });
   it("shows no setup before the settings load", () => {
     expect(todayItems(none, 0, undefined, now).setup).toBeNull();

@@ -159,7 +159,8 @@ def test_settings_never_returns_secrets(client):
         assert secret not in text
     body = client.get("/api/settings").json()
     assert body["connectors"] == {"shopee": "configured", "telegram": "missing", "pinterest": "missing",
-                                  "publish_live": False}  # a bot token alone isn't a channel
+                                  "publish_live": False, "on": {"shopee": False, "telegram": False}}
+    # a bot token alone isn't a channel; a new account's switches start off
 
 
 def test_telegram_counts_as_set_up_only_with_the_persons_own_channel(client, db):
@@ -188,6 +189,7 @@ def test_run_job_returns_202(client, seeded):
     jobs = {j["name"]: j for j in client.get("/api/jobs").json()}
     assert jobs["build_drafts"]["last_run"]["status"] == "success"
     assert client.get("/api/jobs/build_drafts/runs").json() == []  # nothing left to draft today: not kept
+    client.put("/api/integrations/shopee", json={"enabled": True})  # new accounts start with it off
     assert client.post("/api/jobs/ingest_offers/run").status_code == 202  # this one saves products: kept
     assert client.get("/api/jobs/ingest_offers/runs").json()[0]["message"].endswith("products saved")
 

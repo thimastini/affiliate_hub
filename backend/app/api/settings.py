@@ -47,6 +47,7 @@ def get_all(db: Db = Depends(current_db), settings: Settings = Depends(get_setti
                 else "sandbox" if settings.pinterest_sandbox else "configured"
             ),
             "publish_live": integrations.live(db),  # "Publicar de verdade" in Ajustes
+            "on": {name: integrations.enabled(db, name) for name in ("shopee", "telegram")},  # their switches
         },
     }
 

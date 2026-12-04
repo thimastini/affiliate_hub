@@ -7,6 +7,7 @@ import pytest
 from app.connectors.base import Offer
 from app.jobs import ingest
 from app.jobs.ingest import ingest_offers
+from app.services import integrations
 from app.store import catalog, drafts
 from app.store import categories
 from app.store.records import Category, Draft, Product
@@ -291,6 +292,7 @@ def test_a_run_with_a_few_failed_searches_succeeds_and_names_them(person):
     from app.scheduler import JobContext, _ingest
 
     set_category(person, ["a", "b"])
+    integrations.set_enabled(person, "shopee", True)  # new accounts start with it off
     message = _ingest(person, JobContext(connector=StubConnector({"a": [offer("1")]}, fail_on="b")))
     assert message == "1 products saved; 2 searches failed twice: b, b (comissão extra)"
 

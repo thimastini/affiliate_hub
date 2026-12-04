@@ -1,6 +1,6 @@
 """On/off switches for each integration (Ajustes → Integrações).
 
-Shopee starts on. A new account's channels start off (store/users.CHANNELS_OFF_AT_START), like TikTok's always did;
+A new account's integrations all start off (store/users.OFF_AT_START), like TikTok's always did;
 accounts made before that have no saved switch and stay on.
 
 - shopee: off pauses the offer search and the commission import (links in drafts keep working).

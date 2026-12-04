@@ -31,7 +31,7 @@ export function formatNextPost(iso: string, now: Date): string {
   return `dia ${dateSP.format(when)} ${at}`;
 }
 
-/** What waits on the person today. setup is non-null while Shopee or Telegram isn't set up; then it lists all three steps. */
+/** What waits on the person today. setup is non-null while Shopee or Telegram isn't set up and on; then it lists all three steps. */
 export function todayItems(
   c: NavCounts | undefined,
   failedJobs: number,
@@ -52,12 +52,14 @@ export function todayItems(
   if (c?.next_post_at) {
     items.push({ key: "next", text: `Próximo post ${formatNextPost(c.next_post_at, now)}`, to: "/rascunhos", tone: "quiet" });
   }
-  const setUp = !connectors || (connectors.shopee === "configured" && connectors.telegram === "configured");
+  const shopee = connectors?.shopee === "configured" && connectors.on.shopee;
+  const telegram = connectors?.telegram === "configured" && connectors.on.telegram;
+  const setUp = !connectors || (shopee && telegram);
   const setup: SetupStep[] | null = setUp
     ? null
     : [
-        { key: "shopee", done: connectors.shopee === "configured" },
-        { key: "telegram", done: connectors.telegram === "configured" },
+        { key: "shopee", done: shopee },
+        { key: "telegram", done: telegram },
         { key: "live", done: connectors.publish_live },
       ];
   if (connectors && setUp && !connectors.publish_live) {

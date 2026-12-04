@@ -264,8 +264,13 @@ export function Integrations() {
                     />
                   </label>
                 </div>
-                {on ? <Body name={t.name} s={data} /> : <p className="text-sm text-muted">{offMeans[t.name]}</p>}
-                {on && t.name !== "shopee" && <FormatPicker channel={t.name} s={data} />}
+                {!on && (
+                  <p className="rounded-lg border border-dashed border-line px-3 py-2 text-sm text-muted">
+                    {offMeans[t.name]} Você pode configurar tudo abaixo e ligar quando quiser.
+                  </p>
+                )}
+                <Body name={t.name} s={data} />
+                {t.name !== "shopee" && <FormatPicker channel={t.name} s={data} />}
               </TabsContent>
             );
           })}

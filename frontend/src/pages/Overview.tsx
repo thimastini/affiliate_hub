@@ -90,8 +90,8 @@ const itemTones: Record<TodayItem["tone"], string> = {
   quiet: "text-muted",
 };
 const setupSteps = {
-  shopee: { text: "Salve as chaves da Shopee", to: "/ajustes/integracoes" },
-  telegram: { text: "Conecte seu canal do Telegram", to: "/ajustes/integracoes" },
+  shopee: { text: "Ligue a Shopee e salve suas chaves", to: "/ajustes/integracoes#shopee" },
+  telegram: { text: "Ligue o Telegram e conecte seu canal", to: "/ajustes/integracoes#telegram" },
   live: { text: "Ligue Publicar de verdade", to: "/ajustes/publicacao" },
 };
 

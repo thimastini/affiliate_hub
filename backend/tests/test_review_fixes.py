@@ -133,6 +133,7 @@ def test_ingest_failure_still_saves_and_scores_the_rest(person, monkeypatch):
             return super().fetch_offers(keyword, page, **options)
 
     categories.save(person, [Category(id="n1", keywords=["a", "b"])])
+    integrations.set_enabled(person, "shopee", True)  # new accounts start with it off
     monkeypatch.setattr("app.scheduler.get_connector", lambda s, db=None: HalfConnector())
     monkeypatch.setattr("app.jobs.ingest.RETRY_PAUSE", 0)
     run = run_job("ingest_offers", person.client, person.uid, Settings())

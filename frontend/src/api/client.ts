@@ -247,6 +247,8 @@ export interface SettingsData {
     pinterest: "configured" | "sandbox" | "missing";
     /** "Publicar de verdade" is on: approved posts go out for real. */
     publish_live: boolean;
+    /** Their switches in Integrações; new accounts start with them off. */
+    on: { shopee: boolean; telegram: boolean };
   };
 }
 

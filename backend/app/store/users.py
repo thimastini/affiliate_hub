@@ -24,9 +24,10 @@ STATE_TTL = 15 * 60  # seconds a connect attempt stays valid
 FIRST_POST_NUMBER = 1000
 
 
-# New accounts start with every channel off until the person turns it on; TikTok's own switch already starts off.
+# New accounts start with every integration off until the person turns it on; TikTok's own switch already starts off.
 # Accounts made before this have no saved switches and stay on (services/integrations.enabled).
-CHANNELS_OFF_AT_START = {"integrations": dict.fromkeys(("telegram", "pinterest", "instagram", "facebook", "threads", "youtube"), False)}
+OFF_AT_START = {"integrations": dict.fromkeys(
+    ("shopee", "telegram", "pinterest", "instagram", "facebook", "threads", "youtube"), False)}
 
 
 def ensure_user(client: docs.Client, uid: str, email: str, name: str | None) -> None:
@@ -34,7 +35,7 @@ def ensure_user(client: docs.Client, uid: str, email: str, name: str | None) -> 
     ref = client.collection("users").document(uid)
     try:  # create() fails if the doc exists, so two tabs signing in at once make one person and one set of categories
         ref.create({"email": email, "name": name, "post_seq": FIRST_POST_NUMBER - 1, "drafts_per_day": DEFAULT_DRAFTS_PER_DAY,
-                    "settings": CHANNELS_OFF_AT_START})
+                    "settings": OFF_AT_START})
     except AlreadyExists:
         ref.set({"email": email, "name": name}, merge=True)
         return
