@@ -14,7 +14,7 @@ from app.store.records import Draft, Post, Product
 from app.store.users import ensure_user
 
 NOW = datetime(2026, 12, 2, 15, tzinfo=UTC)
-KEYS = dict(shopee_app_id="id", shopee_app_secret="secret", telegram_bot_token="t", telegram_channel_id="c")
+KEYS = dict(shopee_app_id="id", shopee_app_secret="secret", telegram_bot_token="t")
 
 
 def test_shared_keys_are_only_the_first_persons(person, monkeypatch):
@@ -26,7 +26,7 @@ def test_shared_keys_are_only_the_first_persons(person, monkeypatch):
     ensure_user(person.client, "u2", "u2@example.com", "Two")
     settings = Settings(**KEYS)
     assert not isinstance(make_context(settings, person).connector, FixtureConnector)
-    assert "telegram" in make_context(settings, person).publishers
+    assert "telegram" not in make_context(settings, person).publishers  # no server channel, not even the owner's
     assert isinstance(make_context(settings, other).connector, FixtureConnector)
     assert "telegram" not in make_context(settings, other).publishers
 

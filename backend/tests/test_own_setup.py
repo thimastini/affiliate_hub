@@ -15,8 +15,7 @@ from app.services import formats, shopee, telegram
 from app.store import Db
 from app.store.users import ensure_user, get_secret
 
-SERVER_KEYS = dict(shopee_app_id="srv-id", shopee_app_secret="srv-secret", telegram_bot_token="BOT",
-                   telegram_channel_id="@owner_channel")
+SERVER_KEYS = dict(shopee_app_id="srv-id", shopee_app_secret="srv-secret", telegram_bot_token="BOT")
 
 
 @pytest.fixture
@@ -126,7 +125,7 @@ def test_connecting_a_channel_needs_the_bot_as_a_posting_admin(other):
     with pytest.raises(telegram.TelegramError, match="@achadinhos_hub_bot"):
         telegram.connect(other, s, "@achados_da_ana", tg_http(status="member"))
     telegram.connect(other, s, "t.me/achados_da_ana", tg_http())
-    assert telegram.channel(other, s) == {"chat_id": "-1001", "source": "own"}  # names are read live, not stored
+    assert telegram.channel(other, s) == {"chat_id": "-1001"}  # names are read live, not stored
     telegram._names.clear()
     assert telegram.names(telegram.channel(other, s), s, tg_http()) == {"title": "Achados da Ana", "username": "achados_da_ana"}
 
@@ -142,7 +141,7 @@ def test_each_person_posts_to_their_own_channel_through_the_shared_bot(person, o
     telegram.connect(other, s, "@achados_da_ana", tg_http())
     pub = make_context(s, other).publishers["telegram"]
     assert (pub.token, pub.chat_id) == ("BOT", "-1001")
-    assert make_context(s, person).publishers["telegram"].chat_id == "@owner_channel"  # the owner keeps .env's
+    assert "telegram" not in make_context(s, person).publishers  # the server has no channel of its own: the owner connects one too
 
 
 def test_test_message_goes_to_the_persons_channel(other):

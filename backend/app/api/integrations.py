@@ -38,7 +38,7 @@ def list_integrations(db: Db = Depends(current_db), settings: Settings = Depends
             "configured": bool(settings.telegram_bot_token and channel),
             "bot": telegram.bot_username(settings, http),
             "bot_configured": bool(settings.telegram_bot_token),
-            "channel": {**telegram.names(channel, settings, http), "source": channel["source"]} if channel else None,
+            "channel": telegram.names(channel, settings, http) if channel else None,
         }),
         "pinterest": _with_formats(db, "pinterest", pinterest_status(db, settings, http)),
         "instagram": _with_formats(db, "instagram", meta_status(db, settings, "instagram", http)),

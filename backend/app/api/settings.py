@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.auth import current_db
 from app.config import Settings, get_settings
 from app.scheduler import JOBS, parse_cron, saved_schedules, sync_user_jobs
-from app.services import demo, integrations, music, pinterest, shopee
+from app.services import demo, integrations, music, pinterest, shopee, telegram
 from app.services.drafts import posting_window
 from app.store import Db, categories
 from app.store.records import Category
@@ -41,9 +41,7 @@ def get_all(db: Db = Depends(current_db), settings: Settings = Depends(get_setti
         "drafts_per_day": int(user(db).get("drafts_per_day") or DEFAULT_DRAFTS_PER_DAY),
         "connectors": {
             "shopee": "configured" if shopee.status(db, settings)["source"] else "fixture",  # own keys or the owner's
-            "telegram": "configured"
-            if settings.telegram_bot_token and settings.telegram_channel_id
-            else "missing",
+            "telegram": "configured" if settings.telegram_bot_token and telegram.channel(db, settings) else "missing",
             "pinterest": (
                 "missing" if not pinterest.connection(db, settings)["board_id"]
                 else "sandbox" if settings.pinterest_sandbox else "configured"

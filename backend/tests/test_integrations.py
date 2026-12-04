@@ -15,8 +15,9 @@ def test_everything_starts_on_and_switches_persist(client, db):
     assert client.put("/api/integrations/nope", json={"enabled": True}).status_code == 404
 
 
-def test_switched_off_channels_leave_publishing(person):  # the keys' owner: the first allowed email
+def test_switched_off_channels_leave_publishing(person):
     s = Settings()
+    put_setting(person, "telegram_channel", {"chat_id": "-1001"})  # their own channel: there is no server one
     assert set(make_context(s, person).publishers) == {"telegram"}
     integrations.set_enabled(person, "telegram", False)
     assert make_context(s, person).publishers == {}

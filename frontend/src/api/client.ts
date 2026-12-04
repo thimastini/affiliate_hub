@@ -305,7 +305,7 @@ export interface TelegramStatus extends ChannelFormats {
   configured: boolean;
   bot: string | null;
   bot_configured: boolean;
-  channel: { title: string; username: string | null; source: "own" | "server" } | null;
+  channel: { title: string; username: string | null } | null;
 }
 
 export type PublishingChannel = "telegram" | "pinterest" | "instagram" | "facebook" | "threads" | "tiktok" | "youtube";

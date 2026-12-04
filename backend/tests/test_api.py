@@ -13,7 +13,7 @@ from app.timeutil import now_utc
 
 SECRETS = Settings(
     shopee_app_id="APPID-SECRET-1", shopee_app_secret="S3CR3T-SHOPEE",
-    telegram_bot_token="TG-TOKEN-XYZ", telegram_channel_id="@canal",
+    telegram_bot_token="TG-TOKEN-XYZ",
 )
 
 
@@ -87,8 +87,17 @@ def test_settings_never_returns_secrets(client):
     for secret in ("APPID-SECRET-1", "S3CR3T-SHOPEE", "TG-TOKEN-XYZ"):
         assert secret not in text
     body = client.get("/api/settings").json()
-    assert body["connectors"] == {"shopee": "configured", "telegram": "configured", "pinterest": "missing",
-                                  "publish_live": False}
+    assert body["connectors"] == {"shopee": "configured", "telegram": "missing", "pinterest": "missing",
+                                  "publish_live": False}  # a bot token alone isn't a channel
+
+
+def test_telegram_counts_as_set_up_only_with_the_persons_own_channel(client, db):
+    from app.services import telegram
+    from app.store.users import put_setting
+
+    client.app.dependency_overrides[get_settings] = lambda: SECRETS
+    put_setting(db, telegram.KEY, {"chat_id": "-1001"})
+    assert client.get("/api/settings").json()["connectors"]["telegram"] == "configured"
 
 
 def test_invalid_cron_rejected(client):

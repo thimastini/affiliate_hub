@@ -12,7 +12,6 @@ class Settings(BaseSettings):
     shopee_app_id: str | None = None
     shopee_app_secret: str | None = None
     telegram_bot_token: str | None = None
-    telegram_channel_id: str | None = None
     openrouter_api_key: str | None = None
     # Pinterest API v5: our own Pinterest app; each person signs in with their own account (OAuth) and picks a
     # board. Sandbox pins are visible only to their owner (safe for testing, even with sample data).

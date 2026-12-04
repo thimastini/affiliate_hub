@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 
 def shares_keys(db: "Db | None") -> bool:
-    """The Shopee keys and Telegram channel in .env belong to the first allowed email; everyone else saves their own."""
+    """The Shopee keys in .env belong to the first allowed email; everyone else saves their own."""
     from app.services.bio import page_owner
 
     return db is None or db.uid == page_owner(db.client)

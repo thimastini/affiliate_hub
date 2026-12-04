@@ -11,7 +11,6 @@ import httpx
 
 from app import net
 from app.config import NAME_TIMEOUT, Settings
-from app.connectors.registry import shares_keys
 from app.store import Db
 from app.store.users import get_setting, put_setting
 
@@ -98,10 +97,8 @@ def channel(db: "Db | None", settings: Settings) -> dict:
     if own.get("chat_id"):
         if set(own) != {"chat_id"}:  # an older version also saved the title and @name: drop them
             put_setting(db, KEY, {"chat_id": own["chat_id"]})
-        return {"chat_id": own["chat_id"], "source": "own"}
-    if settings.telegram_channel_id and shares_keys(db):
-        return {"chat_id": settings.telegram_channel_id, "source": "server"}
-    return {}
+        return {"chat_id": own["chat_id"]}
+    return {}  # no server channel: everyone, the owner too, connects their own
 
 
 def names(channel: dict, settings: Settings, client: httpx.Client) -> dict:

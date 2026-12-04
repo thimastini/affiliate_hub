@@ -14,7 +14,7 @@ from app.auth import allowed
 from app.config import Settings
 from app.connectors.base import Connector
 from app.connectors.fixture import FixtureConnector
-from app.connectors.registry import get_connector, shares_keys
+from app.connectors.registry import get_connector
 from app.connectors.shopee import ShopeeConnector
 from app.joblog import capture
 from app.jobs.conversions import import_conversions
@@ -128,9 +128,9 @@ def _publishers(settings: Settings, db: Db | None, connector: Connector) -> dict
     # Sample data must never reach a real channel, whatever the switches say.
     enabled = live and (connector.program != "fixture" or settings.allow_fixture_publish)
     publishers: dict[str, Publisher] = {}
-    # One shared hub bot posts to each person's own channel; the owner's .env channel is never someone else's.
+    # One shared hub bot posts to each person's own channel.
     tg_channel = telegram.channel(db, settings)
-    if (tg_channel or shares_keys(db)) and integrations.enabled(db, "telegram"):
+    if tg_channel and integrations.enabled(db, "telegram"):
         publishers["telegram"] = TelegramPublisher(settings.telegram_bot_token, tg_channel.get("chat_id"), enabled)
     if db is not None:  # Pinterest's, Meta's, YouTube's and TikTok's logins are stored per person
         board = pinterest.connection(db, settings)["board_id"] if pinterest.configured(settings) else None

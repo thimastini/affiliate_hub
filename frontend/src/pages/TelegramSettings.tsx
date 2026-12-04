@@ -25,13 +25,13 @@ export function TelegramSettings({ status }: { status: TelegramStatus }) {
     <div className="space-y-5">
       <Check ok={!!ch}>
         {ch
-          ? `Publicando em ${ch.title}${ch.username ? ` (@${ch.username})` : ""}${ch.source === "server" ? ", o canal do servidor" : ""}.`
+          ? `Publicando em ${ch.title}${ch.username ? ` (@${ch.username})` : ""}.`
           : "Nenhum canal conectado."}
       </Check>
       <SetupSteps
         steps={[
           {
-            done: ch?.source === "own",
+            done: !!ch,
             children: (
               <>
                 <p>
@@ -43,7 +43,7 @@ export function TelegramSettings({ status }: { status: TelegramStatus }) {
             ),
           },
           {
-            done: ch?.source === "own",
+            done: !!ch,
             children: (
               <form
                 className="space-y-2"
@@ -73,7 +73,7 @@ export function TelegramSettings({ status }: { status: TelegramStatus }) {
                     className="min-w-48 flex-1"
                   />
                   <Button type="submit" variant="primary" disabled={connect.isPending || !typed.trim()}>
-                    <Link2 /> {connect.isPending ? "Conferindo…" : ch?.source === "own" ? "Trocar canal" : "Conectar canal"}
+                    <Link2 /> {connect.isPending ? "Conferindo…" : ch ? "Trocar canal" : "Conectar canal"}
                   </Button>
                 </div>
                 <ErrorNote error={connect.error} />
@@ -93,7 +93,7 @@ export function TelegramSettings({ status }: { status: TelegramStatus }) {
                   >
                     <Send /> {test.isPending ? "Enviando…" : "Enviar teste"}
                   </Button>
-                  {ch?.source === "own" && (
+                  {ch && (
                     <Button
                       size="sm"
                       variant="ghost"
