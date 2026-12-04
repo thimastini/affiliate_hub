@@ -52,12 +52,17 @@ export interface Overview {
   start: string;
   end: string;
   total: Money;
+  confirmed: Money;
+  pending: Money;
   orders: number;
   unattributed: Money;
+  posts: number;
+  previous_total: Money;
   by_program: (Ranked & { program: string })[];
   by_channel: (Ranked & { channel: string })[];
   by_day: { day: string; commission: Money }[];
-  top_posts: (Ranked & { post_id: number; sub_id: string; channel: string })[];
+  /** clicks: link-page clicks so far, only for the page's owner. */
+  top_posts: (Ranked & { post_id: number; sub_id: string; channel: string; clicks?: number })[];
   top_products: (Ranked & { product_id: string; title: string })[];
 }
 
@@ -180,6 +185,7 @@ export interface NavCounts {
   drafts_failed: number;
   products: number;
   posts_today: number;
+  next_post_at: string | null;
 }
 
 export interface Job {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { navBadges } from "./nav";
 
-const none = { drafts_pending: 0, drafts_failed: 0, products: 0, posts_today: 0 };
+const none = { drafts_pending: 0, drafts_failed: 0, products: 0, posts_today: 0, next_post_at: null };
 
 describe("navBadges", () => {
   it("shows nothing when there's nothing to count", () => {
