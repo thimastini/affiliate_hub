@@ -1,5 +1,6 @@
 import unicodedata
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 
@@ -8,8 +9,9 @@ from app.connectors.fixture import FixtureConnector
 from app.jobs.drafting import build_drafts
 from app.jobs.ingest import ingest_offers
 from app.store import catalog, drafts, posts
-from app.store.records import Draft, Post, Product
-from app.timeutil import now_utc
+from app.services import bio
+from app.store.records import Conversion, Draft, Post, Product
+from app.timeutil import SP, now_utc
 
 SECRETS = Settings(
     shopee_app_id="APPID-SECRET-1", shopee_app_secret="S3CR3T-SHOPEE",
@@ -37,8 +39,51 @@ def test_counts_for_the_sidebar(client, db):
 
 def test_overview_shape(client):
     body = client.get("/api/overview").json()
-    for key in ("total", "orders", "unattributed", "by_program", "by_channel", "by_day", "top_posts", "top_products"):
+    for key in ("total", "confirmed", "pending", "orders", "unattributed", "posts", "previous_total",
+                "by_program", "by_channel", "by_day", "top_posts", "top_products"):
         assert key in body
+
+
+def conv(db, order, commission, when, sub_id=None, channel=None):
+    posts.save_conversion(db, Conversion(
+        id="", program="shopee", external_order_id=order, sub_id=sub_id, order_value=Decimal("50"),
+        commission=Decimal(commission), status="completed", ordered_at=when, channel=channel))
+
+
+def test_overview_compares_with_the_previous_period(client, db):
+    conv(db, "A", "4.00", datetime(2026, 11, 15, 12, tzinfo=SP))
+    conv(db, "B", "2.00", datetime(2026, 10, 20, 12, tzinfo=SP))  # inside 2026-10-02..2026-10-31
+    conv(db, "C", "9.00", datetime(2026, 10, 1, 12, tzinfo=SP))  # before the previous period
+    body = client.get("/api/overview?start=2026-11-01&end=2026-11-30").json()
+    assert Decimal(body["total"]) == Decimal("4.00")
+    assert Decimal(body["previous_total"]) == Decimal("2.00")
+
+
+def test_overview_counts_posts_in_the_period(client, db):
+    for when in (datetime(2026, 11, 30, 23, 30, tzinfo=SP), datetime(2026, 11, 1, 0, 5, tzinfo=SP),
+                 datetime(2026, 12, 1, 0, 10, tzinfo=SP), datetime(2026, 10, 31, 23, 50, tzinfo=SP)):
+        posts.create(db, Post(number=0, draft_id="d", channel="telegram", published_at=when))
+    assert client.get("/api/overview?start=2026-11-01&end=2026-11-30").json()["posts"] == 2
+
+
+def test_overview_posts_skip_fixture_unless_asked(client, db):
+    when = datetime(2026, 11, 10, 12, tzinfo=SP)
+    posts.create(db, Post(number=0, draft_id="d", channel="telegram", published_at=when))
+    posts.create(db, Post(number=0, draft_id="e", channel="telegram", published_at=when, program="fixture"))
+    url = "/api/overview?start=2026-11-01&end=2026-11-30"
+    assert client.get(url).json()["posts"] == 1
+    assert client.get(url + "&include_fixture=true").json()["posts"] == 2
+
+
+def test_overview_adds_clicks_only_when_there_are_any(client, db, monkeypatch):
+    when = datetime(2026, 11, 10, 12, tzinfo=SP)
+    conv(db, "A", "3.00", when, sub_id="tg-1000", channel="telegram")
+    conv(db, "B", "1.00", when, sub_id="tg-1001", channel="telegram")
+    url = "/api/overview?start=2026-11-01&end=2026-11-30"
+    monkeypatch.setattr(bio, "clicks", lambda db: {})
+    assert all("clicks" not in p for p in client.get(url).json()["top_posts"])
+    monkeypatch.setattr(bio, "clicks", lambda db: {1000: 7})
+    assert {p["post_id"]: p["clicks"] for p in client.get(url).json()["top_posts"]} == {1000: 7, 1001: 0}
 
 
 def test_products_list_sorted_by_score(client, seeded):

@@ -35,6 +35,13 @@ def count_since(db: Db, since: datetime) -> int:
     return int(query.count().get()[0][0].value)
 
 
+def count_between(db: Db, since: datetime, until: datetime, include_fixture: bool) -> int:
+    """Posts published in [since, until); test-mode posts (program "fixture") only when asked for."""
+    query = (db.col("posts").where(filter=FieldFilter("published_at", ">=", encode(since)))
+             .where(filter=FieldFilter("published_at", "<", encode(until))))
+    return sum(1 for s in query.select(["program"]).stream() if include_fixture or s.get("program") != "fixture")
+
+
 def update(db: Db, post: Post) -> None:
     db.col("posts").document(str(post.number)).set(dump(post))
 

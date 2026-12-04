@@ -1,11 +1,12 @@
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends
 
 from app.auth import current_db
+from app.services import bio
 from app.services.earnings import earnings
 from app.store import Db, catalog, drafts, posts
-from app.timeutil import now_utc, to_sp
+from app.timeutil import SP, now_utc, to_sp
 
 router = APIRouter()
 
@@ -19,7 +20,16 @@ def overview(
 ):
     end = end or to_sp(now_utc()).date()
     start = start or end - timedelta(days=29)
-    return {"start": start, "end": end, **earnings(db, start, end, include_fixture)}
+    body = earnings(db, start, end, include_fixture)
+    days = (end - start).days + 1
+    previous = earnings(db, start - timedelta(days=days), start - timedelta(days=1), include_fixture)
+    since, until = (datetime.combine(d, time(0), tzinfo=SP).astimezone(UTC) for d in (start, end + timedelta(days=1)))
+    clicks = bio.clicks(db)
+    if clicks:  # only the link page's owner has any; then every top post shows a number, 0 included
+        for row in body["top_posts"]:
+            row["clicks"] = clicks.get(row["post_id"], 0)
+    return {"start": start, "end": end, **body, "posts": posts.count_between(db, since, until, include_fixture),
+            "previous_total": previous["total"]}
 
 
 @router.get("/counts")
