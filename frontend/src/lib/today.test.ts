@@ -55,6 +55,11 @@ describe("formatNextPost", () => {
     expect(formatNextPost("2026-12-05T12:00:00Z", now)).toBe("dia 05/12 às 09:00");
     expect(formatNextPost("2026-12-04T02:30:00Z", now)).toBe("hoje às 23:30"); // still the 3rd in São Paulo
   });
+  it("says a post whose time has passed goes out shortly, not at an hour already gone", () => {
+    expect(formatNextPost("2026-12-03T10:00:00Z", now)).toBe("em instantes");
+    expect(formatNextPost("2026-12-02T12:00:00Z", now)).toBe("em instantes");
+    expect(formatNextPost("2026-12-03T13:00:00Z", now)).toBe("em instantes");
+  });
   it("reads timestamps without an offset as UTC", () => {
     expect(formatNextPost("2026-12-03T15:00:00", now)).toBe("hoje às 12:00");
   });

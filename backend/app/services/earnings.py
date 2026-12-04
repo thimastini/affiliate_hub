@@ -20,6 +20,16 @@ def _post_number(sub_id: str) -> int | None:
     return int(tail) if tail.isdigit() else None
 
 
+def _counted(c, include_fixture: bool) -> bool:
+    return c.status not in CANCELLED and (c.program != "fixture" or include_fixture)
+
+
+def total_between(db: Db, since: datetime, until: datetime, include_fixture: bool = False) -> Decimal:
+    """The commission ordered in [since, until): the total alone, for comparing periods."""
+    return sum((c.commission for c in posts.conversions_between(db, since, until) if _counted(c, include_fixture)),
+               Decimal(0))
+
+
 def earnings(db: Db, start: date, end: date, include_fixture: bool = False) -> dict:
     """Totals from the conversions alone: each carries its post's channel and product (copied at import)."""
     since = datetime.combine(start, time(0), tzinfo=SP).astimezone(UTC)
@@ -30,7 +40,7 @@ def earnings(db: Db, start: date, end: date, include_fixture: bool = False) -> d
     by_day: dict[str, Decimal] = defaultdict(Decimal)
     post_info, product_info = {}, {}
     for c in posts.conversions_between(db, since, until):
-        if c.status in CANCELLED or (c.program == "fixture" and not include_fixture):
+        if not _counted(c, include_fixture):
             continue
         day = to_sp(c.ordered_at).date()
         total += c.commission

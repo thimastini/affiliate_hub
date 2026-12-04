@@ -20,9 +20,10 @@ const daySP = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }
 const timeSP = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 const dateSP = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
 
-/** "hoje às 12:00", "amanhã às 09:00", or "dia 05/12 às 09:00", in São Paulo time. */
+/** "hoje às 12:00", "amanhã às 09:00", or "dia 05/12 às 09:00", in São Paulo time; "em instantes" once due. */
 export function formatNextPost(iso: string, now: Date): string {
   const when = parseUTC(iso);
+  if (when <= now) return "em instantes"; // due: the next publishing run sends it
   const day = daySP.format(when);
   const at = `às ${timeSP.format(when)}`;
   if (day === daySP.format(now)) return `hoje ${at}`;

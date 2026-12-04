@@ -1,6 +1,6 @@
 """Drafts and the AI call log."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from app.store import docs
 from app.store.docs import FieldFilter
@@ -91,8 +91,11 @@ def due(db: Db, now: datetime, limit: int | None = None) -> list[Draft]:
 
 def next_scheduled(db: Db) -> datetime | None:
     """When the next approved draft goes out (approving gives each one a slot)."""
-    # Not order_by: a stored null scheduled_for sorts first there. The approved queue is short.
-    return min((d.scheduled_for for d in with_status(db, "approved") if d.scheduled_for), default=None)
+    # The range filter leaves out a stored null, which order_by alone would sort first.
+    query = (db.col("drafts").where(filter=_status("approved"))
+             .where(filter=FieldFilter("scheduled_for", ">", encode(datetime(2000, 1, 1, tzinfo=UTC))))
+             .order_by("scheduled_for").limit(1))
+    return next((load(Draft, s).scheduled_for for s in query.stream()), None)
 
 
 def older_than(db: Db, status: str, before: datetime, unshared_only: bool = False) -> list[Draft]:

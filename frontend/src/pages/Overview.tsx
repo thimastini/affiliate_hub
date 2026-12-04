@@ -54,7 +54,9 @@ function Ranking(props: {
                   <div className="h-full rounded-full bg-earned" style={{ width: `${max ? (Number(r.commission) / max) * 100 : 0}%` }} />
                 </div>
                 {r.note && <span className="text-xs text-muted">{r.note}</span>}
-                <span className="w-20 text-right text-xs text-muted">{r.orders} pedidos</span>
+                <span className="w-20 text-right text-xs text-muted">
+                  {r.orders} {r.orders === 1 ? "pedido" : "pedidos"}
+                </span>
               </div>
             </li>
           ))}
@@ -184,7 +186,7 @@ export default function Overview() {
             <div className="flex flex-wrap gap-x-8 gap-y-4 pb-2">
               <Stat label="confirmado" value={formatBRL(data.confirmed)} />
               <Stat label="a confirmar" value={formatBRL(data.pending)} />
-              <Stat label="pedidos" value={data.orders} />
+              <Stat label={data.orders === 1 ? "pedido" : "pedidos"} value={data.orders} />
               <Stat label={data.posts === 1 ? "post" : "posts"} value={data.posts} />
               {data.posts > 0 && <Stat label="por post" value={formatBRL(Number(data.total) / data.posts)} />}
               {Number(data.unattributed) > 0 && (

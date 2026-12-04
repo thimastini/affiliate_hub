@@ -68,6 +68,20 @@ def test_overview_compares_with_the_previous_period(client, db):
     assert Decimal(body["previous_total"]) == Decimal("2.00")
 
 
+def test_overview_compares_up_to_the_same_time_of_day(client, db, monkeypatch):
+    """Today is only half over: the period before is cut at the same hour, not at its last midnight."""
+    monkeypatch.setattr("app.api.overview.now_utc", lambda: datetime(2026, 11, 30, 12, tzinfo=SP).astimezone(UTC))
+    conv(db, "A", "2.00", datetime(2026, 10, 31, 10, tzinfo=SP))  # before 12:00 on the matching day: counts
+    conv(db, "B", "9.00", datetime(2026, 10, 31, 18, tzinfo=SP))  # after it: not yet comparable
+    body = client.get("/api/overview?start=2026-11-01&end=2026-11-30").json()
+    assert Decimal(body["previous_total"]) == Decimal("2.00")
+
+
+def test_overview_reads_no_clicks_without_top_posts(client, db, monkeypatch):
+    monkeypatch.setattr(bio, "clicks", lambda db: (_ for _ in ()).throw(AssertionError("read the click log")))
+    assert client.get("/api/overview").status_code == 200
+
+
 def test_overview_counts_posts_in_the_period(client, db):
     for when in (datetime(2026, 11, 30, 23, 30, tzinfo=SP), datetime(2026, 11, 1, 0, 5, tzinfo=SP),
                  datetime(2026, 12, 1, 0, 10, tzinfo=SP), datetime(2026, 10, 31, 23, 50, tzinfo=SP)):

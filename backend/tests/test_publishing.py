@@ -12,7 +12,7 @@ from app.jobs.publishing import publish_due
 from app.publishers.base import Transient
 from app.publishers.telegram import TelegramPublisher
 from app.services.drafts import approve_draft, next_free_slot
-from app.services.earnings import earnings
+from app.services.earnings import earnings, total_between
 from app.store import catalog, categories, posts
 from app.store import drafts as store
 from app.store.records import Conversion as ConvRow
@@ -335,6 +335,17 @@ def test_earnings_splits_confirmed_and_pending(person):
     assert e["confirmed"] == Decimal("3.00")
     assert e["pending"] == Decimal("2.00")
     assert e["confirmed"] + e["pending"] == e["total"]
+
+
+def test_total_between_matches_the_earnings_total(person):
+    add_conv(person, "shopee", "A", None, "3.00")
+    add_conv(person, "shopee", "B", None, "1.50", status="pending")
+    add_conv(person, "shopee", "C", None, "9.00", status="cancelled")
+    add_conv(person, "fixture", "F", None, "7.00")
+    since, until = NOW - timedelta(days=1), NOW + timedelta(days=1)
+    assert total_between(person, since, until) == Decimal("4.50")
+    assert total_between(person, since, until, include_fixture=True) == Decimal("11.50")
+    assert earnings(person, date(2026, 12, 1), date(2026, 12, 1))["total"] == Decimal("4.50")
 
 
 class ConvConnector(FixtureConnector):
