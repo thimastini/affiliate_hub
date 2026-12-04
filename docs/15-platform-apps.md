@@ -77,17 +77,17 @@ Form at <https://developers.pinterest.com/apps/connect/>, submitted 2026-12-02. 
 | Audience | Creators |
 | Reads Pins and/or Boards data | Yes, mine |
 
-App purpose, as typed:
+App purpose, as typed (the form deletes anything in parentheses, so the text has none). App icon: `docs/assets/app-icon-1024.png`.
 
-> Achadinhos Hub is a web app (hub.fiders.com.br) by FID Game Studio that helps content creators in Brazil publish product-recommendation Pins to their own Pinterest boards.
+> Achadinhos Hub, a web app at hub.fiders.com.br made by FID Game Studio, helps content creators in Brazil publish product-recommendation Pins to their own Pinterest boards.
 >
 > How it works:
 > 1. The creator signs in to Achadinhos Hub and connects their own Pinterest account through Pinterest's OAuth screen, then picks one of their own boards.
 > 2. The hub suggests a product and helps the creator draft a Pin: title, description, product photo and a link to the product with the creator's own affiliate link.
 > 3. The creator reviews, edits and approves each Pin individually. Nothing is published without that approval.
-> 4. Each approved Pin is created on the creator's chosen board (POST /v5/pins) at a time from the posting schedule the creator set, or right away if they choose. Volume is a few Pins per day.
+> 4. Each approved Pin is created on the creator's chosen board through the Pins API, at a time from the posting schedule the creator set, or right away if they choose. Volume is a few Pins per day.
 >
-> Every Pin is clearly disclosed as an ad (#publi). We read only the creator's account name and board list, live, and never store them; we keep only the access token, the chosen board ID and the IDs of the Pins we created. Creators can disconnect at any time, which deletes their token immediately.
+> Every Pin is clearly disclosed as an ad with the #publi tag, as Brazilian advertising rules require. We read only the creator's account name and board list, live, and never store them; we keep only the access token, the chosen board ID and the IDs of the Pins we created. Creators can disconnect at any time, which deletes their token immediately.
 >
 > Scopes: user_accounts:read, boards:read, boards:write, pins:read, pins:write.
 
