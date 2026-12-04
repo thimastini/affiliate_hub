@@ -40,7 +40,7 @@ It also removes the old `PINTEREST_ACCESS_TOKEN` line, which the hub no longer r
 2. **Choose a board:** pick the board ("pasta") for your pins. If you have none, create one in Pinterest first.
 3. **Account type:** Pinterest may refuse personal accounts for newer apps. If posting fails with "switch it to a Pinterest business account", convert the account (it's free) and connect again.
 
-The hub asks only for `boards:read`, `pins:read`, `pins:write` and `user_accounts:read`.
+The hub asks only for `boards:read`, `boards:write`, `pins:read`, `pins:write` and `user_accounts:read` (creating a pin needs `boards:write` too, per Pinterest's v5 OpenAPI spec).
 
 ## Going live later
 

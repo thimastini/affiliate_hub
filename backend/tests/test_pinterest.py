@@ -40,7 +40,8 @@ def test_pin_uses_the_cover_photo_and_sandbox(tmp_path):
     cover.write_bytes(JPG)
     pin_id = pinterest(handler).publish("Descrição #publi", "https://img/x.jpg", files=[("image", cover, "image/jpeg")],
                                        title="Organizador de gaveta", link="https://s.shopee.com.br/x")
-    assert pin_id == "987" and seen["url"] == f"{SANDBOX}/pins" and seen["auth"] == "Bearer tok"
+    # Sandbox pins are visible only to their owner, so they count as simulated (the hub's "dry-run-" ids).
+    assert pin_id == "dry-run-sandbox-987" and seen["url"] == f"{SANDBOX}/pins" and seen["auth"] == "Bearer tok"
     b = seen["body"]
     assert b["board_id"] == "board1" and b["title"] == "Organizador de gaveta" and b["link"] == "https://s.shopee.com.br/x"
     assert b["media_source"] == {"source_type": "image_base64", "content_type": "image/jpeg", "data": base64.b64encode(JPG).decode()}
@@ -53,10 +54,24 @@ def test_pin_falls_back_to_the_store_image_and_respects_limits():
         seen["body"] = json.loads(req.content)
         return httpx.Response(201, json={"id": "1"})
 
-    pinterest(handler, sandbox=False).publish("d" * 900, "https://img/x.jpg", title="t" * 150, link="https://l")
+    assert pinterest(handler, sandbox=False).publish("d" * 900, "https://img/x.jpg", title="t" * 150, link="https://l") == "1"
     b = seen["body"]
     assert b["media_source"] == {"source_type": "image_url", "url": "https://img/x.jpg"}
     assert len(b["title"]) == 100 and len(b["description"]) == 800
+
+
+def test_a_webp_cover_falls_back_to_the_store_image(tmp_path):
+    seen = {}
+
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        return httpx.Response(201, json={"id": "1"})
+
+    cover = tmp_path / "c.webp"
+    cover.write_bytes(b"RIFF0000WEBP")
+    # Pinterest takes only image/jpeg and image/png as base64 (ContentType in its v5 OpenAPI spec).
+    pinterest(handler).publish("d", "https://img/x.jpg", files=[("image", cover, "image/webp")], title="t", link="l")
+    assert seen["body"]["media_source"] == {"source_type": "image_url", "url": "https://img/x.jpg"}
 
 
 def test_pin_errors_are_clear():
@@ -143,7 +158,8 @@ def test_login_asks_only_for_the_scopes_it_uses_and_keeps_the_account(db):
     q = parse_qs(urlparse(pinterest_svc.start_login(db, SETTINGS)).query)
     assert q["client_id"] == ["pid"] and q["response_type"] == ["code"]
     assert q["redirect_uri"] == ["https://hub.example/api/pinterest/callback"]
-    assert set(q["scope"][0].split(",")) == {"boards:read", "pins:read", "pins:write", "user_accounts:read"}
+    # Creating a pin needs boards:write too (security of pins/create in Pinterest's v5 OpenAPI spec).
+    assert set(q["scope"][0].split(",")) == {"boards:read", "boards:write", "pins:read", "pins:write", "user_accounts:read"}
     seen = []
 
     def handler(req):
@@ -229,6 +245,14 @@ def test_boards_page_through_and_only_a_listed_board_can_be_chosen(db):
         pinterest_svc.set_board(db, SETTINGS, "someone-elses", listed)
     pinterest_svc.set_board(db, SETTINGS, "b2", listed)
     assert pinterest_svc.connection(db, SETTINGS)["board_id"] == "b2"
+
+
+def test_a_business_only_refusal_on_the_board_list_is_explained(db):
+    _connect(db, board=False)  # new apps may get this for non-business accounts as soon as they read boards
+    refused = httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(403, json={"code": 403, "message": "PINNER_DATA_ACCESS_DENIED"})))
+    with pytest.raises(pinterest_svc.PinterestError, match="conta comercial"):
+        pinterest_svc.boards(db, SETTINGS, refused)
 
 
 def test_context_adds_pinterest_per_person_once_a_board_is_chosen(db):

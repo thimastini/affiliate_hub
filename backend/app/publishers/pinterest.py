@@ -47,7 +47,8 @@ class PinterestPublisher:
         if not self.enabled:
             log.info("pinterest dry run: %s | %s", title, link)
             return f"dry-run-{uuid.uuid4().hex[:12]}"
-        photo = next(((p, c) for kind, p, c in (files or []) if kind == "image"), None)
+        # Pinterest takes only JPG and PNG as base64; anything else falls back to the store image.
+        photo = next(((p, c) for kind, p, c in (files or []) if kind == "image" and c in ("image/jpeg", "image/png")), None)
         if photo:
             path, ctype = photo
             media = {"source_type": "image_base64", "content_type": ctype,
@@ -77,4 +78,7 @@ class PinterestPublisher:
             except ValueError:
                 detail = resp.text[:200]
             raise RuntimeError(f"pinterest create pin failed ({resp.status_code}): {detail}")
-        return str(resp.json()["id"])
+        pin_id = str(resp.json()["id"])
+        # A sandbox pin is visible only to its owner: it counts as simulated ("dry-run-", services/demo.SIMULATED),
+        # so it stays off the link page and doesn't mark the product as published.
+        return f"dry-run-sandbox-{pin_id}" if self.sandbox else pin_id

@@ -71,7 +71,7 @@ Form at <https://developers.pinterest.com/apps/connect/>, submitted 2026-12-02. 
 
 **Before re-applying:**
 
-- **Per-person Pinterest login (done in code, 2026-12-02):** each person clicks "Conectar Pinterest" in Ajustes, signs in with their own account (OAuth) and picks a board. Before it works, register the redirect URI `https://hub.fiders.com.br/api/pinterest/callback` on the app and put `PINTEREST_APP_ID`/`PINTEREST_APP_SECRET` on the server ([11-pinterest-setup.md](11-pinterest-setup.md)). Scopes requested: `boards:read`, `pins:read`, `pins:write`, `user_accounts:read`. Pinterest's Standard access requires a demo video of exactly this sign-in.
+- **Per-person Pinterest login (done in code, 2026-12-02):** each person clicks "Conectar Pinterest" in Ajustes, signs in with their own account (OAuth) and picks a board. Before it works, register the redirect URI `https://hub.fiders.com.br/api/pinterest/callback` on the app and put `PINTEREST_APP_ID`/`PINTEREST_APP_SECRET` on the server ([11-pinterest-setup.md](11-pinterest-setup.md)). Scopes requested: `boards:read`, `boards:write`, `pins:read`, `pins:write`, `user_accounts:read`. Pinterest's Standard access requires a demo video of exactly this sign-in.
 - **Form answers:** describe the multi-user service, not "Personal API access". Who gets access: approved creators (access is currently limited to them, three today; possibly the public later), each connecting and posting only to their own Pinterest account.
 - **Privacy policy:** add a section for the hub app, in English or bilingual. It should:
   - name FID Achadinhos Hub and who runs it;
@@ -87,8 +87,8 @@ Form at <https://developers.pinterest.com/apps/connect/>, submitted 2026-12-02. 
   - the approved Pin is published to the creator's own board at the chosen time;
   - every Pin is marked as an ad (#publi) and links to the product with the creator's own affiliate link;
   - volume is a few Pins a day;
-  - scopes used: `boards:read`, `pins:read`, `pins:write`, `user_accounts:read`.
-- **Appeal or re-apply:** first file a ticket under "Pinterest API and Developer Tools" at <https://help.pinterest.com/contact/>, asking which rule was missed. Don't create a new app under another name: the guidelines forbid reconnecting "a substantially similar app" after a removal.
+  - scopes used: `boards:read`, `boards:write`, `pins:read`, `pins:write`, `user_accounts:read`.
+- **Appeal or re-apply:** first file a ticket under "Pinterest API and Developer Tools" at <https://help.pinterest.com/contact/>, asking which rule was missed. A new app is allowed: the guidelines forbid reconnecting "a substantially similar app" only after Pinterest *removes* one, and a Trial denial isn't a removal.
 - **Standard access later:** this will need a demo video showing the real OAuth sign-in and a Pin being created live, even for a single user.
 
 ## TikTok

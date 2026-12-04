@@ -20,8 +20,9 @@ from app.store import Db
 from app.store.users import get_secret, put_oauth_state, put_secret, take_oauth_state
 
 AUTH_URL = "https://www.pinterest.com/oauth/"
-# Only what the hub uses: pick a board, post pins, show which account is connected.
-SCOPES = "boards:read,pins:read,pins:write,user_accounts:read"
+# Only what the hub uses: pick a board, post pins, show which account is connected. Creating a pin needs
+# boards:write as well (pins/create in Pinterest's v5 OpenAPI spec).
+SCOPES = "boards:read,boards:write,pins:read,pins:write,user_accounts:read"
 REFRESH_MARGIN = 24 * 3600
 SECRET = "pinterest_tokens"
 # Pinterest's developer guidelines forbid storing what the API returns, so the account and board names are
@@ -121,6 +122,9 @@ def boards(db: Db, settings: Settings, client: httpx.Client | None = None) -> li
         for _ in range(20):  # the sandbox can return empty pages with a bookmark, so keep paging
             params = {"page_size": 250, **({"bookmark": bookmark} if bookmark else {})}
             resp = c.get(f"{api_base(settings)}/boards", params=params, headers={"Authorization": f"Bearer {token}"})
+            if resp.status_code == 403 and "PINNER_DATA_ACCESS_DENIED" in resp.text:  # shown as is in Ajustes
+                raise PinterestError("O Pinterest só libera esta conta para o app se ela for uma conta comercial. "
+                                     "Mude para conta comercial no Pinterest e tente de novo.")
             if resp.status_code >= 400:
                 raise PinterestError(f"pinterest boards request failed ({resp.status_code})")
             data = resp.json()
