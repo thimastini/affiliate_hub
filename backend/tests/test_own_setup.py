@@ -11,7 +11,7 @@ from app.connectors.fixture import FixtureConnector
 from app.connectors.registry import get_connector
 from app.connectors.shopee import ShopeeConnector
 from app.scheduler import make_context
-from app.services import formats, shopee, telegram
+from app.services import formats, integrations, shopee, telegram
 from app.store import Db
 from app.store.users import ensure_user, get_secret
 
@@ -139,6 +139,7 @@ def test_each_person_posts_to_their_own_channel_through_the_shared_bot(person, o
     s = Settings(**SERVER_KEYS)
     assert "telegram" not in make_context(s, other).publishers  # no channel yet: nothing to post to
     telegram.connect(other, s, "@achados_da_ana", tg_http())
+    integrations.set_enabled(other, "telegram", True)  # new accounts start with it off
     pub = make_context(s, other).publishers["telegram"]
     assert (pub.token, pub.chat_id) == ("BOT", "-1001")
     assert "telegram" not in make_context(s, person).publishers  # the server has no channel of its own: the owner connects one too

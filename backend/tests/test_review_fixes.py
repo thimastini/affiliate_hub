@@ -85,8 +85,9 @@ def test_job_does_not_run_twice_at_once(person, monkeypatch):
     assert second.status == "skipped"
 
 
-def own_channel(db):
+def own_channel(db):  # connected and switched on (new accounts start with it off)
     put_setting(db, telegram.KEY, {"chat_id": "123"})
+    integrations.set_enabled(db, "telegram", True)
 
 
 def test_fixture_mode_never_publishes_for_real(db, client):
