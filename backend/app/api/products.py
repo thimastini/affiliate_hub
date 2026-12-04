@@ -40,9 +40,9 @@ def product_dict(p: Product) -> dict:
 def list_products(category_id: str | None = None, q: str | None = None, sort: str = "score", limit: int = 50,
                   db: Db = Depends(current_db)):
     total, items = catalog.list_products(db, category_id=category_id, q=q, sort=sort, limit=min(limit, 200))
-    waiting, published = drafts.waiting_product_ids(db), posts.last_published(db)
-    return {"total": total, "items": [{**product_dict(p), "has_draft": p.id in waiting, "published_at": published.get(p.id)}
-                                      for p in items]}
+    waiting, published = drafts.waiting_drafts(db), posts.last_published(db)
+    return {"total": total, "items": [{**product_dict(p), "has_draft": p.id in waiting, "draft": waiting.get(p.id),
+                                       "published_at": published.get(p.id)} for p in items]}
 
 
 class ProductPatch(BaseModel):

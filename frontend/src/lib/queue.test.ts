@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { queueIndex } from "./queue";
+import { draftHref, linkedDraft, queueIndex } from "./queue";
 
 describe("queueIndex", () => {
   it("opens the first item when nothing was chosen", () => {
@@ -16,5 +16,17 @@ describe("queueIndex", () => {
   });
   it("is -1 for an empty list", () => {
     expect(queueIndex([], { id: "a", index: 0 })).toBe(-1);
+  });
+});
+
+describe("draft links", () => {
+  it("point at the draft's own tab and come back out of the address", () => {
+    const href = draftHref({ id: "d1", status: "approved" });
+    expect(href.startsWith("/rascunhos?")).toBe(true);
+    expect(linkedDraft(new URLSearchParams(href.split("?")[1]))).toEqual({ id: "d1", status: "approved" });
+  });
+  it("ignore an address without a draft or with an unknown tab", () => {
+    expect(linkedDraft(new URLSearchParams(""))).toBeNull();
+    expect(linkedDraft(new URLSearchParams("status=nope&draft=d1"))).toBeNull();
   });
 });

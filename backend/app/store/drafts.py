@@ -124,6 +124,12 @@ def waiting_product_ids(db: Db) -> set[str]:
     return {s.get("product_id") for s in query.select(["product_id"]).stream()}
 
 
+def waiting_drafts(db: Db) -> dict[str, dict]:
+    """Each product's draft still waiting to go out (pending or approved): {"id", "status"}, for linking to it."""
+    query = db.col("drafts").where(filter=FieldFilter("status", "in", ["pending", "approved"]))
+    return {s.get("product_id"): {"id": s.id, "status": s.get("status")} for s in query.stream()}
+
+
 def open_product_ids(db: Db) -> set[str]:
     """Products whose draft still needs them: waiting, scheduled, or failed and up for another try."""
     query = db.col("drafts").where(filter=FieldFilter("status", "in", ["pending", "approved", "failed"]))

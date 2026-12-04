@@ -2,7 +2,8 @@ import { Ban, Check, LoaderCircle, PenLine, Pin, PinOff, Repeat, Search, Send, S
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
-import type { Product } from "../api/client";
+import type { Draft, Product } from "../api/client";
+import { draftHref } from "../lib/queue";
 import { useDraftProduct, useLiveWhileRunning, usePatchProduct, useProducts, useSettings } from "../api/hooks";
 import { Button } from "../components/ui/button";
 import { Tooltip } from "../components/ui/controls";
@@ -47,7 +48,7 @@ export default function Products() {
   const navigate = useNavigate();
   // Several rows can be drafting at once (each waits on a model), so track them here, not on the mutation.
   const [writing, setWriting] = useState<Set<string>>(new Set());
-  const [drafted, setDrafted] = useState<Set<string>>(new Set());
+  const [drafted, setDrafted] = useState<Record<string, Draft>>({});
   const mark = (set: typeof setWriting, id: string, on: boolean) =>
     set((s) => {
       const next = new Set(s);
@@ -59,11 +60,11 @@ export default function Products() {
   const createDraft = async (p: Product) => {
     mark(setWriting, p.id, true);
     try {
-      await draft.mutateAsync(p.id);
-      mark(setDrafted, p.id, true);
+      const made = await draft.mutateAsync(p.id);
+      setDrafted((prev) => ({ ...prev, [p.id]: made }));
       toast.success("Rascunho criado", {
         description: p.title.slice(0, 70),
-        action: { label: "Abrir", onClick: () => navigate("/rascunhos") },
+        action: { label: "Abrir", onClick: () => navigate(draftHref(made)) },
       });
     } catch (e) {
       toast.error((e as Error).message, { description: p.title.slice(0, 70) });
@@ -222,9 +223,9 @@ export default function Products() {
                       </td>
                       <td className={`${td} text-right`}>
                         <div className="flex items-center justify-end gap-1">
-                          {p.has_draft || drafted.has(p.id) ? (
+                          {p.draft || drafted[p.id] ? (
                             <Button asChild size="sm" variant="ghost" className="text-earned">
-                              <Link to="/rascunhos">
+                              <Link to={draftHref((p.draft ?? drafted[p.id])!)}>
                                 <Check />
                                 Em rascunhos
                               </Link>

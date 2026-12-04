@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -55,7 +56,7 @@ import {
 import { isHttpsUrl, parsePrice } from "../lib/copy";
 import { formatBRL, formatDateSP, formatUSD, spLocalToISO } from "../lib/format";
 import { type Pool, regenPool, writingCopy } from "../lib/pool";
-import { queueIndex } from "../lib/queue";
+import { linkedDraft, queueIndex } from "../lib/queue";
 import { cn } from "../lib/utils";
 import { DraftMediaPanel } from "./DraftMedia";
 import { CopyButton, Empty, ErrorNote, Loading, Page, PageHeader, PriceTag, RunningNote } from "../ui";
@@ -767,8 +768,8 @@ function useQueueKeys(move: (step: number) => void) {
 }
 
 /** The drafts of a tab as a shelf of tiles (a column on wide screens), the chosen one open beside or below. */
-function DraftQueue({ drafts }: { drafts: Draft[] }) {
-  const [chosen, setChosen] = useState<{ id: string; index: number } | null>(null);
+function DraftQueue({ drafts, openId }: { drafts: Draft[]; openId?: string }) {
+  const [chosen, setChosen] = useState<{ id: string; index: number } | null>(openId ? { id: openId, index: 0 } : null);
   const index = queueIndex(drafts.map((d) => d.id), chosen);
   const open = (i: number) => setChosen({ id: drafts[i].id, index: i });
   const draft = drafts[index];
@@ -822,7 +823,9 @@ function DraftQueue({ drafts }: { drafts: Draft[] }) {
 }
 
 export default function Drafts() {
-  const [status, setStatus] = useState<DraftStatus>("pending");
+  const [params, setParams] = useSearchParams();
+  const linked = linkedDraft(params); // "Em rascunhos" in Produtos opens that draft, in its tab
+  const [status, setStatus] = useState<DraftStatus>(linked?.status ?? "pending");
   const { data, isLoading, error } = useDrafts(status);
   const drafting = useLiveWhileRunning("build_drafts", ["drafts"]);
   const { data: counts } = useDraftCounts();
@@ -833,7 +836,13 @@ export default function Drafts() {
     <Page>
       <PageHeader title="Rascunhos" intro="Nada é publicado sem a sua aprovação." />
       {drafting && <RunningNote>Criando rascunhos: eles aparecem aqui e o texto chega em seguida.</RunningNote>}
-      <Tabs value={status} onValueChange={(v) => setStatus(v as DraftStatus)}>
+      <Tabs
+        value={status}
+        onValueChange={(v) => {
+          setStatus(v as DraftStatus);
+          if (linked) setParams({}, { replace: true });
+        }}
+      >
         <LineTabsList aria-label="Situação" className="mb-6">
           {statuses.map((t) => (
             <LineTabsTrigger
@@ -863,7 +872,7 @@ export default function Drafts() {
       ) : data.length === 0 ? (
         <Empty title={empty.title}>{empty.body}</Empty>
       ) : (
-        <DraftQueue key={status} drafts={data} />
+        <DraftQueue key={status} drafts={data} openId={linked?.status === status ? linked.id : undefined} />
       )}
     </Page>
   );
