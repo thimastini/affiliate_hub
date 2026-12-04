@@ -33,10 +33,15 @@ def get_db() -> docs.Client:
     return docs.Client(path)
 
 
+def project_id() -> str:
+    """The Firebase project: GOOGLE_CLOUD_PROJECT (production, dev), or GCLOUD_PROJECT (firebase emulators:exec)."""
+    return os.environ.get("GOOGLE_CLOUD_PROJECT") or os.environ["GCLOUD_PROJECT"]
+
+
 @lru_cache
 def firebase_app() -> firebase_admin.App:
-    """The Admin SDK for GOOGLE_CLOUD_PROJECT. FIREBASE_AUTH_EMULATOR_HOST points it at the emulator."""
-    project = os.environ["GOOGLE_CLOUD_PROJECT"]
+    """The Admin SDK for that project. FIREBASE_AUTH_EMULATOR_HOST points it at the emulator."""
+    project = project_id()
     guard_emulator(project)
     return firebase_admin.initialize_app(options={"projectId": project})
 

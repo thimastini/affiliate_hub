@@ -172,3 +172,14 @@ def test_a_deleted_accounts_cookie_is_asked_to_sign_in_again(raw_client, auth_em
     raw_client.cookies.set("__session", cookie)  # a tab still open, or a request already on its way
     assert raw_client.get("/api/drafts").status_code == 401
     assert raw_client.delete("/api/session").status_code == 401
+
+
+def test_the_project_comes_from_either_google_variable(monkeypatch):
+    """Production sets GOOGLE_CLOUD_PROJECT; `firebase emulators:exec` (CI, test.sh) sets GCLOUD_PROJECT."""
+    from app.auth import project_id
+
+    monkeypatch.delenv("GOOGLE_CLOUD_PROJECT", raising=False)
+    monkeypatch.setenv("GCLOUD_PROJECT", "demo-x")
+    assert project_id() == "demo-x"
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "demo-y")
+    assert project_id() == "demo-y"
