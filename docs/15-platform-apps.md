@@ -64,6 +64,35 @@ Form at <https://developers.pinterest.com/apps/connect/>, submitted 2026-12-02. 
 | Pins and boards data | Yes, mine |
 | Developer purpose | Personal API access |
 
+**Second app (form filled 2026-12-04).** The first app stayed "Trial access denied" and the ticket got no answer, so a new connect request was filled in (submitted by the owner, who also passes the form's reCAPTCHA):
+
+| Field | What we typed |
+|---|---|
+| App name | FID Achadinhos Hub |
+| Company name | FID Game Studio |
+| Company website | `https://fiders.com.br` (the studio's site; the deals page can be empty) |
+| Privacy policy | `https://achados.fiders.com.br/privacidade/#en` (opens the English version) |
+| Developer purpose | Consumer experience (business, merchant, customers, or users at scale); with it the form doesn't ask who gets access |
+| Use case | Pin creation & scheduling |
+| Audience | Creators |
+| Reads Pins and/or Boards data | Yes, mine |
+
+App purpose, as typed:
+
+> Achadinhos Hub is a web app (hub.fiders.com.br) by FID Game Studio that helps content creators in Brazil publish product-recommendation Pins to their own Pinterest boards.
+>
+> How it works:
+> 1. The creator signs in to Achadinhos Hub and connects their own Pinterest account through Pinterest's OAuth screen, then picks one of their own boards.
+> 2. The hub suggests a product and helps the creator draft a Pin: title, description, product photo and a link to the product with the creator's own affiliate link.
+> 3. The creator reviews, edits and approves each Pin individually. Nothing is published without that approval.
+> 4. Each approved Pin is created on the creator's chosen board (POST /v5/pins) at a time from the posting schedule the creator set, or right away if they choose. Volume is a few Pins per day.
+>
+> Every Pin is clearly disclosed as an ad (#publi). We read only the creator's account name and board list, live, and never store them; we keep only the access token, the chosen board ID and the IDs of the Pins we created. Creators can disconnect at any time, which deletes their token immediately.
+>
+> Scopes: user_accounts:read, boards:read, boards:write, pins:read, pins:write.
+
+The privacy policy and terms were updated the same day: no "limited to approved creators" line, and the policy says how to revoke Pinterest access (Settings → Security → Apps logins).
+
 **Why it was most likely denied.** Pinterest lists two reasons for denying Trial access ([access tiers](https://developers.pinterest.com/docs/key-concepts/access-tiers/)): an inaccurate or inaccessible privacy policy, and an incomplete or unclear app description. Both fit:
 
 1. **The privacy policy doesn't describe the app.** The page is about the link page's visitors only. It never names "FID Achadinhos Hub", never mentions Pinterest or what the app does with Pinterest data (tokens, boards, pins), and gives no contact email. Rights requests are sent "through the social networks", and the responsible party is "Achadinhos", not the app's name. It is also Portuguese-only.

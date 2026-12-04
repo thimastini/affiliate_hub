@@ -415,7 +415,7 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <p>As fotos dos produtos são carregadas dos servidores da loja (como a Shopee), que recebe dados técnicos da sua conexão para exibi-las. Ao clicar em um achado, você vai para o site ou aplicativo da loja, que usa cookies próprios para identificar a compra feita pelo link de afiliado. A partir daí vale a política de privacidade da loja.</p>
 
 <h2>No app {APP_NAME}</h2>
-<p>O {APP_NAME} é a ferramenta em que criadores de conteúdo preparam e publicam os próprios posts de achadinhos. Ele sugere produtos, escreve rascunhos de texto com ajuda de IA e, depois que a pessoa revisa e aprova cada post, publica esse post nas contas dela que ela mesma conectou. Nada é publicado sem a aprovação da pessoa. No momento, o acesso é limitado a criadores aprovados.</p>
+<p>O {APP_NAME} é a ferramenta em que criadores de conteúdo preparam e publicam os próprios posts de achadinhos. Ele sugere produtos, escreve rascunhos de texto com ajuda de IA e, depois que a pessoa revisa e aprova cada post, publica esse post nas contas dela que ela mesma conectou. Nada é publicado sem a aprovação da pessoa.</p>
 <p><strong>Login.</strong> Você entra com a sua conta Google (pelo Firebase Authentication, do Google). Recebemos seu nome, seu e-mail e o identificador da conta, usados só para abrir a sua conta no app e manter seus dados separados dos de outras pessoas.</p>
 <p><strong>O que você cria no app.</strong> Seus rascunhos, textos, ajustes, fotos e vídeos enviados e o histórico de publicações ficam no nosso servidor. Para escrever um rascunho, enviamos a modelos de IA (pelo OpenRouter) apenas os dados do produto, como nome, preço e avaliações, e nunca dados pessoais.</p>
 
@@ -433,7 +433,7 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <p>De cada conta guardamos só as chaves de acesso e os identificadores necessários para publicar. Nomes de conta, de canal e de pasta são lidos da plataforma quando você abre os Ajustes, e não ficam guardados. Não lemos, guardamos nem usamos outros dados dessas contas, como seguidores, mensagens, estatísticas ou posts de outras pessoas.</p>
 
 <h2>Como remover o acesso e apagar seus dados</h2>
-<p>Em Ajustes → Integrações, o botão Desconectar apaga na hora as chaves de acesso daquela conta e, no Google (YouTube), TikTok e Meta, também cancela o acesso na própria plataforma. Você também pode revogar o acesso nas configurações de cada plataforma. Para o YouTube e o login com Google, use a <a href="https://security.google.com/settings/security/permissions">página de permissões da sua conta Google</a>.</p>
+<p>Em Ajustes → Integrações, o botão Desconectar apaga na hora as chaves de acesso daquela conta e, no Google (YouTube), TikTok e Meta, também cancela o acesso na própria plataforma. Você também pode revogar o acesso nas configurações de cada plataforma. No Pinterest, o Desconectar apaga o acesso no app, e você pode revogá-lo em Configurações → Segurança → Logins em apps. Para o YouTube e o login com Google, use a <a href="https://security.google.com/settings/security/permissions">página de permissões da sua conta Google</a>.</p>
 <p>Para apagar a sua conta e todos os seus dados, use Ajustes → Sua conta → Apagar minha conta: tudo é apagado na hora. Se preferir, escreva {contact}; apagamos em até 7 dias e confirmamos por e-mail.</p>
 <p><strong>Por quanto tempo guardamos.</strong> Rascunhos recusados ou vencidos são apagados depois de 90 dias. Registros de rotinas e de uso de IA são apagados depois de 30 dias. Cópias públicas de fotos e vídeos, que as plataformas baixam para publicar, são apagadas depois de 2 dias. O restante fica enquanto você usa o app.</p>
 
@@ -467,7 +467,7 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <p>The page asks for and stores no personal data: no sign-up, forms, cookies, or third-party analytics or tracking. It only counts clicks on each deal: a click sends the deal's number to this same site, and that record keeps no IP, cookie or anything that identifies you. Our server and Cloudflare, which protects and delivers it, log technical visit data such as IP address, time and browser, for security and abuse prevention only, and keep it for a limited time. Product photos load from the store's servers (such as Shopee). Clicking a deal takes you to the store, whose own cookies and privacy policy apply from there.</p>
 
 <h2>The {APP_NAME} app</h2>
-<p>{APP_NAME} is where content creators prepare and publish their own product-deal posts. It suggests products, drafts post copy with AI, and publishes a post to the creator's own connected accounts only after the creator reviews and approves that post. Nothing is published without the creator's approval. Access is currently limited to approved creators.</p>
+<p>{APP_NAME} is where content creators prepare and publish their own product-deal posts. It suggests products, drafts post copy with AI, and publishes a post to the creator's own connected accounts only after the creator reviews and approves that post. Nothing is published without the creator's approval.</p>
 <p><strong>Sign-in.</strong> You sign in with Google (Firebase Authentication). We receive your name, e-mail and account ID, used only to run your account and keep your data separate from other people's.</p>
 <p><strong>What you create.</strong> Your drafts, copy, settings, uploaded photos and videos and your publishing history are stored on our server. To draft copy we send AI models (via OpenRouter) only product data such as name, price and ratings, never personal data.</p>
 
@@ -485,7 +485,7 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 <p>From each account we keep only the access keys and the IDs needed to publish. Account, channel and board names are read from the platform when you open Ajustes, and are not stored. We do not read, store or use any other data from these accounts, such as followers, messages, analytics or other people's posts.</p>
 
 <h2>Removing access and deleting your data</h2>
-<p>In Ajustes → Integrações, the Desconectar (disconnect) button deletes that account's access keys immediately and, for Google (YouTube), TikTok and Meta, also revokes the access at the platform. You can also revoke access in each platform's settings. For YouTube and Google sign-in, use your <a href="https://security.google.com/settings/security/permissions">Google Account permissions page</a>.</p>
+<p>In Ajustes → Integrações, the Desconectar (disconnect) button deletes that account's access keys immediately and, for Google (YouTube), TikTok and Meta, also revokes the access at the platform. You can also revoke access in each platform's settings. For Pinterest, Desconectar deletes the access in the app, and you can revoke it in Settings → Security → Apps logins. For YouTube and Google sign-in, use your <a href="https://security.google.com/settings/security/permissions">Google Account permissions page</a>.</p>
 <p>To delete your account and all your data, use Ajustes → Sua conta → Apagar minha conta: everything is deleted immediately. Or write to us {contact_en}; we delete it within 7 days and confirm by e-mail.</p>
 <p><strong>How long we keep data.</strong> Rejected or expired drafts are deleted after 90 days, job and AI logs after 30 days, and public copies of photos and videos, which platforms download to publish, after 2 days. The rest is kept while you use the app.</p>
 
@@ -524,7 +524,7 @@ def render_terms(cfg: dict, now: datetime) -> str:
 <p>Indicamos produtos de boa-fé, mas não somos vendedores nem fabricantes e não respondemos pelo produto, pela entrega ou pelo atendimento da loja. Imagens de produtos pertencem às lojas e marcas.</p>
 
 <h2>O app {APP_NAME}</h2>
-<p>O {APP_NAME} ajuda criadores de conteúdo a preparar e publicar os próprios posts de achadinhos. No momento, o acesso é limitado a criadores aprovados e pode ser encerrado a qualquer momento.</p>
+<p>O {APP_NAME} ajuda criadores de conteúdo a preparar e publicar os próprios posts de achadinhos. Podemos suspender ou encerrar o acesso de quem descumprir estes termos ou as regras das plataformas.</p>
 <ul>
 <li><strong>Você aprova cada post.</strong> O app sugere produtos e escreve rascunhos com ajuda de IA, mas só publica um post depois que você o revisa e aprova, no horário que você escolheu. Revise os textos: textos de IA podem ter erros.</li>
 <li><strong>Suas contas, suas publicações.</strong> Você conecta só contas que são suas (Shopee, Telegram, Pinterest, Instagram, Facebook, Threads, TikTok, YouTube) e responde pelo que publica nelas.</li>
@@ -553,7 +553,7 @@ def render_terms(cfg: dict, now: datetime) -> str:
 </ul>
 </aside>
 <p><strong>Deals page.</strong> A free list of products recommended by {owner}, with affiliate links: if you buy, the store may pay us a commission at no extra cost to you. Purchases, delivery, returns and prices are handled by the store under its own terms. We are not the seller or maker of any product.</p>
-<p><strong>{APP_NAME}</strong> helps content creators prepare and publish their own product-deal posts. Access is currently limited to approved creators and may be ended at any time.</p>
+<p><strong>{APP_NAME}</strong> helps content creators prepare and publish their own product-deal posts. We may suspend or end access for anyone who breaks these terms or a platform's rules.</p>
 <ul>
 <li>The app suggests products and drafts copy with AI, but it publishes a post only after you review and approve each post, at the time you chose. Review the copy; AI text can contain mistakes.</li>
 <li>Connect only accounts you own (Shopee, Telegram, Pinterest, Instagram, Facebook, Threads, TikTok, YouTube). You are responsible for what you publish.</li>

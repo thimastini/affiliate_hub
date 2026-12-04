@@ -212,6 +212,14 @@ def test_privacy_describes_access_in_plain_words_not_scope_names():
         assert scope not in html, scope
 
 
+def test_legal_pages_describe_the_app_for_any_creator_and_how_to_revoke_pinterest():
+    when = datetime(2026, 12, 2, tzinfo=UTC)
+    privacy, terms = bio.render_privacy(bio.DEFAULTS, when), bio.render_terms(bio.DEFAULTS, when)
+    for html in (privacy, terms):
+        assert "criadores aprovados" not in html and "approved creators" not in html
+    assert "Settings → Security → Apps logins" in privacy and "Segurança → Logins em apps" in privacy
+
+
 def test_privacy_has_what_youtube_and_google_require():
     """YouTube Developer Policies III.A.2: say the app uses YouTube API Services, link Google's privacy
     policy, and say where to revoke access."""
