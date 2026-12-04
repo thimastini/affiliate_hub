@@ -744,7 +744,7 @@ function FromProduct({ draft }: { draft: Draft }) {
   const make = useMediaFromProduct();
   const hasVideo = draft.media.some((m) => m.kind === "video");
   const choices = [
-    ...draft.product_photos.map((url, i) => ({ key: `product:${i}`, url, product: i })),
+    ...draft.product_photos.map(({ index, url }) => ({ key: `product:${index}`, url, product: index })),
     ...draft.media.filter((m) => m.kind === "image").map((m) => ({ key: m.id, url: m.url, product: null })),
   ];
   const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);

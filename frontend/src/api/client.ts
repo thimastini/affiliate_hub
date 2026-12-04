@@ -138,7 +138,7 @@ export interface Draft {
   text: string;
   image_url: string | null;
   /** The store's photos of the product, offered for the draft's photos and video. */
-  product_photos: string[];
+  product_photos: { index: number; url: string }[]; // not yet copied into the draft
   media: DraftMediaItem[];
   /** Set once its photos and videos were deleted, 90 days after its newest post. */
   media_removed_at: string | null;

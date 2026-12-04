@@ -83,7 +83,7 @@ def clean_name(name: str) -> str:
     return keep[:120] or "arquivo"
 
 
-async def save_upload(db: Db, draft: Draft, chunks, original_name: str) -> dict:
+async def save_upload(db: Db, draft: Draft, chunks, original_name: str, source: str | None = None) -> dict:
     """Stream an upload to disk, checking type and size as it arrives, then list it on the draft."""
     folder = media_root(db.uid) / draft.id
     folder.mkdir(parents=True, exist_ok=True)
@@ -123,6 +123,8 @@ async def save_upload(db: Db, draft: Draft, chunks, original_name: str) -> dict:
     entry = {"file": name, "kind": kind.kind, "content_type": kind.content_type, "size": size,
              "original_name": clean_name(original_name), "created_at": now_utc(),
              "position": max((m["position"] for m in photos), default=0) + 1 if kind.kind == "image" else 0}
+    if source:  # the product photo this is a copy of
+        entry["source"] = source
     if kind.kind == "video":  # one video per draft: a new one replaces the old
         for old in [m for m in draft.media if m["kind"] == "video"]:
             delete(db, draft, old["file"])
@@ -131,18 +133,24 @@ async def save_upload(db: Db, draft: Draft, chunks, original_name: str) -> dict:
     return entry
 
 
-async def save_bytes(db: Db, draft: Draft, data: bytes, name: str) -> dict:
+async def save_bytes(db: Db, draft: Draft, data: bytes, name: str, source: str | None = None) -> dict:
     """Store bytes made or fetched on the server, checked exactly like an upload."""
     async def chunks():
         yield data
 
-    return await save_upload(db, draft, chunks(), name)
+    return await save_upload(db, draft, chunks(), name, source)
 
 
 def product_photos(draft: Draft, product: Product | None) -> list[str]:
     """The product's own photos (https only), the one the draft was made with first."""
     urls = [draft.image_url, product.image_url if product else None]
     return list(dict.fromkeys(u for u in urls if u and u.startswith("https://")))
+
+
+def copied(draft: Draft, index: int, url: str) -> bool:
+    """Whether product photo `index` is already among the draft's photos; copies made before sources were kept go by name."""
+    return any(m.get("source") == url or ("source" not in m and m["original_name"] == f"produto-{index + 1}.jpg")
+               for m in draft.media if m["kind"] == "image")
 
 
 def fetch_photo(url: str) -> bytes:

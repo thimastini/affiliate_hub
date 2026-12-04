@@ -119,7 +119,7 @@ async def from_product(draft_id: str, body: FromProduct, db: Db = Depends(curren
         fetched = {i: await run_in_threadpool(media.fetch_photo, offered[i])
                    for i in dict.fromkeys([*body.photos, *(p for p in picks if isinstance(p, int))])}
         for i in dict.fromkeys(body.photos):
-            await media.save_bytes(db, d, fetched[i], f"produto-{i + 1}.jpg")
+            await media.save_bytes(db, d, fetched[i], f"produto-{i + 1}.jpg", offered[i])
         if picks:
             folder.mkdir(parents=True, exist_ok=True)
             inputs = []

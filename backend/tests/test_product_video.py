@@ -26,13 +26,28 @@ def fetched(monkeypatch):
 
 def test_drafts_offer_the_products_photos(client, did):  # noqa: F811
     d = client.get("/api/drafts?status=pending").json()[0]
-    assert d["product_photos"] and d["product_photos"][0].startswith("https://")
+    assert d["product_photos"] and d["product_photos"][0]["url"].startswith("https://")
+    assert d["product_photos"][0]["index"] == 0
 
 
 def test_chosen_product_photos_join_the_drafts_photos(client, did, fetched):  # noqa: F811
     r = from_product(client, did, photos=[0])
     assert r.status_code == 200, r.text
     assert [m["kind"] for m in r.json()] == ["image"] and len(fetched) == 1
+
+
+def test_a_product_photo_already_copied_is_not_offered_again(client, did, fetched):  # noqa: F811
+    offered = client.get("/api/drafts?status=pending").json()[0]["product_photos"]
+    assert from_product(client, did, photos=[offered[0]["index"]]).status_code == 200
+    left = client.get("/api/drafts?status=pending").json()[0]["product_photos"]
+    assert [p["url"] for p in left] == [p["url"] for p in offered[1:]]  # only its copy, among the draft's photos
+
+
+def test_copies_made_before_the_source_was_kept_are_recognized_by_name(client, did, fetched, db):  # noqa: F811
+    assert from_product(client, did, photos=[0]).status_code == 200
+    d = db.col("drafts").document(did)
+    d.update({"media": [{k: v for k, v in m.items() if k != "source"} for m in d.get().to_dict()["media"]]})
+    assert 0 not in [p["index"] for p in client.get("/api/drafts?status=pending").json()[0]["product_photos"]]
 
 
 def test_the_video_uses_the_chosen_photos_in_order(client, did, fetched, monkeypatch, media_dir):  # noqa: F811

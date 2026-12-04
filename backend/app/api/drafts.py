@@ -54,8 +54,9 @@ def draft_dict(d: Draft, p: Product) -> dict:
         # What OpenRouter billed for this draft's copy, every attempt included (US$). None: nothing billed.
         "ai_cost": d.ai_cost or None,
         "image_url": d.image_url,
-        # The store's photos of this product, which can be copied into the draft or made into a video.
-        "product_photos": media.product_photos(d, p),
+        # The store's photos of this product not yet copied into the draft, by position (what from-product takes).
+        "product_photos": [{"index": i, "url": u} for i, u in enumerate(media.product_photos(d, p))
+                           if not media.copied(d, i, u)],
         "media": [media.as_dict(d.id, m) for m in media.ordered(d)],
         "media_removed_at": d.media_removed_at,  # its files went 90 days after its newest post
         "status": d.status,
