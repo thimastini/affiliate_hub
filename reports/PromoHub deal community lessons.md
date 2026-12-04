@@ -9,6 +9,7 @@ How PromoHub (promohub.com.br) runs its deal community, how it changed in 2025, 
 - **The parts worth copying are small and cheap.** They are a fixed deal-message format (hook line, struck-through old price, coupon, link, join link), a page of its own between the post and the store, one tracking code per group, and cutting categories that didn't earn.
 - **The hub is already ahead on several fronts.** It tracks per post rather than per group. It publishes to seven networks rather than one. It uses only official APIs, and every post gets a human review before it goes out.
 - **The biggest lesson is still a click page for Telegram and WhatsApp, but PromoHub itself dropped one.** Shopee gives no click data. The hub already counts clicks on its link page, so sending Telegram and WhatsApp posts through a page like PromoHub's old `/ofertas/<id>` would give clicks for those channels too. Shopee's terms ban automatic redirects but appear to allow a page where the user clicks through. PromoHub used such a page for 2.4 years and now links straight to the store. Why is unknown: it could be the extra click, the cost of running the site, or only the move away from Amazon.
+- **Their sign-up funnel is the most copyable part today.** It runs from a landing page with a Meta pixel ("+180 mil membros", one button), or a Linktree, to a join page on their own domain. That page opens the WhatsApp app straight into the group being filled, which is now "Pegar Promo #622", even from inside Instagram's in-app browser.
 - **What survived the change is the best signal.** The current posts keep the hook header, the old price ("De R$ 379 por R$ 199 em 6x") and the logo on the image. They dropped the website page, the join link and the emojis.
 - **Don't copy the parts that look fragile.** Those are Amazon links through an in-between page, commission "splits" and sending 100+ offers a day. Relying on WhatsApp groups alone is still a risk, even though it has held for them so far.
 
@@ -90,7 +91,25 @@ There is no offer-page link, no join link, no coupon line and no emojis. Both po
 
 - Each category was its own WhatsApp group (`join.promohub.com.br/geral`, `/baby`). In 2023 each category also had its own Amazon tag, so they could see what each group earned.
 - They cut from seven categories in 2023 (general, beauty, tech, grocery, baby, drinks, games) to two by 2024: general (74% of sampled offers) and baby (26%).
-- The join link sits on their own subdomain and redirects through a group-link service (`redirecionazap.com/r/promohub-geral`). One public link can therefore move people to a new group when one fills up (WhatsApp caps groups at 1,024 people; Canaltech reported in November 2026 that the cap is rising to 1,500, not yet confirmed by WhatsApp), and it can be shut centrally. They shut the `geral` link, but the groups themselves carry on under numbered names ("PromoHub - Ofertas #60"), so new members probably join through another link that we haven't found. The service has no public home page, so it may be a private tool.
+- The join link sits on their own subdomain and redirects through a group-link service (`redirecionazap.com/r/promohub-geral`). One public link can therefore move people to a new group when one fills up (WhatsApp caps groups at 1,024 people; Canaltech reported in November 2026 that the cap is rising to 1,500, not yet confirmed by WhatsApp), and it can be shut centrally. That link went through Grupos Inteligentes (`app.gruposinteligentes.com`), a group-management service, and then through `redirecionazap.com`. They shut it, but the groups carry on under numbered names, and new members now join through the funnel below.
+
+### How people join now (December 2026)
+
+```
+Meta ads? --> geral-lp.promohub.com.br ---\
+                                           +--> join page on their domain --> WhatsApp app --> "Pegar Promo #622"
+Instagram bio? --> linktr.ee/promohub.geral -/
+```
+
+- **Landing page** (`geral-lp.promohub.com.br`): one screen, one button. "MELHORES PROMOÇÕES E CUPONS DIRETO NO SEU WHATSAPP", "GRUPO VIP", "100% GRATUITO", "OFERTAS com 50% 60% 70% OFF", "JÁ SOMOS +180 MIL MEMBROS". It carries a Meta pixel, which suggests paid Meta traffic, though we saw no ad. The pixel counts page views only, not button taps. The discount claim is far above their own median of 23%.
+- **Linktree** (`linktr.ee/promohub.geral`): one button, "GRUPO DE PROMOÇÕES". It is probably the bio link of the "@promohub.br" Instagram account that appears on their images.
+- **The join page** (`linktree.promohub.com.br/pgeral`, with the same page on `linktr.it`): a small script, not a plain redirect.
+  - On Android it opens the WhatsApp app with an `intent://` link. Elsewhere it uses `whatsapp://chat?code=…`.
+  - It retries a few times.
+  - It falls back to the normal `chat.whatsapp.com` invite after about 1–2 seconds. Inside Instagram's or Facebook's in-app browser it waits a shorter time (1.1 s).
+
+  So a tap in Instagram lands in the WhatsApp app, not on a web page that asks for a second tap. The page names one group at a time, so moving people to the next group is done on their server.
+- **Group numbers:** the join page now fills "Pegar Promo #622", and your group is "PromoHub - Ofertas #60". So there are at least two numbered series, reaching the hundreds. 622 full groups would hold far more than the 180,000 members they claim, so many groups are not full, or the numbers skip.
 
 ## The numbers
 
@@ -150,6 +169,7 @@ So the change looks like a move off the website and its offer page, not a shutdo
 3. **Put a join link in every Telegram and WhatsApp post, on a link we control.**
    - *Today:* our posts end at `🛒 link` and `#publi` ([compose.py:81](backend/app/services/compose.py:81)).
    - *Change:* add a line such as "📲 Entre no canal: <link>". The link should go through our own domain so the target can change later, as PromoHub did with `join.promohub.com.br`. That way a forwarded post recruits new followers, and old posts don't break if the channel or group changes.
+   - *Make the join link open the app, not a web page.* PromoHub's join page opens the WhatsApp app directly, with an Android `intent://` link and a `whatsapp://` link. It falls back to the web invite after a second or two, and waits a shorter time inside Instagram. Our version would be one page on our domain, for example `/entrar`. For Telegram it would try `tg://resolve?domain=<channel>` and fall back to `t.me/<channel>`. This matters most for the Instagram, Threads and Facebook posts, whose links open in in-app browsers. No new tracking is needed, though the page could count visits the same way `/c/<number>` does.
    - *Caveat:* the two current PromoHub posts we saw carry no join link. They may now recruit some other way, or the link may have gone because the old one was closed. This lesson rests on their 2023–2025 habit.
 4. **Report earnings per category, then cut what doesn't earn.**
    - *What PromoHub did:* it measured each group with its own tag and went from seven categories to two.
@@ -170,12 +190,15 @@ So the change looks like a move off the website and its offer page, not a shutdo
 - **Commission "splits" or partner tags.** No program text found allows them. Amazon's US terms ban diverting commission.
 - **High volume.** 100+ offers a day, in bursts, is the opposite of our curated 5 a day. Practitioners recommend 5–8 a day per WhatsApp group (docs/16).
 - **Automating WhatsApp groups with unofficial tools.** That is still the highest ban risk (docs/07). WhatsApp Channels are the safer broadcast, but they give no link-click data. That is one more reason for the click page in item 1.
+- **Inflated claims on the landing page.** "50% 60% 70% OFF" sits far above their own 23% median discount. Our pages should state what the deals really are.
+- **Paid ads without checking the rules first.** Shopee §4.4(o) bans ads that carry Shopee links. An ad for a channel that carries no Shopee link isn't covered by the text we read, so ask Shopee before trying it.
 - **Shopee and another store in the same post.** Shopee §4.3(d) bars links to other e-commerce sites in the same content. If the hub adds Mercado Livre or Amazon, each post must carry one store only.
 
 ## How sure this is
 
 - **Strong:** the site and feed data. They were read directly, and anyone can repeat the checks with the query in the notes. They cover the website up to June 2025 only. They say nothing about the WhatsApp groups after that.
 - **Thin:** the current format. It rests on two posts in one screenshot of one group.
+- **Strong:** the join funnel. The landing page, Linktree and join page were read directly on 3 December 2026. Whether Meta ads feed the landing page is inferred from the pixel only.
 - **Medium:** the program rules. Amazon's clauses come from the US site because the Brazilian pages returned 404. Mercado Livre's and Awin's terms could not be read at all.
 - **Weak or missing:**
   - who runs PromoHub and why the website stopped;

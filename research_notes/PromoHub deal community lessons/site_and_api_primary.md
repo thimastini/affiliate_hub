@@ -37,6 +37,38 @@ Source: a screenshot of the user's own WhatsApp, not something checked in a brow
   link, the coupon line, the 🔥/🚚/🛒/📲 emojis and the `~strikethrough~` (the old price is plain text now).
 - `meli.la`: looks like Mercado Livre's own short link. A search found no source that names the domain. Unverified.
 
+## How people join now (checked 2026-12-03, URLs from the user)
+
+Read in the browser and with `curl` (headers and HTML only). Nothing joined.
+
+- **Landing page** `https://geral-lp.promohub.com.br/` (title "Grupo de promoções"): one screen with "🎯 MELHORES
+  PROMOÇÕES E CUPONS DIRETO NO SEU WHATSAPP", "🚨 GRUPO VIP 🚨", "100% GRATUITO", "OFERTAS com 50% 60% 70% OFF 🔥",
+  one button "QUERO PARTICIPAR" (to `http://linktr.it/pgeral`) and "⚡️ JÁ SOMOS +180 MIL MEMBROS ⚡️". Meta
+  description: "Receba cupons e ofertas de até 70% de desconto no WhatsApp".
+  - It loads a Meta Pixel (id 951743425516626) that fires only `PageView`, with no event on the button. The name "lp"
+    and the pixel suggest traffic from Meta ads, but no ad was seen. [inferred]
+  - React build. Two dev paths (`/src/main.jsx`, `/src/styles/global.css`) fail to load; the page works anyway.
+  - The "+180 mil membros" and "50-70% OFF" are their own claims. Their feed's median discount was 23%.
+- **Linktree** `https://linktr.ee/promohub.geral`: "PROMOHUB OFERTAS", "A melhores ofertas no WhatsApp 👇🏻", one link
+  "GRUPO DE PROMOÇÕES" to `http://linktree.promohub.com.br/pgeral`. Probably the Instagram bio link (@promohub.br on
+  the images). [inferred]
+- **The join page** behind both buttons: `linktree.promohub.com.br/pgeral` and `linktr.it/pgeral` return the same
+  HTML (Cloudflare, HTTP 200). It is a script, not a redirect:
+  - Android: `intent://chat?code=<invite>#Intent;scheme=whatsapp;package=com.whatsapp;S.browser_fallback_url=...`
+  - other phones: `whatsapp://chat?code=<invite>`, retried at 0, 250 and 700 ms, then every 1.5 s;
+  - then falls back to `https://chat.whatsapp.com/<invite>` after 1.1 s inside the Instagram or Facebook in-app
+    browser, 2 s on iOS, 1.4 s elsewhere.
+  So a tap inside Instagram opens the WhatsApp app directly instead of a web invite page. The invite code is
+  written into the page, so rotation to the next group happens on their server. [inferred]
+  `linktr.it` is not Linktree's domain (`linktr.ee`). It serves the same page as their own subdomain, so it is
+  probably their tool or a white-label service. [inferred]
+- **Group being filled now:** the invite opens "Pegar Promo #622". The group the user is in is "PromoHub - Ofertas
+  #60". So there are at least two numbered series, and the numbers reach the hundreds. 622 full groups would hold
+  far more than 180,000 people, so many groups are not full, or the numbers skip. [inferred]
+- **Old join link chain:** `join.promohub.com.br/geral` -> 302 `app.gruposinteligentes.com/r/promohub-geral` -> 302
+  `redirecionazap.com/r/promohub-geral` ("Campanha encerrada"). So they used Grupos Inteligentes, a group-management
+  service, and then moved to their own join page.
+
 ## Scale
 
 - Pagination: 917 pages x 100 = about 91,700 live offers (status not false). Offer ids reach 205,535, so about
