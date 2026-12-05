@@ -9,7 +9,7 @@ import { Tooltip, TooltipProvider } from "./components/ui/controls";
 import { formatDateSP } from "./lib/format";
 import { type NavBadge, navBadges } from "./lib/nav";
 import { useTheme } from "./lib/theme";
-import { BrandMark } from "./ui";
+import { BrandMark, Wordmark } from "./ui";
 import { cn } from "./lib/utils";
 import Drafts from "./pages/Drafts";
 import Jobs from "./pages/Jobs";
@@ -111,7 +111,7 @@ function Badge({ badge }: { badge: NavBadge }) {
       </span>
     );
   }
-  // A failure is tinted with a ring, not filled: in both themes the error red sits too close to the coral.
+  // A failure is tinted with a ring, not filled: in both themes the error red sits too close to the berry.
   return (
     <span
       title={badge.label}
@@ -134,7 +134,7 @@ function Sidebar() {
     <aside className="flex items-center gap-2 border-b border-line bg-surface px-3 py-2 md:sticky md:top-0 md:h-screen md:flex-col md:items-stretch md:gap-0 md:border-r md:border-b-0 md:px-3 md:py-5">
       <NavLink to="/" className="flex shrink-0 items-center gap-2.5 px-2 md:mb-7">
         <BrandMark className="text-xl" />
-        <span className="font-display text-lg font-bold leading-tight">Achadinhos Hub</span>
+        <Wordmark className="text-xl" />
       </NavLink>
       {/* Phones: a bottom tab bar with every section in reach of the thumb. Desktop: the sidebar list. */}
       <nav

@@ -54,7 +54,7 @@ MAX_ITEMS = 100  # per page
 MAX_AGE = timedelta(days=90)
 NEW_FOR = timedelta(hours=48)
 DEFAULTS = {
-    "title": "Achadinhos",
+    "title": "Grabby",
     "subtitle": "Os achados que eu separei, cada um com o seu link.",
     "whatsapp_url": "",
     "telegram_url": "",
@@ -244,7 +244,6 @@ def _card(item: Item, now: datetime) -> str:
 
 def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
     title, subtitle = cfg["title"], cfg["subtitle"]
-    initial = (title.strip()[:1] or "A").upper()
     groups = "".join(
         f'<a class="group" href="{_e(url)}" rel="noopener" target="_blank">{label}</a>'
         for label, url in (("Grupo no WhatsApp", _https(cfg["whatsapp_url"])), ("Canal no Telegram", _https(cfg["telegram_url"])))
@@ -273,8 +272,8 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 <title>{_e(title)}: achados com link</title>
 <meta name="description" content="{_e(subtitle)}">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#0e1524" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#140c22" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f0f6" media="(prefers-color-scheme: light)">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta property="og:title" content="{_e(title)}">
 <meta property="og:description" content="{_e(subtitle)}">
@@ -287,7 +286,7 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 <main class="page">
 <div class="side">
 <header class="top">
-<span class="mono" aria-hidden="true">{_e(initial)}</span>
+<img class="mono" src="{base}assets/icon.svg" alt="" width="64" height="64">
 <h1>{_e(title)}</h1>
 <p class="sub">{_e(subtitle)}</p>
 <p class="disc">Contém links de afiliado #publi</p>
@@ -315,9 +314,9 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 """
 
 
-APP_NAME = "Achadinhos Hub"
+APP_NAME = "Grabby"
 # The name the app is registered under at Pinterest, Meta, TikTok and Google, so reviewers can match it.
-PLATFORM_APP_NAME = "FID Achadinhos Hub"
+PLATFORM_APP_NAME = "Grabby App"
 
 
 def _contact() -> tuple[str, str]:
@@ -360,6 +359,11 @@ def _with_index(body: str) -> str:
     return re.sub(r'<section id="(pt|en)"([^>]*)>(.*?)</section>', section, body, flags=re.S)
 
 
+def _covers(title: str, sep: str) -> str:
+    """Who a legal page covers: the deals page and the app, named once when they share the name."""
+    return title if title == APP_NAME else f"{title} {sep} {APP_NAME}"
+
+
 def _legal_page(kind: str, title: str, body: str) -> str:
     return f"""<!doctype html>
 <html lang="pt-BR">
@@ -374,7 +378,7 @@ def _legal_page(kind: str, title: str, body: str) -> str:
 <body>
 <main class="legal">
 <header class="legal-top">
-<a class="brand" href="../"><span class="mono" aria-hidden="true">{_e((title.strip()[:1] or "A").upper())}</span>{title}</a>
+<a class="brand" href="../"><img class="mono" src="../assets/icon.svg" alt="" width="30" height="30">{title}</a>
 <a class="back" href="../">Ver os achados</a>
 </header>
 {TABS}
@@ -395,7 +399,7 @@ def render_privacy(cfg: dict, now: datetime) -> str:
     updated_en = to_sp(now).strftime("%Y-%m-%d")
     return _legal_page("Política de privacidade", title, f"""<section id="pt">
 <h1>Política de privacidade</h1>
-<p class="sub">{title} e {APP_NAME}. Atualizada em {updated}.</p>
+<p class="sub">{_covers(title, "e")}. Atualizada em {updated}.</p>
 <aside class="tag-summary" aria-labelledby="resumo-pt">
 <h2 id="resumo-pt">Em resumo</h2>
 <ul>
@@ -448,7 +452,7 @@ def render_privacy(cfg: dict, now: datetime) -> str:
 
 <section id="en" lang="en">
 <h1>Privacy policy</h1>
-<p class="sub">{title} and {APP_NAME}. Updated {updated_en}.</p>
+<p class="sub">{_covers(title, "and")}. Updated {updated_en}.</p>
 <aside class="tag-summary" aria-labelledby="summary-en">
 <h2 id="summary-en">In short</h2>
 <ul>
@@ -507,7 +511,7 @@ def render_terms(cfg: dict, now: datetime) -> str:
     updated_en = to_sp(now).strftime("%Y-%m-%d")
     return _legal_page("Termos de uso", title, f"""<section id="pt">
 <h1>Termos de uso</h1>
-<p class="sub">{title} e {APP_NAME}. Atualizados em {updated}.</p>
+<p class="sub">{_covers(title, "e")}. Atualizados em {updated}.</p>
 <aside class="tag-summary" aria-labelledby="resumo-pt">
 <h2 id="resumo-pt">Em resumo</h2>
 <ul>
@@ -542,7 +546,7 @@ def render_terms(cfg: dict, now: datetime) -> str:
 
 <section id="en" lang="en">
 <h1>Terms of use</h1>
-<p class="sub">{title} and {APP_NAME}. Updated {updated_en}.</p>
+<p class="sub">{_covers(title, "and")}. Updated {updated_en}.</p>
 <aside class="tag-summary" aria-labelledby="summary-en">
 <h2 id="summary-en">In short</h2>
 <ul>

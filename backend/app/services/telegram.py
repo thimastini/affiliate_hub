@@ -15,7 +15,7 @@ from app.store import Db
 from app.store.users import get_setting, put_setting
 
 KEY = "telegram_channel"
-TEST_TEXT = "✅ Teste do Achadinhos Hub: os posts aprovados vão aparecer neste canal."
+TEST_TEXT = "✅ Teste do Grabby: os posts aprovados vão aparecer neste canal."
 _bots: dict[str, str] = {}  # bot token -> @username, asked once per process
 NAME_TTL = 600
 _names: dict[str, tuple[float, dict]] = {}  # chat id -> title and @name, read from Telegram

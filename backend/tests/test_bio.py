@@ -151,13 +151,19 @@ def test_captions_just_point_to_the_bio(client, did):  # noqa: F811
     assert "🛍️ Link no perfil" in texts["video_caption"]
 
 
+def test_legal_pages_name_the_page_and_app_once_when_they_share_a_name():
+    sub = lambda html: re.findall(r'<p class="sub">([^.]*)\.', html)  # noqa: E731
+    assert sub(bio.render_privacy({"title": "Grabby"}, NOW)) == ["Grabby", "Grabby"]
+    assert sub(bio.render_terms({"title": "Achadinhos"}, NOW)) == ["Achadinhos e Grabby", "Achadinhos and Grabby"]
+
+
 def test_legal_pages_are_written_with_the_fixed_owner_and_contact(tmp_path):
     bio.publish({"config": {}, "items": []}, tmp_path, now=datetime(2026, 12, 2, 15, tzinfo=UTC))
     page = (tmp_path / "privacidade" / "index.html").read_text(encoding="utf-8")
     terms = (tmp_path / "termos" / "index.html").read_text(encoding="utf-8")
     assert "Política de privacidade" in page and "LGPD" in page and "Termos de uso" in terms
     assert "mantidos por FID Game Studio" in page and "indicados por FID Game Studio" in terms
-    assert "Achadinhos Hub" in page and "aparece como FID Achadinhos Hub" in page  # app name, and the name reviewers see
+    assert "Grabby" in page and "aparece como Grabby App" in page  # app name, and the name reviewers see
     for html in (page, terms):
         assert "mailto:support@fiders.com.br" in html
 
@@ -198,7 +204,7 @@ def test_privacy_covers_the_hub_app_and_its_connected_accounts():
     html = bio.render_privacy(bio.DEFAULTS, datetime(2026, 12, 2, tzinfo=UTC))
     pt, en = html.split('<section id="en"')
     for section in (pt, en):  # reviewers read the English, so it covers everything the Portuguese does
-        for must in ("Achadinhos Hub", "FID Achadinhos Hub", "FID Game Studio", "Google", "Firebase",
+        for must in ("Grabby", "Grabby App", "FID Game Studio", "Google", "Firebase",
                      "Shopee", "Telegram", "Pinterest", "Instagram", "Facebook", "Threads", "TikTok", "YouTube",
                      "Desconectar", "90", "mailto:support@fiders.com.br"):
             assert must in section, must
@@ -232,7 +238,7 @@ def test_privacy_has_what_youtube_and_google_require():
 
 def test_terms_cover_the_hub_app():
     html = bio.render_terms(bio.DEFAULTS, datetime(2026, 12, 2, tzinfo=UTC))
-    for must in ("Achadinhos Hub", "FID Game Studio", "aprova", "Pinterest", "Facebook", "Threads", "#publi",
+    for must in ("Grabby", "FID Game Studio", "aprova", "Pinterest", "Facebook", "Threads", "#publi",
                  'lang="en"', "Terms of use", "approve each post"):
         assert must in html, must
     for section in html.split('<section id="en"'):  # YouTube Developer Policies III.A.1

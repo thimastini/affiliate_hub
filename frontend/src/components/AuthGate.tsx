@@ -10,7 +10,7 @@ import {
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { api, ApiError, SIGNED_OUT } from "../api/client";
 import { getAuthClient, usingEmulators } from "../lib/firebase";
-import { BrandMark } from "../ui";
+import { BrandMark, Wordmark } from "../ui";
 import { Button } from "./ui/button";
 
 // The emulator's test account (docker-compose.dev.yml lists it in ALLOWED_EMAILS).
@@ -41,7 +41,9 @@ export function SignInScreen(props: {
     <main className="grid min-h-screen place-items-center px-5">
       <div className="w-full max-w-sm rounded-2xl bg-surface p-8 ring-1 ring-line">
         <BrandMark className="text-3xl" />
-        <h1 className="mt-5 font-display text-2xl font-bold">Achadinhos Hub</h1>
+        <h1 className="mt-5 text-2xl">
+          <Wordmark />
+        </h1>
         <p className="mt-1 text-muted">Entre com a sua conta Google para ver os seus rascunhos e resultados.</p>
         {message && (
           <p role="alert" className="mt-5 rounded-lg bg-fail/10 px-3 py-2 text-sm font-medium text-fail">

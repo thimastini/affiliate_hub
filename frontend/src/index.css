@@ -4,51 +4,51 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Light theme: paper and ink, like a printed shelf label. The dark theme (the default) overrides these. */
+/* Light theme: white paper and Tinta ink. The dark theme (the default) overrides these. Palette: docs/brand. */
 :root {
-  --bg: #eef1f5;
+  --bg: #f4f0f6;
   --surface: #ffffff;
-  --raised: #f4f6f9;
-  --border: #d7dde6;
-  --text: #14213d;
-  --muted: #5b6478;
-  --primary: #d9480f; /* coral: actions */
-  --primary-hover: #bf3d0b;
+  --raised: #f8f5fa;
+  --border: #e1d8e6;
+  --text: #1e1033;
+  --muted: #62577a;
+  --primary: #b5176f; /* Framboesa: actions */
+  --primary-hover: #98105c;
   --on-primary: #ffffff;
-  --primary-text: #c2410c;
-  --selected: #e3e9f3;
-  --focus: #d9480f;
+  --primary-text: #a3125f;
+  --selected: #f0e6f0;
+  --focus: #b5176f;
   --success: #12805a;
-  --danger: #c2343a;
-  --tag: #ffd23f;
-  --tag-ink: #14213d;
+  --danger: #b8380f; /* orange-red, so errors don't read as the berry actions */
+  --tag: #ffc93c; /* Prêmio */
+  --tag-ink: #1e1033;
   --warn: #8a5a00;
-  --bubble: #e7f0f8;
-  --chart-grid: #e2e7ef;
+  --bubble: #efe7f3;
+  --chart-grid: #e8e1ec;
   color-scheme: light;
 }
 
-/* Dark theme: a night-market navy, not black. Coral for actions, mint for money, yellow only on the price tag. */
+/* Dark theme: Tinta aubergine, not black. Framboesa for actions, mint for money, Prêmio yellow only on the price tag. */
 .dark {
-  --bg: #0e1524;
-  --surface: #151e31;
-  --raised: #1c2740;
-  --border: #2a3753;
-  --text: #edf1f8;
-  --muted: #98a4bb;
-  --primary: #ff7849;
-  --primary-hover: #ff9268;
-  --on-primary: #1a0e08;
-  --primary-text: #ff9a73;
-  --selected: #24314f;
-  --focus: #ff9268;
+  --bg: #140c22;
+  --surface: #1b1230;
+  --raised: #241942;
+  --border: #35264f;
+  --text: #f4eef9;
+  --muted: #a99cc0;
+  --primary: #f0549b;
+  --primary-hover: #f77bb3;
+  --on-primary: #1e1033;
+  --primary-text: #ff8dc0;
+  --selected: #2e2050;
+  --focus: #ff8dc0;
   --success: #3fd49a;
-  --danger: #ff7b7b;
-  --tag: #ffd23f;
-  --tag-ink: #14213d;
-  --warn: #ffd23f;
-  --bubble: #1d2a45;
-  --chart-grid: #222d45;
+  --danger: #ff8a62;
+  --tag: #ffc93c;
+  --tag-ink: #1e1033;
+  --warn: #ffc93c;
+  --bubble: #241a3c;
+  --chart-grid: #2a1f42;
   color-scheme: dark;
 }
 
@@ -107,6 +107,16 @@ kbd {
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--muted);
+}
+
+/* The Grabby wordmark (ui.tsx Wordmark): the brand file as a mask, painted in the text colour. */
+.wordmark {
+  display: inline-block;
+  flex-shrink: 0;
+  height: 1.45em;
+  aspect-ratio: 518.32 / 187.6;
+  background: currentColor;
+  mask: url("/grabby-wordmark.svg") center / contain no-repeat;
 }
 
 /* Numbers line up in tables and totals. */

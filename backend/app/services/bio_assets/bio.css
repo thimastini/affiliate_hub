@@ -1,4 +1,4 @@
-/* Link-in-bio page. Same identity as the Achadinhos Hub app: night-market navy, coral actions, the yellow price tag. */
+/* Link-in-bio and legal pages. Same identity as the Grabby app (docs/brand): Tinta ink, Framboesa actions, the Prêmio yellow price tag. */
 @font-face {
   font-family: "Display";
   src: url("display.woff2") format("woff2");
@@ -13,29 +13,29 @@
 }
 
 :root {
-  --bg: #eef1f5;
+  --bg: #f4f0f6;
   --card: #ffffff;
-  --line: #d7dde6;
-  --text: #14213d;
-  --muted: #5b6478;
-  --coral: #d9480f;
-  --on-coral: #ffffff;
-  --coral-text: #c2410c;
-  --tag: #ffd23f;
-  --tag-ink: #14213d;
+  --line: #e1d8e6;
+  --text: #1e1033;
+  --muted: #62577a;
+  --accent: #b5176f;
+  --on-accent: #ffffff;
+  --accent-text: #a3125f;
+  --tag: #ffc93c;
+  --tag-ink: #1e1033;
   --new: #12805a;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e1524;
-    --card: #151e31;
-    --line: #2a3753;
-    --text: #edf1f8;
-    --muted: #98a4bb;
-    --coral: #ff7849;
-    --on-coral: #1a0e08;
-    --coral-text: #ff9a73;
+    --bg: #140c22;
+    --card: #1b1230;
+    --line: #35264f;
+    --text: #f4eef9;
+    --muted: #a99cc0;
+    --accent: #f0549b;
+    --on-accent: #1e1033;
+    --accent-text: #ff8dc0;
     --new: #3fd49a;
     color-scheme: dark;
   }
@@ -62,37 +62,20 @@ main {
   padding: max(1.75rem, env(safe-area-inset-top)) 1rem max(2rem, env(safe-area-inset-bottom));
 }
 :focus-visible {
-  outline: 2px solid var(--coral);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 10px;
 }
 
-/* Header: the monogram is a little price tag, punched hole and all. */
+/* Header: the Grabby claw on its berry tile (assets/icon.svg). */
 .top {
   text-align: center;
 }
 .mono {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 4.25rem;
-  height: 3rem;
-  padding-left: 0.9rem;
-  background: var(--tag);
-  color: var(--tag-ink);
-  font: 800 1.7rem/1 "Display", ui-sans-serif, system-ui, sans-serif;
-  clip-path: polygon(0.9rem 0, 100% 0, 100% 100%, 0.9rem 100%, 0 50%);
-}
-.mono::before {
-  content: "";
-  position: absolute;
-  left: 0.75rem;
-  top: 50%;
-  width: 0.4rem;
-  height: 0.4rem;
-  border-radius: 50%;
-  background: var(--bg);
-  transform: translateY(-50%);
+  display: inline-block;
+  width: 4rem;
+  height: 4rem;
+  vertical-align: middle;
 }
 h1 {
   margin: 0.75rem 0 0.25rem;
@@ -131,7 +114,7 @@ h1 {
   text-decoration: none;
 }
 .group:hover {
-  border-color: var(--coral);
+  border-color: var(--accent);
 }
 
 /* Search: the reason most people land here is "achado nº 42" in a caption. */
@@ -154,11 +137,11 @@ h1 {
   transition: border-color 0.15s;
 }
 .field:focus-within {
-  border-color: var(--coral);
+  border-color: var(--accent);
 }
 .field svg {
   flex: none;
-  color: var(--coral-text);
+  color: var(--accent-text);
 }
 .field input {
   flex: 1;
@@ -226,7 +209,7 @@ h1 {
   transition: border-color 0.15s, transform 0.15s;
 }
 .item a:hover {
-  border-color: var(--coral);
+  border-color: var(--accent);
 }
 .item a:active {
   transform: scale(0.99);
@@ -299,8 +282,8 @@ h1 {
   align-self: center;
   padding: 0.55rem 0.85rem;
   border-radius: 10px;
-  background: var(--coral);
-  color: var(--on-coral);
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 750;
   font-size: 0.9rem;
 }
@@ -308,9 +291,9 @@ h1 {
 /* The item someone came for (#n42, or an exact number search) stands out. */
 .item:target a,
 .item.hit a {
-  border-color: var(--coral);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--coral) 30%, transparent);
-  background: color-mix(in oklab, var(--coral) 9%, var(--card));
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 30%, transparent);
+  background: color-mix(in oklab, var(--accent) 9%, var(--card));
 }
 
 .none,
@@ -370,20 +353,12 @@ main.legal {
   font: 750 1.05rem/1 "Display", ui-sans-serif, system-ui, sans-serif;
 }
 .brand .mono {
-  width: 2.6rem;
+  width: 1.85rem;
   height: 1.85rem;
-  padding-left: 0.55rem;
-  font-size: 1.05rem;
-  clip-path: polygon(0.55rem 0, 100% 0, 100% 100%, 0.55rem 100%, 0 50%);
-}
-.brand .mono::before {
-  left: 0.45rem;
-  width: 0.28rem;
-  height: 0.28rem;
 }
 .back {
   font-size: 0.9rem;
-  color: var(--coral-text);
+  color: var(--accent-text);
 }
 
 /* Language switch: plain links (the page runs no scripts), stuck to the top while reading. */
@@ -411,8 +386,8 @@ main.legal {
 }
 .legal .tab-pt,
 .legal:has(#en:target, #en :target) .tab-en {
-  background: var(--coral);
-  color: var(--on-coral);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .legal:has(#en:target, #en :target) .tab-pt {
   background: none;
@@ -448,7 +423,7 @@ main.legal {
   margin: 0.6rem 0;
 }
 .legal a {
-  color: var(--coral-text);
+  color: var(--accent-text);
 }
 .legal ul {
   margin: 0.6rem 0;
@@ -458,7 +433,7 @@ main.legal {
   margin: 0.45rem 0;
 }
 .legal li::marker {
-  color: var(--coral);
+  color: var(--accent);
 }
 .legal code {
   padding: 0.05em 0.4em;
@@ -552,7 +527,7 @@ main.legal {
   }
   .legal .index a:hover {
     color: var(--text);
-    border-left-color: var(--coral);
+    border-left-color: var(--accent);
   }
 }
 

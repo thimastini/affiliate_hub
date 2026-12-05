@@ -28,12 +28,12 @@ The hub uploads videos to YouTube through our own Google Cloud project. Since No
 ## Setting up the Google Cloud project
 
 1. **Channel:** sign in to YouTube with the account that owns the channel. Create the channel if the account has none.
-2. **Project:** at <https://console.cloud.google.com/>, create a project (for example "FID Achadinhos Hub").
+2. **Project:** at <https://console.cloud.google.com/>, create a project (for example "Grabby App").
 3. **API:** in **APIs & Services → Library**, enable **YouTube Data API v3**.
 4. **Consent screen:** in **Google Auth Platform** (OAuth consent screen):
-   - **Branding:** app name "FID Achadinhos Hub", your support email, and the home page, privacy and terms links: `https://achados.fiders.com.br/`, `/privacidade/`, `/termos/`.
+   - **Branding:** app name "Grabby App", your support email, and the home page, privacy and terms links: `https://achados.fiders.com.br/`, `/privacidade/`, `/termos/`.
    - **Audience:** External. Then click **Publish app** so the status is **In production**. In "Testing", Google ends the login after 7 days.
-   - Google won't verify the app for this personal use; at login you'll see "Google hasn't verified this app". Click **Advanced → Go to FID Achadinhos Hub**.
+   - Google won't verify the app for this personal use; at login you'll see "Google hasn't verified this app". Click **Advanced → Go to Grabby App**.
 5. **OAuth client:** in **Clients**, create one of type **Web application**, with the authorized redirect URI `https://hub.fiders.com.br/api/youtube/callback`. Note the **client ID** and **client secret**.
 6. **Keys on the server:** run the command below. It restarts the app.
 7. **Connect:** in Ajustes → Integrações → YouTube, click **Conectar YouTube**, pick the channel's account, and allow both permissions (upload videos, see your channel). Ajustes then shows the channel's name.

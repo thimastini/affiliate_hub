@@ -12,15 +12,15 @@ This repo is public. Keep secrets (keys, tokens, client secrets) and personal da
 
 **What the hub is now:** since 2026-12-02 the hub is a multi-user service, not a personal tool. Each person signs in with Google and gets their own separate drafts, settings and connected accounts. Today that's three approved creators (the owner and two family members); opening it to the public may come later. Every form filled in before this date described a personal tool ("only I use it"). Re-applications must describe the multi-user service and how each person connects their own account.
 
-**Names (since 2026-12-02):**
+**Names (since 2026-12-05):**
 
 | Name | Used for |
 |---|---|
-| Achadinhos Hub | our app: its screens, page title and how the privacy policy and terms refer to it |
+| Grabby | our app and the @grabbybr channels: its screens, page title and how the privacy policy and terms refer to it ([brand guide](brand/README.md)) |
 | FID Game Studio | the company: who runs the app and the deals page (the LGPD controller), business portfolios, developer accounts |
-| FID Achadinhos Hub | the app as registered on each platform (Pinterest, Meta, TikTok, Google); the privacy policy says the app appears under this name |
+| Grabby App | the app as registered on each platform (Pinterest, Meta, TikTok, Google); the privacy policy says the app appears under this name |
 
-Two settings still carry older names and need renaming in their consoles: the Meta business portfolio (to FID Game Studio) and the Firebase Google sign-in public name (to Achadinhos Hub).
+Settings that still carry older names and need renaming in their consoles: the app itself on Pinterest, TikTok, Meta and the Google consent screen (FID Achadinhos Hub → Grabby App, so it matches the privacy policy), the Meta business portfolio (to FID Game Studio) and the Firebase Google sign-in public name (to Grabby).
 
 **Shared links used in every form:**
 
@@ -34,11 +34,11 @@ Two settings still carry older names and need renaming in their consoles: the Me
 
 | Platform | App | Status (2026-12-02) | How-to |
 |---|---|---|---|
-| Pinterest | FID Achadinhos Hub | **Trial access denied** | [11-pinterest-setup.md](11-pinterest-setup.md) |
-| TikTok | FID Achadinhos Hub (app `7714618899878430726`) | Sandbox; not submitted (as a personal tool it couldn't pass the audit; as a multi-user service it now can apply) | [12-tiktok-setup.md](12-tiktok-setup.md) |
-| Meta (Instagram) | FID Achadinhos Hub (app `1010313608263542`) | Development mode, Standard Access, no review needed | [13-instagram-setup.md](13-instagram-setup.md) |
+| Pinterest | FID Achadinhos Hub (rename to Grabby App) | **Trial access denied** | [11-pinterest-setup.md](11-pinterest-setup.md) |
+| TikTok | FID Achadinhos Hub, rename to Grabby App (app `7714618899878430726`) | Sandbox; not submitted (as a personal tool it couldn't pass the audit; as a multi-user service it now can apply) | [12-tiktok-setup.md](12-tiktok-setup.md) |
+| Meta (Instagram) | FID Achadinhos Hub, rename to Grabby App (app `1010313608263542`) | Development mode, Standard Access, no review needed | [13-instagram-setup.md](13-instagram-setup.md) |
 | Meta (Threads) | same app, Threads use case | In code (2026-12-02); use case not yet added | [Threads](#threads) below |
-| Google Cloud (YouTube) | FID Achadinhos Hub | Consent screen "In production", unverified | [14-youtube-setup.md](14-youtube-setup.md) |
+| Google Cloud (YouTube) | FID Achadinhos Hub (rename to Grabby App) | Consent screen "In production", unverified | [14-youtube-setup.md](14-youtube-setup.md) |
 | Firebase | project `fid-affiliate-hub` | Live: Google sign-in for the hub | — |
 
 **What each person sets up in Ajustes → Integrações (since 2026-12-02):** every tab shows numbered steps.
@@ -103,7 +103,7 @@ The privacy policy and terms were updated the same day: no "limited to approved 
 - **Per-person Pinterest login (done in code, 2026-12-02):** each person clicks "Conectar Pinterest" in Ajustes, signs in with their own account (OAuth) and picks a board. Before it works, register the redirect URI `https://hub.fiders.com.br/api/pinterest/callback` on the app and put `PINTEREST_APP_ID`/`PINTEREST_APP_SECRET` on the server ([11-pinterest-setup.md](11-pinterest-setup.md)). Scopes requested: `boards:read`, `boards:write`, `pins:read`, `pins:write`, `user_accounts:read`. Pinterest's Standard access requires a demo video of exactly this sign-in.
 - **Form answers:** describe the multi-user service, not "Personal API access". Who gets access: approved creators (access is currently limited to them, three today; possibly the public later), each connecting and posting only to their own Pinterest account.
 - **Privacy policy:** add a section for the hub app, in English or bilingual. It should:
-  - name FID Achadinhos Hub and who runs it;
+  - name Grabby App and who runs it;
   - cover the hub's users: Google sign-in (name and email), and their drafts and settings stored in Google Firestore (São Paulo region);
   - say each person's Pinterest account is used only for that person, via OAuth;
   - list what it stores and why (the access token, the board list, the IDs of pins it created) and that it is kept on our server and never shared or sold;

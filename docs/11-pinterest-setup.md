@@ -20,7 +20,7 @@ When a draft's time comes, the hub also posts it to the person's Pinterest:
 
 ## 1. The Pinterest app (once, by the hub's owner)
 
-1. At <https://developers.pinterest.com/apps/>, with a Pinterest **business** account, the app is "FID Achadinhos Hub".
+1. At <https://developers.pinterest.com/apps/>, with a Pinterest **business** account, the app is "Grabby App" (registered as "FID Achadinhos Hub" until renamed).
 2. **Redirect URI:** add `https://hub.fiders.com.br/api/pinterest/callback`.
 3. **Access:** the app needs Trial access before any call works, Standard access to post outside the sandbox. The first Trial request was denied on 2026-12-02; see [15-platform-apps.md](15-platform-apps.md#pinterest) for what to fix before re-applying.
 

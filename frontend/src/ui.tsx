@@ -27,13 +27,14 @@ export function PriceTag({ value, size = "text-5xl", hole }: { value: number | s
   );
 }
 
-/** The app's mark: the "A" on a little price tag, the same monogram as the public deals page. */
-export function BrandMark({ className, hole = "var(--surface)" }: { className?: string; hole?: string }) {
-  return (
-    <span className={cn("price-tag shrink-0", className)} style={{ "--hole-bg": hole } as React.CSSProperties} aria-hidden>
-      A
-    </span>
-  );
+/** The app's mark: the Grabby claw on its berry tile, the same file as the favicon (docs/brand). */
+export function BrandMark({ className }: { className?: string }) {
+  return <img src="/favicon.svg" alt="" className={cn("size-[1.6em] shrink-0", className)} />;
+}
+
+/** The Grabby wordmark in the current text colour. It is custom lettering, so it's drawn from the file, never typed. */
+export function Wordmark({ className }: { className?: string }) {
+  return <span role="img" aria-label="Grabby" className={cn("wordmark", className)} />;
 }
 
 const widths = { wide: "max-w-[140rem]", medium: "max-w-[100rem]", narrow: "max-w-6xl" };

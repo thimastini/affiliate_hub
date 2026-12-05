@@ -141,4 +141,4 @@ Grabby talks like **a friend who picked this for you**, not a narrator describin
 - **Search neighbours:** the **Grabby Awards** (the "Grabbys") are a Chicago award for gay adult video, run by GRAB Magazine. Searches for the bare name can surface adult content. Always use the full handle **@grabbybr**, and don't use #grabby as a hashtag.
 - **Name similarity:** Grab, the superapp, is a different market and colour (green), but keep Grabby away from green.
 - **Handles:** confirm that @grabbybr is free on every platform before announcing.
-- **The hub app** still uses its old name and coral theme. Renaming it is a separate step.
+- **Platform app names:** the hub, the deals page and the legal pages now use Grabby, and the policy says the app appears as **Grabby App** on connected platforms. Rename the app from "FID Achadinhos Hub" to "Grabby App" in the Pinterest, TikTok, Meta and Google consoles so the policy stays true ([15-platform-apps.md](../15-platform-apps.md)).
