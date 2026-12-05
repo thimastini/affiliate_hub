@@ -651,20 +651,21 @@ def render_affiliates(cfg: dict) -> str:
 <li><h3>O Grabby garimpa</h3><p>Busca ofertas da Shopee nas categorias que você escolher e fica só com produtos bem avaliados e que já venderam. Ordena por nota, vendas, desconto e comissão.</p></li>
 <li><h3>Escreve o post</h3><p>Para cada achado, um texto no tom de cada rede, com foto, preço, o seu link de afiliado e #publi.</p></li>
 <li><h3>Você aprova</h3><p>Leia, edite ou descarte. Nada é publicado sem o seu ok.</p></li>
-<li><h3>Publica</h3><p>Nos horários que você definir, o post sai nas redes conectadas e entra na sua página de achadinhos.</p></li>
+<li><h3>Publica</h3><p>Nos horários que você definir, o post sai nas redes que você conectou.</p></li>
 </ol>
 </section>
 
 <section class="networks" aria-labelledby="redes">
 <h2 id="redes">Nas redes que você já usa</h2>
 <ul class="names">{names}</ul>
-<p class="note">Cada post sai no formato da rede. No TikTok, ele chega como rascunho ou post privado para você revisar no app. Algumas plataformas ainda estão aprovando o Grabby: quando você pedir acesso, dizemos quais já funcionam para a sua conta.</p>
+<p class="note">Cada post sai no formato da rede. No TikTok, ele chega como rascunho ou post privado para você revisar no app. Algumas plataformas ainda não liberaram o Grabby para todas as contas: quando você pedir acesso, dizemos quais já funcionam para a sua.</p>
 </section>
 
 <section class="linkpage" aria-labelledby="pagina">
 <div class="linkpage-text">
 <h2 id="pagina">Sua página de achadinhos</h2>
 <p>Uma página com os seus achados, cada um com o seu link. Coloque na bio: quem viu o post acha o produto pelo nome ou pelo número. Ela leva o seu nome, não o do Grabby.</p>
+<p>Estamos liberando a página aos poucos: quando você pedir acesso, dizemos se ela já vale para a sua conta.</p>
 </div>
 <div class="mini" role="img" aria-label="Exemplo de página de achadinhos com três produtos numerados e seus preços.">
 <p class="mini-top"><span class="mini-tag">S</span>Seus achadinhos</p>
