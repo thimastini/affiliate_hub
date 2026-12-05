@@ -177,6 +177,21 @@ def test_legal_pages_are_written_with_the_fixed_owner_and_contact(tmp_path):
         assert "mailto:support@fiders.com.br" in html
 
 
+@pytest.mark.parametrize("title", ["Grabby", "Achadinhos da Ana"])
+def test_affiliate_landing_page_is_grabbys_own_and_holds_the_csp(tmp_path, title):
+    bio.publish({"config": {"title": title}, "items": []}, tmp_path, now=NOW)
+    page = (tmp_path / "afiliados" / "index.html").read_text(encoding="utf-8")
+    assert (tmp_path / "assets" / "afiliados.css").is_file() and (tmp_path / "assets" / "grabby-afiliados.svg").is_file()
+    assert 'alt="Grabby para afiliados"' in page
+    assert title == "Grabby" or title not in page  # the owner's page title never shows here
+    assert f"mailto:{bio.CONTACT_EMAIL}?subject=" in page
+    assert "hub.fiders" not in page  # the hub is tailnet-only
+    # the Caddy CSP allows no inline style or script, and no handlers
+    assert not re.search(r"style=|<style|<script|\son\w+=", page)
+    # the bridge links Grabby's own deals page only when the root page is Grabby's
+    assert ('<a href="../">Ver os achados</a>' in page) == (title == "Grabby")
+
+
 def test_owner_and_contact_are_no_longer_settings(client):
     """Fixed in code (FID Game Studio); old saved values or old clients sending them change nothing."""
     body = {"title": "A", "subtitle": "", "whatsapp_url": "", "telegram_url": "", "public_url": "https://a.b",

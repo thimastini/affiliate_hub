@@ -585,6 +585,123 @@ def render_terms(cfg: dict, now: datetime) -> str:
 </section>""")
 
 
+NETWORKS = ("Telegram", "Pinterest", "Instagram", "Facebook", "Threads", "TikTok", "YouTube")
+JOIN_SUBJECT = "Quero usar o Grabby"
+# The claw without its cable (the page draws the cable from the top edge): knuckle, ring and ball from the symbol.
+CLAW = (
+    '<svg class="claw" viewBox="0 56 256 172" aria-hidden="true">'
+    '<path fill="#fff" d="M113 62h30a9 9 0 0 1 9 9v8a9 9 0 0 1 -9 9h-30a9 9 0 0 1 -9 -9v-8a9 9 0 0 1 9 -9Z"/>'
+    '<path fill="#fff" d="M90.91 225.75A79 79 0 1 1 165.09 225.75A12 12 0 0 1 153.82 204.56A55 55 0 1 0 102.18 204.56'
+    'A12 12 0 0 1 90.91 225.75Z"/><circle fill="#FFC93C" cx="128" cy="164" r="30"/></svg>'
+)
+
+
+def render_affiliates(cfg: dict) -> str:
+    """Grabby para afiliados: the public page where affiliates learn what Grabby does and ask to join. It's
+    Grabby's own page whatever the owner's link page is called, and it never links the hub (tailnet-only)."""
+    join = f"mailto:{CONTACT_EMAIL}?subject={JOIN_SUBJECT.replace(' ', '%20')}"
+    proof = "O @grabbybr é feito com o Grabby."
+    if _is_grabby(cfg["title"]):
+        proof += ' <a href="../">Ver os achados</a>'
+    names = "".join(f"<li>{n}</li>" for n in NETWORKS)
+    return f"""<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grabby para afiliados: a gente garimpa, você publica</title>
+<meta name="description" content="Para afiliados da Shopee: o Grabby encontra ofertas, escreve os posts com o seu link e publica nas suas redes depois que você aprova.">
+<meta name="theme-color" content="#1E1033">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta property="og:title" content="Grabby para afiliados">
+<meta property="og:description" content="A gente garimpa, você publica.">
+<link rel="icon" href="../assets/grabby.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../{_asset("afiliados.css")}">
+</head>
+<body>
+<header class="bar">
+<img class="lockup" src="../{_asset("grabby-afiliados.svg")}" alt="Grabby para afiliados" width="273" height="52">
+<a class="bar-join" href="{join}">Pedir acesso</a>
+</header>
+<main>
+<section class="hero">
+<div class="pitch">
+<h1>A gente garimpa, você publica.</h1>
+<p class="lede">Para afiliados da Shopee. O Grabby encontra ofertas boas em todas as categorias, escreve os posts com o seu link de afiliado e publica nas suas redes depois que você aprova.</p>
+<a class="join" href="{join}">Pedir acesso por e-mail</a>
+</div>
+<div class="art">
+<span class="cable" aria-hidden="true"></span>
+{CLAW}
+<figure class="post" role="img" aria-label="Exemplo de post pronto: garrafa térmica de 1 litro por R$ 39,90, com texto, link de afiliado e #publi, esperando aprovação para Telegram, Instagram e Pinterest.">
+<figcaption>Exemplo de post pronto</figcaption>
+<div class="post-head"><span class="post-name">Garrafa térmica 1 L, aço inox</span><span class="price"><small>R$</small>39<small>,90</small></span></div>
+<p class="post-text">Garrafa térmica de 1 L em aço inox, com tampa que trava ☕<br>De R$ 69,90 por R$ 39,90<br>Pegou? <span class="post-link">s.shopee.com.br/seu-link</span><br>#publi</p>
+<p class="post-to">Vai para Telegram, Instagram e Pinterest</p>
+<div class="post-actions"><span class="approve">Aprovar</span><span class="edit">Editar</span></div>
+</figure>
+</div>
+</section>
+
+<section class="steps" aria-labelledby="como">
+<h2 id="como">Como funciona</h2>
+<ol>
+<li><h3>O Grabby garimpa</h3><p>Busca ofertas da Shopee nas categorias que você escolher e fica só com produtos bem avaliados e que já venderam. Ordena por nota, vendas, desconto e comissão.</p></li>
+<li><h3>Escreve o post</h3><p>Para cada achado, um texto no tom de cada rede, com foto, preço, o seu link de afiliado e #publi.</p></li>
+<li><h3>Você aprova</h3><p>Leia, edite ou descarte. Nada é publicado sem o seu ok.</p></li>
+<li><h3>Publica</h3><p>Nos horários que você definir, o post sai nas redes conectadas e entra na sua página de achadinhos.</p></li>
+</ol>
+</section>
+
+<section class="networks" aria-labelledby="redes">
+<h2 id="redes">Nas redes que você já usa</h2>
+<ul class="names">{names}</ul>
+<p class="note">Cada post sai no formato da rede. No TikTok, ele chega como rascunho ou post privado para você revisar no app. Algumas plataformas ainda estão aprovando o Grabby: quando você pedir acesso, dizemos quais já funcionam para a sua conta.</p>
+</section>
+
+<section class="linkpage" aria-labelledby="pagina">
+<div class="linkpage-text">
+<h2 id="pagina">Sua página de achadinhos</h2>
+<p>Uma página com os seus achados, cada um com o seu link. Coloque na bio: quem viu o post acha o produto pelo nome ou pelo número. Ela leva o seu nome, não o do Grabby.</p>
+</div>
+<div class="mini" role="img" aria-label="Exemplo de página de achadinhos com três produtos numerados e seus preços.">
+<p class="mini-top"><span class="mini-tag">S</span>Seus achadinhos</p>
+<ol>
+<li><span class="mini-n">12</span><span class="mini-name">Garrafa térmica 1 L</span><span class="mini-price">R$ 39,90</span></li>
+<li><span class="mini-n">11</span><span class="mini-name">Organizador de gaveta</span><span class="mini-price">R$ 24,90</span></li>
+<li><span class="mini-n">10</span><span class="mini-name">Fone sem fio</span><span class="mini-price">R$ 89,90</span></li>
+</ol>
+</div>
+</section>
+
+<section class="nots" aria-labelledby="nao">
+<h2 id="nao">O que o Grabby não faz</h2>
+<ul>
+<li><strong>Não promete ganhos.</strong> A comissão depende das suas vendas e das regras da Shopee.</li>
+<li><strong>Não publica sem você.</strong> Cada post espera a sua aprovação.</li>
+<li><strong>Não esconde a publicidade.</strong> Todo post leva #publi ou “link de afiliado”.</li>
+<li><strong>Não é da Shopee.</strong> O Grabby é independente e usa o seu próprio link do programa de afiliados.</li>
+</ul>
+</section>
+
+<section class="ask" id="entrar" aria-labelledby="pedir">
+<h2 id="pedir">Quer usar o Grabby?</h2>
+<p>Você precisa ser afiliado da Shopee. Mande um e-mail e respondemos com os próximos passos.</p>
+<a class="join" href="{join}">Pedir acesso por e-mail</a>
+<p class="proof">{proof}</p>
+</section>
+</main>
+<footer class="foot">
+<p>Grabby é mantido por {_e(OWNER)}. Fale conosco em <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>.</p>
+<p><a href="../privacidade/">Privacidade</a> <a href="../termos/">Termos</a></p>
+</footer>
+</body>
+</html>
+"""
+
+
 def _write(path: Path, data: str | bytes) -> None:
     """Atomic: the page is never half-written while Caddy serves it."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -596,7 +713,7 @@ def _write(path: Path, data: str | bytes) -> None:
 def publish(data: dict, out_dir: Path, static_dir: Path | None = None, now: datetime | None = None) -> dict[str, int]:
     now = now or now_utc()
     cfg = {**DEFAULTS, **data["config"]}
-    for name in ("bio.css", "bio.js", "icon.svg", "grabby.svg"):
+    for name in ("bio.css", "bio.js", "icon.svg", "grabby.svg", "afiliados.css", "grabby-afiliados.svg"):
         _write(out_dir / "assets" / name, (ASSETS / name).read_bytes())
     fonts = static_dir / "assets" if static_dir else None
     for target, prefix in FONTS.items():
@@ -605,6 +722,7 @@ def publish(data: dict, out_dir: Path, static_dir: Path | None = None, now: date
             shutil.copyfile(found[0], out_dir / "assets" / target)
     _write(out_dir / "privacidade" / "index.html", render_privacy(cfg, now))
     _write(out_dir / "termos" / "index.html", render_terms(cfg, now))
+    _write(out_dir / "afiliados" / "index.html", render_affiliates(cfg))
     counts = {}
     for channel, page in PAGES.items():
         entries = items(data, channel, now)

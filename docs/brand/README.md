@@ -35,7 +35,7 @@ Grabby is a **branded house**, like Shopee and Shopee Afiliados, or iFood and iF
 | **Personality** | Esperto, brincalhão, confiável, rápido | Esperto, prático, confiável, rápido |
 | **Colour leads** | Light screens; the Prêmio yellow carries the energy on price tags | Ink screens; Framboesa for actions; yellow only on prices |
 | **Lockup** | `grabby-horizontal` | `grabby-afiliados-horizontal` |
-| **Where** | @grabbybr on every network, Grabby's own link page, deal posts | The hub, a future affiliate landing page, onboarding, a "Seja afiliado" highlight on @grabbybr |
+| **Where** | @grabbybr on every network, Grabby's own link page, deal posts | The hub, the affiliate landing page (`/afiliados/`), onboarding, a "Seja afiliado" highlight on @grabbybr |
 
 **What it is not, on either side:** a get-rich promise, spam, fake urgency, or anything that looks official from Shopee or Mercado Livre. "Grabby" means quick hands that grab the good deal, not greed.
 
@@ -155,6 +155,7 @@ The research is in [08-voice-and-tone.md](../08-voice-and-tone.md), and the per-
 | @grabbybr profiles | Público | `social/grabby-avatar-1080.png` as the profile picture; banners from `social/grabby-horizontal-1200.png` or the reversed version on Tinta |
 | @grabbybr posts and videos | Público | The curator voice; `-reversed` horizontal lockup on Tinta for video end cards |
 | Grabby's own link page | Público | Set its title to **Grabby** in Ajustes and the page shows the claw tile and favicon |
+| Affiliate landing page (`/afiliados/` on the deals site) | Afiliados | Ink page, `grabby-afiliados` lockup, the claw hanging from the top edge holding a sample post; "Pedir acesso" opens an e-mail to support. Never links the hub. Written by `bio.publish()` (`render_affiliates`, `bio_assets/afiliados.css`) |
 | The hub | Afiliados | Claw tile plus "grabby para afiliados" in the sidebar and sign-in screen; tab and home-screen icon from `web/` |
 | Privacy policy and terms | Both, by name | The text names Grabby and "Grabby App". The header shows the page they're reached from. |
 | Another affiliate's link page | **The affiliate** | Their title and initial on the yellow tag, in the Grabby palette. No Grabby logo. |
@@ -163,7 +164,6 @@ The research is in [08-voice-and-tone.md](../08-voice-and-tone.md), and the per-
 **Ideas for growing the system:**
 - **Motion:** for a 1.5 s end card or the hub's "published" moment, the claw drops, closes on the ball and lifts.
 - **Pattern:** the ball becomes a dot pattern in Prêmio on Tinta, for covers and stories.
-- **Affiliate landing page:** the affiliate face needs a public page where affiliates can learn about Grabby and ask to join. The hub itself is only reachable on the private network. Not built.
 - **Link page:** an optional, discreet "feito com Grabby" footer, only if affiliates opt in. Not built.
 
 ![In use](board/slide-04.png)
