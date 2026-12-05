@@ -15,8 +15,8 @@
     "app-icon",
     "sticker",
     "tshirt",
-    "tote",
-    "badge"
+    "cup",
+    "signage"
   ],
   "nav": [
     "Achadinhos",
@@ -44,13 +44,14 @@
         "The prize can't fall out: the opening is narrower than the ball",
         "Berry, ink and a yellow prize: owned in a feed full of Shopee orange and Pinterest red",
         "Custom wordmark built from one bowl and one stem: friendly, round, and nobody else's"
-      ]
+      ],
+      "avatar": "logo/grabby-avatar-circle.svg"
     }
   ],
   "recommendation": "Use the berry avatar on every platform under @grabbybr, the horizontal lockup on banners and video end cards, and the claw alone where space is tight.",
   "next_steps": [
     "Upload the avatar to every @grabbybr profile",
     "Add the end card and pin templates",
-    "Run an INPI trademark search for GRABBY (classes 35 and 9)"
+    "Run an INPI trademark search for GRABBY in the classes your agent or lawyer confirms"
   ]
 }

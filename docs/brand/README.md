@@ -37,6 +37,7 @@ sources:
 | Symbol, small cut | `logo/grabby-symbol-small.svg` | Anything 32 px or smaller (thicker ring, bigger ball) |
 | Wordmark | `logo/grabby-wordmark.svg` | Where the claw already appears nearby |
 | **Social avatar** | `social/grabby-avatar-1080.png` (`logo/grabby-avatar.svg`) | **The profile picture on every platform** |
+| Avatar preview (circle) | `logo/grabby-avatar-circle.svg` | Mockups and previews; upload the square PNG instead |
 | App icon / favicon | `logo/grabby-app-icon.svg`, `web/` | The bio page, PWA, browser tabs |
 
 Each version has these colour variants:
@@ -136,7 +137,8 @@ Grabby talks like **a friend who picked this for you**, not a narrator describin
 
 ## 8. Open items
 
-- **Trademark:** no Brazilian "Grabby" brand turned up in a web search, but that isn't clearance. Run an **INPI** search for GRABBY (classes 35 and 9) before printing anything. Some US marks use the name (a dead carrying-handle mark, a wall anchor, and a 2021 software/marketplace filing whose owner wasn't visible).
+- **Trademark:** no Brazilian "Grabby" brand turned up in a web search, but that isn't clearance. Run an **INPI** search for GRABBY before printing anything, in the classes a trademark agent or lawyer confirms (advertising, online content, and software if the hub carries the name). Some US marks use the name (a dead carrying-handle mark, a wall anchor, and a 2021 software/marketplace filing whose owner wasn't visible).
+- **Search neighbours:** the **Grabby Awards** (the "Grabbys") are a Chicago award for gay adult video, run by GRAB Magazine. Searches for the bare name can surface adult content. Always use the full handle **@grabbybr**, and don't use #grabby as a hashtag.
 - **Name similarity:** Grab, the superapp, is a different market and colour (green), but keep Grabby away from green.
 - **Handles:** confirm that @grabbybr is free on every platform before announcing.
 - **The hub app** still uses its old name and coral theme. Renaming it is a separate step.
