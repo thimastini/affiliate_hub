@@ -77,7 +77,7 @@ Form at <https://developers.pinterest.com/apps/connect/>, submitted 2026-12-02. 
 | Audience | Creators |
 | Reads Pins and/or Boards data | Yes, mine |
 
-App purpose, as typed. It doesn't name hub.fiders.com.br: the hub is reachable only on the owner's tailnet, so reviewers couldn't open it. App icon: `docs/assets/app-icon-1024.png`.
+App purpose, as typed. It doesn't name hub.fiders.com.br: the hub is reachable only on the owner's tailnet, so reviewers couldn't open it. App icon: [`docs/brand/web/grabby-app-icon-1024.png`](brand/web/grabby-app-icon-1024.png).
 
 > Achadinhos Hub is a web app by FID Game Studio that helps content creators in Brazil publish product-recommendation Pins to their own Pinterest boards.
 >

@@ -55,6 +55,7 @@ Grabby is a **branded house**, like Shopee and Shopee Afiliados, or iFood and iF
 | **Social avatar** | `social/grabby-avatar-1080.png` (`logo/grabby-avatar.svg`) | **The profile picture on every @grabbybr profile** |
 | Avatar preview (circle) | `logo/grabby-avatar-circle.svg` | Mockups and previews; upload the square PNG instead |
 | App icon / favicon | `logo/grabby-app-icon.svg`, `web/` | The hub's tab and home-screen icon |
+| App icon for the platform consoles | `web/grabby-app-icon-1024.png` | The icon uploaded to the Pinterest, Meta, TikTok and Google apps |
 
 Each version has these colour variants:
 
