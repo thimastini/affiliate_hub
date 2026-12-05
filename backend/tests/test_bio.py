@@ -151,6 +151,15 @@ def test_captions_just_point_to_the_bio(client, did):  # noqa: F811
     assert "🛍️ Link no perfil" in texts["video_caption"]
 
 
+def test_grabbys_own_page_wears_the_claw_and_other_pages_their_own_initial():
+    own = bio.render({**bio.DEFAULTS, "title": "Grabby"}, "instagram", [], NOW)
+    other = bio.render({**bio.DEFAULTS, "title": "Achados da Bia"}, "instagram", [], NOW)
+    assert 'class="mono claw" src="assets/grabby.svg?v=' in own and 'href="assets/grabby.svg"' in own
+    assert '<span class="mono" aria-hidden="true">A</span>' in other and "grabby.svg" not in other
+    legal = bio.render_terms({"title": "Grabby"}, NOW)
+    assert 'class="mono claw" src="../assets/grabby.svg?v=' in legal
+
+
 def test_legal_pages_name_the_page_and_app_once_when_they_share_a_name():
     sub = lambda html: re.findall(r'<p class="sub">([^.]*)\.', html)  # noqa: E731
     assert sub(bio.render_privacy({"title": "Grabby"}, NOW)) == ["Grabby", "Grabby"]

@@ -67,6 +67,95 @@ def wordmark_only(fill):
     return w, h, group(WP, fill, 8, 8 + WM_TOP, K)
 
 
+# ---------- "para afiliados" descriptor: same bowl-and-stem system, lighter stroke ----------
+DS = 20                      # descriptor stroke (about half the wordmark weight once scaled)
+DRO, DRI = 50, 50 - DS       # bowl ring
+DC = DS / 2                  # round terminal radius
+
+
+def d_stem(x, top, bottom, round_top=True, round_bottom=True):
+    """A stem with round or flat ends (flat where it joins a bowl at the x-height)."""
+    p = rect(x, top + (DC if round_top else 0), DS, bottom - top - (DC if round_top else 0) - (DC if round_bottom else 0))
+    caps = []
+    if round_top:
+        caps.append(disc(x + DC, top + DC, DC))
+    if round_bottom:
+        caps.append(disc(x + DC, bottom - DC, DC))
+    return [p] + caps
+
+
+def d_ring(cx):
+    from build import ring
+    return ring(cx, -50, DRO, DRI)
+
+
+def descriptor():
+    """'para afiliados' at x-height 100, baseline 0. Returns (paths, width)."""
+    P, x, gap = [], 0.0, 12
+
+    def bowl_right_stem(top):              # a, d: bowl with a stem on its right
+        nonlocal x
+        P.append(d_ring(x + 50)); P.extend(d_stem(x + 100 - DS, top, 0, round_top=top < -100))
+        x += 100 + gap
+
+    def p_():
+        nonlocal x
+        P.append(d_ring(x + 50)); P.extend(d_stem(x, -100, 62, round_top=False)); x += 100 + gap
+
+    def r_():
+        nonlocal x
+        P.extend(d_stem(x, -100, 0, round_top=False)); P.append(arc(x + 50, -50, DRO, DRI, 180, 300, (False, True)))
+        x += 72 + gap - 4
+
+    def f_():
+        nonlocal x
+        x += 8
+        P.extend(d_stem(x, -134, 0, round_top=False))
+        P.append(arc(x + DC + 26, -134, 26 + DC, 26 - DC, 180, 300, (False, True)))
+        P.append(rect(x - 14, -100, 50, DS, DC))
+        x += 40 + gap
+
+    def i_():
+        nonlocal x
+        P.extend(d_stem(x, -100, 0)); P.append(disc(x + DC, -130, 9.5)); x += DS + gap + 4
+
+    def l_():
+        nonlocal x
+        P.extend(d_stem(x, -158, 0)); x += DS + gap + 4
+
+    def o_():
+        nonlocal x
+        P.append(d_ring(x + 50)); x += 100 + gap
+
+    def s_():
+        nonlocal x
+        rc = 25
+        P.append(arc(x + 33, -75, rc + DC, rc - DC, 90, 340, (False, True)))
+        P.append(arc(x + 33, -25, rc + DC, rc - DC, 270, 160, (False, True)))
+        x += 66 + gap
+
+    def space():
+        nonlocal x
+        x += 34
+
+    for fn in (p_, lambda: bowl_right_stem(-100), r_, lambda: bowl_right_stem(-100), space,
+               lambda: bowl_right_stem(-100), f_, i_, l_, i_, lambda: bowl_right_stem(-100),
+               lambda: bowl_right_stem(-158), o_, s_):
+        fn()
+    return P, x - gap
+
+
+DP, DW = descriptor()
+DK = 0.62 * K                     # descriptor x-height = 62 % of the wordmark's
+D_GAP = 46                        # between "grabby" and "para afiliados", in lockup units
+
+
+def with_descriptor(word_fill, desc_fill, x0, base):
+    """Wordmark plus descriptor on the same baseline. Returns (body, right edge)."""
+    xd = x0 + WMW + D_GAP
+    return group(WP, word_fill, x0, base, K) + group(DP, desc_fill, xd, base, DK), xd + DW * DK
+
+
 # master files
 write("grabby-symbol.svg", 256, 256, symbol_body(INK, BERRY))
 write("grabby-symbol-small.svg", 256, 256, symbol_body(INK, BERRY, small=True))
@@ -85,7 +174,18 @@ for suffix, wf in (("", INK), ("-white", WHITE), ("-black", "#000")):
     w, h, body = wordmark_only(wf)
     write(f"grabby-wordmark{suffix}.svg", w, h, body)
 
-# social avatar: full-bleed berry square, platforms crop it to a circle; mark sized for the circle
+# affiliate face: "grabby para afiliados", with and without the claw
+for suffix, cf, bf, wf, df, thin in (("", INK, BERRY, INK, INK, 0), ("-reversed", WHITE, PRIZE, WHITE, WHITE, 2),
+                                      ("-black", "#000", "#000", "#000", "#000", 0), ("-white", WHITE, WHITE, WHITE, WHITE, 2)):
+    base = 128 + (WM_TOP - WM_BOT) / 2
+    body, right = with_descriptor(wf, df, 256 - 16, base)
+    write(f"grabby-afiliados-horizontal{suffix}.svg", right + 8, 256, symbol_body(cf, bf, thin=thin) + body,
+          title="Grabby para afiliados")
+for suffix, wf in (("", INK), ("-white", WHITE), ("-black", "#000")):
+    body, right = with_descriptor(wf, wf, 8, 8 + WM_TOP)
+    write(f"grabby-afiliados-wordmark{suffix}.svg", right + 8, WM_TOP + WM_BOT + 16, body, title="Grabby para afiliados")
+
+# social avatar: full-bleed ink square, platforms crop it to a circle; mark sized for the circle
 write("grabby-avatar.svg", 256, 256, symbol_body(WHITE, PRIZE, thin=2, dx=128 - 128 * 0.74, dy=128 - 128 * 0.74 + 2, s=0.74),
       bg=INK)
 # same avatar pre-cropped to a circle, for previews and mockups

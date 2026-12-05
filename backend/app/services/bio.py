@@ -242,9 +242,24 @@ def _card(item: Item, now: datetime) -> str:
     )
 
 
+def _is_grabby(title: str) -> bool:
+    """Grabby's own page (the @grabbybr channel) wears the claw; every other page is the affiliate's own."""
+    return title.strip().casefold() == APP_NAME.casefold()
+
+
+def _mark(title: str, base: str, size: int) -> str:
+    """The page's header mark: the Grabby claw on Grabby's page, otherwise the affiliate's initial on the yellow tag."""
+    if _is_grabby(title):
+        return f'<img class="mono claw" src="{base}{_asset("grabby.svg")}" alt="" width="{size}" height="{size}">'
+    return f'<span class="mono" aria-hidden="true">{_e((title.strip()[:1] or "A").upper())}</span>'
+
+
+def _icon(title: str) -> str:
+    return "grabby.svg" if _is_grabby(title) else "icon.svg"
+
+
 def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
     title, subtitle = cfg["title"], cfg["subtitle"]
-    initial = (title.strip()[:1] or "A").upper()
     groups = "".join(
         f'<a class="group" href="{_e(url)}" rel="noopener" target="_blank">{label}</a>'
         for label, url in (("Grupo no WhatsApp", _https(cfg["whatsapp_url"])), ("Canal no Telegram", _https(cfg["telegram_url"])))
@@ -278,7 +293,7 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta property="og:title" content="{_e(title)}">
 <meta property="og:description" content="{_e(subtitle)}">
-<link rel="icon" href="{base}assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="{base}assets/{_icon(title)}" type="image/svg+xml">
 <link rel="preload" href="{base}assets/display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{base}{_asset("bio.css")}">
 <script src="{base}{_asset("bio.js")}" defer></script>
@@ -287,7 +302,7 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 <main class="page">
 <div class="side">
 <header class="top">
-<span class="mono" aria-hidden="true">{_e(initial)}</span>
+{_mark(title, base, 64)}
 <h1>{_e(title)}</h1>
 <p class="sub">{_e(subtitle)}</p>
 <p class="disc">Contém links de afiliado #publi</p>
@@ -373,13 +388,13 @@ def _legal_page(kind: str, title: str, body: str) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{kind}: {title}</title>
 <meta name="color-scheme" content="dark light">
-<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/{_icon(title)}" type="image/svg+xml">
 <link rel="stylesheet" href="../{_asset("bio.css")}">
 </head>
 <body>
 <main class="legal">
 <header class="legal-top">
-<a class="brand" href="../"><span class="mono" aria-hidden="true">{_e((title.strip()[:1] or "A").upper())}</span>{title}</a>
+<a class="brand" href="../">{_mark(title, "../", 30)}{title}</a>
 <a class="back" href="../">Ver os achados</a>
 </header>
 {TABS}
@@ -581,7 +596,7 @@ def _write(path: Path, data: str | bytes) -> None:
 def publish(data: dict, out_dir: Path, static_dir: Path | None = None, now: datetime | None = None) -> dict[str, int]:
     now = now or now_utc()
     cfg = {**DEFAULTS, **data["config"]}
-    for name in ("bio.css", "bio.js", "icon.svg"):
+    for name in ("bio.css", "bio.js", "icon.svg", "grabby.svg"):
         _write(out_dir / "assets" / name, (ASSETS / name).read_bytes())
     fonts = static_dir / "assets" if static_dir else None
     for target, prefix in FONTS.items():

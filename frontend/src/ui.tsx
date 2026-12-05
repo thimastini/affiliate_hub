@@ -32,9 +32,9 @@ export function BrandMark({ className }: { className?: string }) {
   return <img src="/favicon.svg" alt="" className={cn("size-[1.6em] shrink-0", className)} />;
 }
 
-/** The Grabby wordmark in the current text colour. It is custom lettering, so it's drawn from the file, never typed. */
+/** "grabby para afiliados", the hub's face of the brand, in the current text colour. Custom lettering: drawn from the file, never typed. */
 export function Wordmark({ className }: { className?: string }) {
-  return <span role="img" aria-label="Grabby" className={cn("wordmark", className)} />;
+  return <span role="img" aria-label="Grabby para afiliados" className={cn("wordmark", className)} />;
 }
 
 const widths = { wide: "max-w-[140rem]", medium: "max-w-[100rem]", narrow: "max-w-6xl" };

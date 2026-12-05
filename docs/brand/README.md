@@ -1,6 +1,6 @@
 ---
 title: Grabby brand guide
-description: Who Grabby is, the claw logo and its files, colours, type, voice, and where Grabby's brand shows (and where the affiliate's does).
+description: Grabby's one-brand, two-faces direction (the public deal channel and the affiliate platform), the claw logo and its files, colours, type, voice, and where each face shows.
 tags: [brand, logo, identity, voice, social, grabby]
 last_verified: 2026-12-05
 confidence: high
@@ -12,18 +12,32 @@ sources:
 
 # Grabby brand guide
 
-**Grabby** is a platform for marketplace affiliates: Shopee today, with others such as Mercado Livre possibly later. It finds deals in every Shopee category and writes the posts. After the affiliate approves each one, it publishes it with their own affiliate link to Telegram, Pinterest, Instagram, Facebook, Threads, TikTok and YouTube. Every affiliate also gets a linktree-style achadinhos page to send their followers to. The handle is **@grabbybr**, and on connected platforms the app is registered as **Grabby App**.
+**Grabby** has two audiences under one name:
 
-![Final identity](board/slide-03.png)
+- **The public** looking for deals. Grabby's own channel, **@grabbybr**, posts the best Shopee deals from every category, with affiliate links.
+- **Affiliates** who join the platform: Shopee today, with others such as Mercado Livre possibly later. Grabby finds deals in every category and writes the posts. After the affiliate approves each one, it publishes it with their own link to Telegram, Pinterest, Instagram, Facebook, Threads, TikTok and YouTube, and gives them their own achadinhos link page. On connected platforms the app is registered as **Grabby App**.
 
-## 1. Platform
+![Two faces](board/two-faces.png)
 
-| | |
-|---|---|
-| **Promise** | *A gente garimpa, você publica.* Grabby finds the deals and writes the posts; the affiliate approves them and earns. |
-| **Audience** | Brazilian affiliates in every niche, of every gender, from side hustle to full time. They are mobile-first and want more good posts with less work, without risking their accounts. |
-| **Personality** | Esperto (savvy) · prático · confiável · rápido · bem-humorado, without forcing it. |
-| **What it is not** | A get-rich promise, spammy, or anything that looks official from Shopee or Mercado Livre. "Grabby" means quick hands that grab the good deal, not greed. |
+## 1. Direction: one brand, two faces
+
+Grabby is a **branded house**, like Shopee and Shopee Afiliados, or iFood and iFood para Parceiros. The public meets **Grabby**, the deal channel. Affiliates meet **Grabby para afiliados**, the tool behind it. Both share one claw, one palette and one name. What changes is the descriptor, the voice and which colour leads.
+
+**One idea for both:** *a garra que pega a oferta certa* (the claw that grabs the right deal). For the public, it grabs the deal so you can buy it. For affiliates, it grabs the deal so you can post it, with your link.
+
+**The bridge is proof:** "o @grabbybr é feito com o Grabby". Every follower the channel earns shows affiliates that the tool works.
+
+| | **Para o público** | **Para afiliados** |
+|---|---|---|
+| **Name** | Grabby | Grabby para afiliados |
+| **Promise** | *Os achados que valem a pena, de todas as categorias, todo dia.* | *A gente garimpa, você publica.* Ready posts, 7 networks, your own link page. |
+| **Audience** | Brazilians of every gender looking for good Shopee deals, mobile-first and price-aware | Affiliates in every niche, from side hustle to full time, who want more good posts with less work, without risking their accounts |
+| **Personality** | Esperto, brincalhão, confiável, rápido | Esperto, prático, confiável, rápido |
+| **Colour leads** | Light screens; the Prêmio yellow carries the energy on price tags | Ink screens; Framboesa for actions; yellow only on prices |
+| **Lockup** | `grabby-horizontal` | `grabby-afiliados-horizontal` |
+| **Where** | @grabbybr on every network, Grabby's own link page, deal posts | The hub, a future affiliate landing page, onboarding, a "Seja afiliado" highlight on @grabbybr |
+
+**What it is not, on either side:** a get-rich promise, spam, fake urgency, or anything that looks official from Shopee or Mercado Livre. "Grabby" means quick hands that grab the good deal, not greed.
 
 ## 2. The logo
 
@@ -35,7 +49,9 @@ sources:
 | Stacked | `logo/grabby-stacked.svg` | Square spaces, story covers, merch |
 | Symbol | `logo/grabby-symbol.svg` | Small spaces, stickers, watermarks on Grabby's own content |
 | Symbol, small cut | `logo/grabby-symbol-small.svg` | Anything 32 px or smaller (thicker ring, bigger ball) |
-| Wordmark | `logo/grabby-wordmark.svg` | Where the claw already appears nearby (e.g. the hub sidebar) |
+| Wordmark | `logo/grabby-wordmark.svg` | Where the claw already appears nearby |
+| **Affiliate lockup** | `logo/grabby-afiliados-horizontal.svg` | The affiliate face: landing page, onboarding, decks for affiliates |
+| Affiliate wordmark | `logo/grabby-afiliados-wordmark.svg` | Next to the claw tile (the hub's sidebar and sign-in screen) |
 | **Social avatar** | `social/grabby-avatar-1080.png` (`logo/grabby-avatar.svg`) | **The profile picture on every @grabbybr profile** |
 | Avatar preview (circle) | `logo/grabby-avatar-circle.svg` | Mockups and previews; upload the square PNG instead |
 | App icon / favicon | `logo/grabby-app-icon.svg`, `web/` | The hub's tab and home-screen icon |
@@ -46,7 +62,7 @@ Each version has these colour variants:
 - **`-reversed`:** white claw and yellow ball, for ink backgrounds. The ring is thinned by 2 units to offset the glow of light-on-dark.
 - **`-black` and `-white`:** one colour, for single-colour printing, Telegram stickers and watermarks.
 
-The wordmark is custom lettering built from one round bowl and one stem width. **Never retype "grabby" in a font**; use the files.
+The wordmark is custom lettering built from one round bowl and one stem width. "para afiliados" is built from the same bowl and stems at about half the weight, with an x-height 62 % of the wordmark's, on the same baseline. **Never retype "grabby" or the descriptor in a font**; use the files.
 
 ### Clear space and minimum size
 
@@ -68,7 +84,7 @@ The wordmark is custom lettering built from one round bowl and one stem width. *
 
 ## 3. Colour
 
-Ink leads, yellow is the signature, and berry is the accent. Grabby serves affiliates in every niche, so its first impression (avatar, app icon, favicon) is the dark ink tile with the yellow prize, which is neutral and still distinctive.
+Ink leads, yellow is the signature, and berry is the accent. Both faces speak to people of every gender and niche, so the first impression (avatar, app icon, favicon) is the dark ink tile with the yellow prize, which is neutral and still distinctive. The public face lets the yellow carry the energy on light screens; the affiliate face lets ink lead.
 
 | Name | Role | HEX | RGB | CMYK (approx.) |
 |---|---|---|---|---|
@@ -102,37 +118,51 @@ The hub's light and dark themes (`frontend/src/index.css`) and the link and lega
 
 ## 5. Voice
 
-Grabby has two voices. Keep them apart.
+Each face has its own voice. Keep them apart.
 
-**Grabby speaking to affiliates** (the hub, @grabbybr posts, e-mails, help text):
+**Grabby to the public** (@grabbybr posts, Grabby's link page). This is the curator, a friend who picked this for you:
+
+- **First person:** "garimpei", "achei", "separei". Say "testei" only when it's true.
+- **Warm and a little playful:** the deal is "incrível", never an invented spec. Use 1-3 emojis as punctuation.
+- **Honest urgency only:** "BAIXOU O PREÇO!" when the price really dropped, never "últimas unidades" by default.
+- **Disclosure always visible:** #publi or "link de afiliado" before the "ver mais" cut (CONAR 2026).
+- **Sign-off:** *Pegou?* plus the action for that network, e.g. "Pegou? Link na bio".
+
+The research is in [08-voice-and-tone.md](../08-voice-and-tone.md), and the per-network rules are in [09-platform-voice.md](../09-platform-voice.md). Grabby writes in this same voice for each affiliate's posts, under the affiliate's name.
+
+**Grabby to affiliates** (the hub, the landing page, e-mails, help text):
 
 - **"Você", direct and practical:** plain verbs, sentence case, one job per sentence. "Conecte o Telegram", not "Integração de canais".
 - **Honest about money:** show real commissions and real limits. Never promise earnings ("ganhe R$ 5 mil por mês") or imply Shopee endorses Grabby.
-- **Respect the affiliate's control:** nothing is published without their approval, and the copy says so.
+- **The affiliate stays in control:** nothing is published without their approval, and the copy says so.
 - **Light humour, rarely:** a *pegou!* when a post goes out, never in errors. Errors say what went wrong and how to fix it.
 
-**What Grabby writes in each affiliate's posts** is the affiliate's voice, under the affiliate's name, never Grabby's. It's the curator who picked this for you ("separei", "achei"), with honest urgency and a visible #publi. The research is in [08-voice-and-tone.md](../08-voice-and-tone.md), and the per-network rules are in [09-platform-voice.md](../09-platform-voice.md).
+**@grabbybr profile bio** (for the public; fits Instagram's 150 characters):
 
-**@grabbybr profile bio** (fits Instagram's 150 characters):
+> Achadinhos da Shopee de todas as categorias, todo dia 🧲
+> Pegou? Os links estão aqui 👇
+> Links de afiliado (#publi)
 
-> Pra afiliados da Shopee 🧲
-> Ache ofertas em todas as categorias e publique com o seu link em 7 redes.
-> Sua página de achadinhos incluída.
+**"Seja afiliado" highlight or pinned post** (for affiliates, on the same profile):
 
-## 6. Where Grabby's brand shows
+> Quer postar achadinhos com o seu link? O @grabbybr é feito com o Grabby: ofertas de todas as categorias, posts prontos e 7 redes.
 
-| Surface | Whose brand | What to use |
+## 6. Where each face shows
+
+| Surface | Face | What to use |
 |---|---|---|
-| The hub | Grabby | Claw tile and wordmark in the sidebar and sign-in screen; tab and home-screen icon from `web/` |
-| Privacy policy and terms | Grabby, by name | The text names Grabby and "Grabby App". The header shows the affiliate's page name, since visitors reach these pages from it. |
-| Each affiliate's link page | **The affiliate** | Their title and monogram (the yellow tag with their initial), in the Grabby palette. No Grabby logo. |
+| @grabbybr profiles | Público | `social/grabby-avatar-1080.png` as the profile picture; banners from `social/grabby-horizontal-1200.png` or the reversed version on Tinta |
+| @grabbybr posts and videos | Público | The curator voice; `-reversed` horizontal lockup on Tinta for video end cards |
+| Grabby's own link page | Público | Set its title to **Grabby** in Ajustes and the page shows the claw tile and favicon |
+| The hub | Afiliados | Claw tile plus "grabby para afiliados" in the sidebar and sign-in screen; tab and home-screen icon from `web/` |
+| Privacy policy and terms | Both, by name | The text names Grabby and "Grabby App". The header shows the page they're reached from. |
+| Another affiliate's link page | **The affiliate** | Their title and initial on the yellow tag, in the Grabby palette. No Grabby logo. |
 | Posts published for affiliates | **The affiliate** | Their copy, link and #publi. Grabby never appears. |
-| @grabbybr profiles | Grabby | `social/grabby-avatar-1080.png` as the profile picture; banners from `social/grabby-horizontal-1200.png` or the reversed version on Tinta |
-| @grabbybr videos | Grabby | `-reversed` horizontal lockup on Tinta for the end card |
 
 **Ideas for growing the system:**
 - **Motion:** for a 1.5 s end card or the hub's "published" moment, the claw drops, closes on the ball and lifts.
 - **Pattern:** the ball becomes a dot pattern in Prêmio on Tinta, for covers and stories.
+- **Affiliate landing page:** the affiliate face needs a public page where affiliates can learn about Grabby and ask to join. The hub itself is only reachable on the private network. Not built.
 - **Link page:** an optional, discreet "feito com Grabby" footer, only if affiliates opt in. Not built.
 
 ![In use](board/slide-04.png)

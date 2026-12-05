@@ -1,14 +1,14 @@
 {
   "brand": "Grabby",
-  "tagline": "A gente garimpa, você publica.",
-  "brief": "Grabby (@grabbybr) is a platform for Shopee affiliates. It finds deals in every category, writes the posts, and publishes them with each affiliate's own link to Telegram, Pinterest, Instagram, Facebook, Threads, TikTok and YouTube, plus a link page for each affiliate.",
+  "tagline": "A garra que pega a oferta certa.",
+  "brief": "Grabby is one brand with two faces: @grabbybr, a deal channel for the public with the best Shopee deals from every category, and Grabby para afiliados, the platform that finds deals, writes the posts and publishes them with each affiliate's own link to 7 networks, plus a link page for each affiliate.",
   "adjectives": [
     "esperto",
     "prático",
     "confiável",
     "rápido"
   ],
-  "criteria": "Neutral for affiliates in every niche and gender, readable in a 24 px circle avatar, works in one colour, owns no category cliché, and never looks like Shopee, Mercado Livre, Pinterest or Grab.",
+  "criteria": "Speaks to the public and to affiliates of every niche and gender, readable in a 24 px circle avatar, works in one colour, owns no category cliché, and never looks like Shopee, Mercado Livre, Pinterest or Grab.",
   "industry": "consumer-app",
   "mockups": [
     "social",
@@ -48,7 +48,7 @@
       "avatar": "logo/grabby-avatar-circle.svg"
     }
   ],
-  "recommendation": "Use the ink avatar on every @grabbybr profile and the claw tile as the hub's icon. Each affiliate's link page and posts carry the affiliate's own name, not Grabby's logo.",
+  "recommendation": "One brand, two faces: the ink avatar on every @grabbybr profile, the claw on Grabby's own link page, and \"grabby para afiliados\" in the hub. Other affiliates' pages and posts carry their own name.",
   "next_steps": [
     "Upload the avatar to every @grabbybr profile",
     "Rename the platform apps to Grabby App",

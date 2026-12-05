@@ -109,14 +109,14 @@ kbd {
   color: var(--muted);
 }
 
-/* The Grabby wordmark (ui.tsx Wordmark): the brand file as a mask, painted in the text colour. */
+/* "grabby para afiliados" (ui.tsx Wordmark): the brand file as a mask, painted in the text colour. */
 .wordmark {
   display: inline-block;
   flex-shrink: 0;
   height: 1.45em;
-  aspect-ratio: 518.32 / 187.6;
+  aspect-ratio: 1111.76 / 187.6;
   background: currentColor;
-  mask: url("/grabby-wordmark.svg") center / contain no-repeat;
+  mask: url("/grabby-afiliados-wordmark.svg") center / contain no-repeat;
 }
 
 /* Numbers line up in tables and totals. */
