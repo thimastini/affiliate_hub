@@ -54,7 +54,7 @@ MAX_ITEMS = 100  # per page
 MAX_AGE = timedelta(days=90)
 NEW_FOR = timedelta(hours=48)
 DEFAULTS = {
-    "title": "Grabby",
+    "title": "Achadinhos",
     "subtitle": "Os achados que eu separei, cada um com o seu link.",
     "whatsapp_url": "",
     "telegram_url": "",
@@ -244,6 +244,7 @@ def _card(item: Item, now: datetime) -> str:
 
 def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
     title, subtitle = cfg["title"], cfg["subtitle"]
+    initial = (title.strip()[:1] or "A").upper()
     groups = "".join(
         f'<a class="group" href="{_e(url)}" rel="noopener" target="_blank">{label}</a>'
         for label, url in (("Grupo no WhatsApp", _https(cfg["whatsapp_url"])), ("Canal no Telegram", _https(cfg["telegram_url"])))
@@ -286,7 +287,7 @@ def render(cfg: dict, channel: str, entries: list[Item], now: datetime) -> str:
 <main class="page">
 <div class="side">
 <header class="top">
-<img class="mono" src="{base}assets/icon.svg" alt="" width="64" height="64">
+<span class="mono" aria-hidden="true">{_e(initial)}</span>
 <h1>{_e(title)}</h1>
 <p class="sub">{_e(subtitle)}</p>
 <p class="disc">Contém links de afiliado #publi</p>
@@ -378,7 +379,7 @@ def _legal_page(kind: str, title: str, body: str) -> str:
 <body>
 <main class="legal">
 <header class="legal-top">
-<a class="brand" href="../"><img class="mono" src="../assets/icon.svg" alt="" width="30" height="30">{title}</a>
+<a class="brand" href="../"><span class="mono" aria-hidden="true">{_e((title.strip()[:1] or "A").upper())}</span>{title}</a>
 <a class="back" href="../">Ver os achados</a>
 </header>
 {TABS}

@@ -1,14 +1,14 @@
 {
   "brand": "Grabby",
-  "tagline": "A gente garimpou, você só pega.",
-  "brief": "Grabby (@grabbybr) is the face of a faceless achadinhos channel: Shopee finds for casa, cozinha and organização, picked and tested by a curator, disclosed as #publi. The logo stands in for a face on Pinterest, Instagram, TikTok, YouTube Shorts, Telegram and WhatsApp.",
+  "tagline": "A gente garimpa, você publica.",
+  "brief": "Grabby (@grabbybr) is a platform for Shopee affiliates. It finds deals in every category, writes the posts, and publishes them with each affiliate's own link to Telegram, Pinterest, Instagram, Facebook, Threads, TikTok and YouTube, plus a link page for each affiliate.",
   "adjectives": [
     "esperto",
-    "brincalhão",
+    "prático",
     "confiável",
-    "aconchegante"
+    "rápido"
   ],
-  "criteria": "Readable in a 24 px circle avatar, works in one colour, owns no category cliché (cart, bag, tag, %, flame), and never looks like Shopee, Pinterest or Grab.",
+  "criteria": "Neutral for affiliates in every niche and gender, readable in a 24 px circle avatar, works in one colour, owns no category cliché, and never looks like Shopee, Mercado Livre, Pinterest or Grab.",
   "industry": "consumer-app",
   "mockups": [
     "social",
@@ -23,7 +23,7 @@
     "Cozinha",
     "Organização"
   ],
-  "brand_color": "#B5176F",
+  "brand_color": "#1E1033",
   "greyscale": false,
   "final": true,
   "designer": "Grabby",
@@ -40,18 +40,18 @@
       "stacked_on_dark": "logo/grabby-stacked-reversed.svg",
       "idea": "A claw-machine claw closing on the prize: pegou!",
       "rationale": [
-        "Grab, find and play in one shape: the claw is the curator, the ball is the achadinho",
+        "The claw is Grabby grabbing the deal for you; the ball is the deal",
         "The prize can't fall out: the opening is narrower than the ball",
-        "Berry, ink and a yellow prize: owned in a feed full of Shopee orange and Pinterest red",
+        "Ink leads and the yellow prize is the signature: neutral, and distinct from every marketplace's colours",
         "Custom wordmark built from one bowl and one stem: friendly, round, and nobody else's"
       ],
       "avatar": "logo/grabby-avatar-circle.svg"
     }
   ],
-  "recommendation": "Use the berry avatar on every platform under @grabbybr, the horizontal lockup on banners and video end cards, and the claw alone where space is tight.",
+  "recommendation": "Use the ink avatar on every @grabbybr profile and the claw tile as the hub's icon. Each affiliate's link page and posts carry the affiliate's own name, not Grabby's logo.",
   "next_steps": [
     "Upload the avatar to every @grabbybr profile",
-    "Add the end card and pin templates",
+    "Rename the platform apps to Grabby App",
     "Run an INPI trademark search for GRABBY in the classes your agent or lawyer confirms"
   ]
 }

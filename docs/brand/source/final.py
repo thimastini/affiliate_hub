@@ -87,11 +87,11 @@ for suffix, wf in (("", INK), ("-white", WHITE), ("-black", "#000")):
 
 # social avatar: full-bleed berry square, platforms crop it to a circle; mark sized for the circle
 write("grabby-avatar.svg", 256, 256, symbol_body(WHITE, PRIZE, thin=2, dx=128 - 128 * 0.74, dy=128 - 128 * 0.74 + 2, s=0.74),
-      bg=BERRY)
+      bg=INK)
 # same avatar pre-cropped to a circle, for previews and mockups
-write("grabby-avatar-circle.svg", 256, 256, f'<circle cx="128" cy="128" r="128" fill="{BERRY}"/>'
+write("grabby-avatar-circle.svg", 256, 256, f'<circle cx="128" cy="128" r="128" fill="{INK}"/>'
       + symbol_body(WHITE, PRIZE, thin=2, dx=128 - 128 * 0.74, dy=128 - 128 * 0.74 + 2, s=0.74))
 # app icon tile
 write("grabby-app-icon.svg", 256, 256, symbol_body(WHITE, PRIZE, small=True, thin=2, dx=128 - 128 * 0.72, dy=128 - 128 * 0.72, s=0.72),
-      bg=BERRY, rx=56)
+      bg=INK, rx=56)
 print("wrote", len(os.listdir(OUT)), "files to", OUT)

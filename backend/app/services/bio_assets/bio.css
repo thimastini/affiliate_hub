@@ -1,4 +1,4 @@
-/* Link-in-bio and legal pages. Same identity as the Grabby app (docs/brand): Tinta ink, Framboesa actions, the Prêmio yellow price tag. */
+/* Link-in-bio and legal pages, in the Grabby palette (docs/brand). The link page is the affiliate's own: their monogram, not Grabby's logo. */
 @font-face {
   font-family: "Display";
   src: url("display.woff2") format("woff2");
@@ -67,15 +67,32 @@ main {
   border-radius: 10px;
 }
 
-/* Header: the Grabby claw on its berry tile (assets/icon.svg). */
+/* Header: the monogram is a little price tag, punched hole and all. */
 .top {
   text-align: center;
 }
 .mono {
-  display: inline-block;
-  width: 4rem;
-  height: 4rem;
-  vertical-align: middle;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 4.25rem;
+  height: 3rem;
+  padding-left: 0.9rem;
+  background: var(--tag);
+  color: var(--tag-ink);
+  font: 800 1.7rem/1 "Display", ui-sans-serif, system-ui, sans-serif;
+  clip-path: polygon(0.9rem 0, 100% 0, 100% 100%, 0.9rem 100%, 0 50%);
+}
+.mono::before {
+  content: "";
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--bg);
+  transform: translateY(-50%);
 }
 h1 {
   margin: 0.75rem 0 0.25rem;
@@ -353,8 +370,16 @@ main.legal {
   font: 750 1.05rem/1 "Display", ui-sans-serif, system-ui, sans-serif;
 }
 .brand .mono {
-  width: 1.85rem;
+  width: 2.6rem;
   height: 1.85rem;
+  padding-left: 0.55rem;
+  font-size: 1.05rem;
+  clip-path: polygon(0.55rem 0, 100% 0, 100% 100%, 0.55rem 100%, 0 50%);
+}
+.brand .mono::before {
+  left: 0.45rem;
+  width: 0.28rem;
+  height: 0.28rem;
 }
 .back {
   font-size: 0.9rem;
