@@ -19,7 +19,7 @@ needs_synth = pytest.mark.skipif(shutil.which("fluidsynth") is None or shutil.wh
     ("Casa e Decoração", "lofi"), ("Celulares e Dispositivos", "synthwave"), ("Computadores e Acessórios", "synthwave"),
     ("Câmeras e Drones", "synthwave"), ("Eletrodomésticos", "lofi"), ("Esportes e Atividades ao Ar Livre", "house"),
     ("Hobbies e Coleções", "playful"), ("Jogos e Consoles", "chiptune"), ("Papelaria", "lofi"),
-    ("Peças e Acessórios para Veículos", "rock"), ("Relógios", "elegant"), ("Saúde", "zen"),
+    ("Peças e Acessórios para Veículos", "rock"), ("Automóveis", "rock"), ("Relógios", "elegant"), ("Saúde", "zen"),
     ("Viagens e Bagagens", "bossa"), ("Cozinha", "lofi"), ("Eletrônicos", "synthwave"), ("Outros", "lofi"),
     (None, "lofi"), ("Moda Íntima", "funk"), ("Agro e Pesca", "sertanejo"), ("Tênis e Streetwear", "trap"),
     ("Cafés e Bebidas", "jazz"), ("Surf e Piscina", "reggae"), ("Festas e Fantasias", "disco"),

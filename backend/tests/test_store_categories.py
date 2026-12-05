@@ -46,6 +46,15 @@ def test_seed_loads_thirty_top_level_categories_once(db):
     assert categories.name(db.client, "100636") == "Meu nome"
 
 
+def test_seed_names_the_old_vehicle_category_apart_from_the_new_one(db):
+    # Shopee runs two vehicle trees: 100640 "Automobiles" and 102187 "Spare Parts and Accessories for Vehicles",
+    # which the weekly refresh names "Peças e Acessórios para Veículos". The same name twice looked like a duplicate.
+    categories.seed_shared_if_empty(db.client)
+    assert categories.name(db.client, "100640") == "Automóveis"
+    top = [c.name_pt for c in categories.shared(db.client).values() if c.level == 1]
+    assert len(top) == len(set(top))
+
+
 def test_a_removed_category_doesnt_break_drafting_or_products(db):
     ensure_user(db.client, db.uid, "u1@example.com", "Test")
     categories.save(db, [Category(id="100636")])
