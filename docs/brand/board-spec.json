@@ -1,0 +1,56 @@
+{
+  "brand": "Grabby",
+  "tagline": "A gente garimpou, você só pega.",
+  "brief": "Grabby (@grabbybr) is the face of a faceless achadinhos channel: Shopee finds for casa, cozinha and organização, picked and tested by a curator, disclosed as #publi. The logo stands in for a face on Pinterest, Instagram, TikTok, YouTube Shorts, Telegram and WhatsApp.",
+  "adjectives": [
+    "esperto",
+    "brincalhão",
+    "confiável",
+    "aconchegante"
+  ],
+  "criteria": "Readable in a 24 px circle avatar, works in one colour, owns no category cliché (cart, bag, tag, %, flame), and never looks like Shopee, Pinterest or Grab.",
+  "industry": "consumer-app",
+  "mockups": [
+    "social",
+    "app-icon",
+    "sticker",
+    "tshirt",
+    "tote",
+    "badge"
+  ],
+  "nav": [
+    "Achadinhos",
+    "Cozinha",
+    "Organização"
+  ],
+  "brand_color": "#B5176F",
+  "greyscale": false,
+  "final": true,
+  "designer": "Grabby",
+  "concepts": [
+    {
+      "name": "A garra",
+      "symbol": "logo/grabby-symbol.svg",
+      "lockup": "logo/grabby-horizontal.svg",
+      "stacked": "logo/grabby-stacked.svg",
+      "symbol_on_tile": "logo/grabby-symbol-reversed.svg",
+      "stacked_on_tile": "logo/grabby-stacked-reversed.svg",
+      "symbol_on_dark": "logo/grabby-symbol-reversed.svg",
+      "lockup_on_dark": "logo/grabby-horizontal-reversed.svg",
+      "stacked_on_dark": "logo/grabby-stacked-reversed.svg",
+      "idea": "A claw-machine claw closing on the prize: pegou!",
+      "rationale": [
+        "Grab, find and play in one shape: the claw is the curator, the ball is the achadinho",
+        "The prize can't fall out: the opening is narrower than the ball",
+        "Berry, ink and a yellow prize: owned in a feed full of Shopee orange and Pinterest red",
+        "Custom wordmark built from one bowl and one stem: friendly, round, and nobody else's"
+      ]
+    }
+  ],
+  "recommendation": "Use the berry avatar on every platform under @grabbybr, the horizontal lockup on banners and video end cards, and the claw alone where space is tight.",
+  "next_steps": [
+    "Upload the avatar to every @grabbybr profile",
+    "Add the end card and pin templates",
+    "Run an INPI trademark search for GRABBY (classes 35 and 9)"
+  ]
+}

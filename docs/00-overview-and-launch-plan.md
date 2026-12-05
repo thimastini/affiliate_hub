@@ -31,6 +31,7 @@ sources:
 | [06-compliance-legal-tax.md](06-compliance-legal-tax.md) | CONAR 2026, CDC, copyright, AI, LGPD, CPF vs CNPJ, MEI debate, checklist |
 | [07-automation-and-apis.md](07-automation-and-apis.md) | Shopee Open API, platform APIs and limits, tracking, build order for this repo |
 | `research_notes/…/` | Raw sourced notes behind 03, 04 and 07 |
+| [brand/README.md](brand/README.md) | The Grabby (@grabbybr) identity: logo files, colours, type, voice and social use |
 
 **Confidence tags used throughout:** **[official]** = the platform's or government's own page; **[secondary]** = press or blogs; **[unverified]** = sources conflict or only one weak source. Commission percentages are the least reliable data in the whole set, so always read them from your dashboards.
 
@@ -54,7 +55,7 @@ Pick **one umbrella niche, "casa, cozinha e organização"**. Buy the products y
 | Decision | Recommendation | Why |
 |---|---|---|
 | Niche | **Casa/cozinha/organização** | Evergreen, demo-able, R$ 20-80 impulse range, core Pinterest category, few compliance traps |
-| Brand | One name across all platforms (e.g. "Achadinhos da Casa ___"), logo instead of a face | Consistency, and easier to recover from a single-platform ban |
+| Brand | **Grabby (@grabbybr)** on every platform, with the claw logo instead of a face ([brand guide](brand/README.md)) | Consistency, and easier to recover from a single-platform ban |
 | CPF or CNPJ | **Start as CPF** (accept the INSS + IRRF withholding). **Book a contador** to compare once income is steady. | The MEI question is disputed, and the per-brand NF rule adds overhead |
 | Sample budget | Monthly budget for the 10-20 products you'll push | Original footage is the core asset |
 | Second program | Mercado Livre in month 2-3 | Diversification without changing channels |
